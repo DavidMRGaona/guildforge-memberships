@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Memberships\Tests\Integration\Database;
 
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
@@ -18,6 +19,7 @@ use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\FeeStructureM
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipFeeModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipModel;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Modules\ModuleTestCase;
 
 final class DevelopmentSeederTest extends ModuleTestCase
@@ -63,8 +65,24 @@ final class DevelopmentSeederTest extends ModuleTestCase
         $this->assertGreaterThan(0, $counts[1]);
     }
 
-    public function test_it_seeds_every_scenario_without_expiry_overdue_or_mail_events(): void
+    /**
+     * Calendar-year memberships end on 31 December, so December is checked apart.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function seedingDays(): array
     {
+        return [
+            'mid-year' => ['2026-06-15'],
+            'december' => ['2026-12-15'],
+            'early january' => ['2027-01-05'],
+        ];
+    }
+
+    #[DataProvider('seedingDays')]
+    public function test_it_seeds_every_scenario_without_expiry_overdue_or_mail_events(string $today): void
+    {
+        $this->travelTo(Carbon::parse($today.' 12:00:00', config('app.timezone')));
         $this->app['env'] = 'local';
         Mail::fake();
         Notification::fake();
@@ -73,7 +91,9 @@ final class DevelopmentSeederTest extends ModuleTestCase
         $this->runSeeder();
 
         $this->assertSame(1, MembershipModel::where('status', MembershipStatus::Expired->value)->count());
-        $this->assertSame(1, MembershipModel::where('status', MembershipStatus::Active->value)
+        $jane = MemberModel::where('email', 'jane.doe@example.local')->sole();
+        $this->assertSame(1, MembershipModel::where('member_id', $jane->id)
+            ->where('status', MembershipStatus::Active->value)
             ->whereBetween('end_date', [now()->toDateString(), now()->addDays(30)->toDateString()])->count());
         $this->assertSame(1, MembershipFeeModel::whereNull('paid_at')->where('due_date', '<', now()->toDateString())->count());
         $this->assertGreaterThanOrEqual(1, MembershipFeeModel::whereNotNull('paid_at')->count());
