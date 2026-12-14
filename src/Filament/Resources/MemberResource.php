@@ -41,11 +41,11 @@ class MemberResource extends BaseResource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-user-group';
 
-    protected static ?int $navigationSort = 30;
+    protected static ?int $navigationSort = 10;
 
     public static function getNavigationGroup(): string
     {
-        return PanelNavigationGroup::People->getLabel();
+        return PanelNavigationGroup::Association->getLabel();
     }
 
     public static function getNavigationLabel(): string

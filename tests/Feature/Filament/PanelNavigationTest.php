@@ -13,7 +13,7 @@ use Tests\Support\Modules\InteractsWithModulePanel;
 use Tests\Support\Modules\ModuleTestCase;
 
 /**
- * The panel menu is grouped by task (core#409): members sit in «Personas» with the fee
+ * The panel menu is grouped by task (core#409): members sit in «Asociación» (core#928) with the fee
  * structures under them, and the settings join the «Configuración» cluster.
  */
 final class PanelNavigationTest extends ModuleTestCase
@@ -35,17 +35,17 @@ final class PanelNavigationTest extends ModuleTestCase
         $this->actingAsPanelAdmin();
     }
 
-    public function test_members_sit_in_the_people_group_in_their_own_slot(): void
+    public function test_members_sit_in_the_association_group_in_their_own_slot(): void
     {
-        $this->assertSame(PanelNavigationGroup::People->getLabel(), MemberResource::getNavigationGroup());
-        $this->assertSame(30, MemberResource::getNavigationSort());
+        $this->assertSame(PanelNavigationGroup::Association->getLabel(), MemberResource::getNavigationGroup());
+        $this->assertSame(10, MemberResource::getNavigationSort());
         $this->assertSame('Socios', MemberResource::getNavigationLabel());
         $this->assertNull(MemberResource::getNavigationParentItem());
     }
 
     public function test_fee_structures_are_a_child_of_members_in_the_same_group(): void
     {
-        $this->assertSame(PanelNavigationGroup::People->getLabel(), FeeStructureResource::getNavigationGroup());
+        $this->assertSame(PanelNavigationGroup::Association->getLabel(), FeeStructureResource::getNavigationGroup());
         $this->assertSame(MemberResource::getNavigationLabel(), FeeStructureResource::getNavigationParentItem());
         $this->assertSame('Tarifas', FeeStructureResource::getNavigationLabel());
     }
@@ -60,10 +60,10 @@ final class PanelNavigationTest extends ModuleTestCase
         $this->assertStringStartsWith('/admin/configuracion/', (string) parse_url(MembershipSettings::getUrl(), PHP_URL_PATH));
     }
 
-    public function test_the_panel_menu_shows_members_under_the_people_group(): void
+    public function test_the_panel_menu_shows_members_under_the_association_group(): void
     {
         $this->get(MemberResource::getUrl())
             ->assertOk()
-            ->assertSeeInOrder([PanelNavigationGroup::People->getLabel(), 'Socios']);
+            ->assertSeeInOrder([PanelNavigationGroup::Association->getLabel(), 'Socios']);
     }
 }
