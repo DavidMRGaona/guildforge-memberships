@@ -41,7 +41,7 @@ class FeeStructureResource extends BaseResource
 
     public static function getNavigationGroup(): string
     {
-        return PanelNavigationGroup::People->getLabel();
+        return PanelNavigationGroup::Association->getLabel();
     }
 
     public static function getNavigationParentItem(): string
