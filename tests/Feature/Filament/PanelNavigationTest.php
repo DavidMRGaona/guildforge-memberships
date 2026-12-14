@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Modules\Memberships\Tests\Feature\Filament;
 
+use App\Application\Modules\DTOs\NavigationItemDTO;
 use App\Filament\Clusters\SettingsCluster;
 use App\Filament\Support\PanelNavigationGroup;
 use Modules\Memberships\Filament\Pages\MembershipSettings;
 use Modules\Memberships\Filament\Resources\FeeStructureResource;
 use Modules\Memberships\Filament\Resources\MemberResource;
+use Modules\Memberships\MembershipsServiceProvider;
 use Tests\Support\Modules\InteractsWithModulePanel;
 use Tests\Support\Modules\ModuleTestCase;
 
@@ -48,6 +50,18 @@ final class PanelNavigationTest extends ModuleTestCase
         $this->assertSame(PanelNavigationGroup::Association->getLabel(), FeeStructureResource::getNavigationGroup());
         $this->assertSame(MemberResource::getNavigationLabel(), FeeStructureResource::getNavigationParentItem());
         $this->assertSame('Tarifas', FeeStructureResource::getNavigationLabel());
+    }
+
+    public function test_the_registered_navigation_items_follow_the_association_group(): void
+    {
+        $items = (new MembershipsServiceProvider($this->app))->registerNavigation();
+
+        $this->assertCount(2, $items);
+        $this->assertSame(
+            [PanelNavigationGroup::Association->getLabel(), PanelNavigationGroup::Association->getLabel()],
+            array_map(static fn (NavigationItemDTO $item): string => $item->group, $items),
+        );
+        $this->assertSame([10, 11], array_map(static fn (NavigationItemDTO $item): int => $item->sort, $items));
     }
 
     public function test_settings_join_the_settings_cluster(): void
