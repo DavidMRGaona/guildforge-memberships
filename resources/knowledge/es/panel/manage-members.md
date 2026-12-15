@@ -2,7 +2,7 @@
 id: memberships.panel.manage-members
 title: Dar de alta y editar socios
 summary: Crea la ficha de un socio o impórtalos desde una hoja de cálculo, vincúlala a su cuenta de la web, cambia su estado o bórrala.
-category: memberships
+category: association
 audience: panel
 order: 20
 keywords: [importar, importar socios, carga masiva, csv, xlsx, excel, hoja de cálculo, plantilla, alta, dar de alta, nuevo socio, crear socio, añadir socio, inscribir socio, ficha, editar socio, datos del socio, vincular, usuario vinculado, cuenta, baja, dar de baja, suspender, expulsar, borrar socio, eliminar socio, número de socio, buscar socio]

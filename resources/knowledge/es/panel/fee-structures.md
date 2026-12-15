@@ -2,7 +2,7 @@
 id: memberships.panel.fee-structures
 title: Tarifas por tipo de socio
 summary: Anota cuánto cuesta la cuota de cada tipo de socio y periodo, y desde cuándo vale cada importe.
-category: memberships
+category: association
 audience: panel
 order: 40
 keywords: [tarifa, tarifas, precio, precios, importe, cuánto cuesta, cuota anual, coste, euros, moneda, por defecto, predeterminada, tarifa habitual, validez, válido desde, válido hasta, subir la cuota, cambiar el precio, estudiante, senior]

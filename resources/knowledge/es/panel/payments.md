@@ -2,7 +2,7 @@
 id: memberships.panel.payments
 title: Los pagos de los socios
 summary: Anota lo que tiene que pagar cada socio por sus cuotas, registra los cobros y sigue los pagos pendientes y vencidos.
-category: memberships
+category: association
 audience: panel
 order: 35
 keywords: [pago, pagos, cobro, cobrar, cobrado, ha pagado, registrar pago, nuevo pago, importe, vencimiento, fecha de vencimiento, pendiente, vencido, impago, método de pago, efectivo, transferencia, tarjeta, referencia, recibo]

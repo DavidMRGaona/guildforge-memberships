@@ -2,7 +2,7 @@
 id: memberships.panel.overview
 title: 'Socios y cuotas: cómo funcionan'
 summary: Qué son las fichas de socio, las cuotas y las tarifas, por qué estados pasan, cómo se relacionan con el rol de socio y quién puede hacer cada cosa.
-category: memberships
+category: association
 audience: panel
 order: 10
 featured: true

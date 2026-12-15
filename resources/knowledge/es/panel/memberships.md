@@ -2,7 +2,7 @@
 id: memberships.panel.memberships
 title: Crear y renovar las cuotas de un socio
 summary: Crea la cuota de un socio, actívala cuando corresponda, renuévala con la del periodo siguiente o cancélala.
-category: memberships
+category: association
 audience: panel
 order: 30
 keywords: [cuota, cuotas, crear cuota, nueva cuota, renovar, renovación, activar cuota, pendiente, activa, expirada, cancelada, cancelar cuota, periodo, tipo de periodo, año natural, año académico, curso, rotativo, fecha de inicio, fecha de fin, membresía, pago, ha pagado, cuta]
