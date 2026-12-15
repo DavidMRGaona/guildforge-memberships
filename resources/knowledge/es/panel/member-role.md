@@ -2,7 +2,7 @@
 id: memberships.panel.member-role
 title: Dar el rol de socio automáticamente
 summary: Cómo da y quita el módulo el rol de socio según las fichas y las cuotas, cuándo hay que revisar los roles de todos y qué no hace.
-category: memberships
+category: association
 audience: panel
 order: 60
 keywords: [rol de socio, rol, roles, asignar rol, quitar rol, retirar rol, automático, automáticamente, sincronizar, sync-roles, socio, socios, permanentes, honorario, acceso de socios, solo socios, no tiene el rol, pierde el rol]

@@ -2,7 +2,7 @@
 id: memberships.panel.settings
 title: 'Configuración de socios: periodos, rol y avisos'
 summary: Qué decide cada campo de la configuración del módulo de socios y a qué afecta.
-category: memberships
+category: association
 audience: panel
 order: 70
 keywords: [configuración, ajustes, configurar socios, tipo de periodo, periodo predeterminado, año académico, mes de inicio, curso, rol de socio, asignar rol, socios permanentes, honorario, días de aviso, avisos, correos, notificaciones, membresía expirada, cuotas atrasadas, impago]

@@ -119,6 +119,19 @@ final class MembershipsGuidesTest extends ModuleTestCase
         }
     }
 
+    public function test_the_panel_guides_sit_in_the_core_association_category(): void
+    {
+        $admin = UserModel::factory()->admin()->create();
+
+        foreach (self::PANEL_GUIDES as $id) {
+            $guide = $this->queries()->guide($admin, GuideAudience::Panel, GuideId::fromString($id));
+
+            $this->assertNotNull($guide, $id);
+            $this->assertSame('association', $guide->category->id, $id);
+            $this->assertSame('Asociación', $guide->category->label, $id);
+        }
+    }
+
     public function test_the_panel_pages_open_their_guide(): void
     {
         $this->actingAsPanelAdmin();

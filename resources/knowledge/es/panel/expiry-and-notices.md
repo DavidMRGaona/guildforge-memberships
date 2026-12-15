@@ -2,7 +2,7 @@
 id: memberships.panel.expiry-and-notices
 title: Caducidad de las cuotas y avisos a los socios
 summary: Qué hace cada noche el módulo con las cuotas, qué correos reciben los socios y cómo seguir desde el escritorio las cuotas que caducan.
-category: memberships
+category: association
 audience: panel
 order: 50
 keywords: [caducidad, caducar, caduca, expirar, expirada, vencer, vencida, aviso, avisos, correo, correos, email, recordatorio, notificación, impago, cuota atrasada, pago pendiente, pagos pendientes, escritorio, widget, resumen, próximas a expirar, vencidas sin pagar, renovaciones, cada noche]
