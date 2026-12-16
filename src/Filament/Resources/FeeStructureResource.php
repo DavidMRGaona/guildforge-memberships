@@ -35,6 +35,9 @@ class FeeStructureResource extends BaseResource
 {
     protected static ?string $model = FeeStructureModel::class;
 
+    // Fee structures have no name to search: they are told apart by member type, period and amount
+    protected static bool $isGloballySearchable = false;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-currency-euro';
 
     protected static ?int $navigationSort = 1;

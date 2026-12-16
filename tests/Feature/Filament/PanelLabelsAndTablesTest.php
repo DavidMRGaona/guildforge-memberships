@@ -97,7 +97,8 @@ final class PanelLabelsAndTablesTest extends ModuleTestCase
         $component->mountAction(TestAction::make('delete')->table($member))
             ->assertOk();
 
-        $this->assertSame('Borrar socio', $this->deleteHeading($component));
+        // A member is titled by its full name (panel search, memberships#110), and so is its dialog
+        $this->assertSame('Borrar Ana Pérez', $this->deleteHeading($component));
     }
 
     public function test_deleting_a_fee_structure_asks_in_spanish_capitalization(): void
