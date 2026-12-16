@@ -103,7 +103,10 @@ class MemberResource extends BaseResource
      */
     public static function getGlobalSearchEloquentQuery(): Builder
     {
-        return parent::getGlobalSearchEloquentQuery()->withoutTrashed();
+        /** @var Builder<MemberModel> $query */
+        $query = parent::getGlobalSearchEloquentQuery();
+
+        return $query->withoutTrashed();
     }
 
     /**

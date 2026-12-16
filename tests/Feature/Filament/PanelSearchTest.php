@@ -36,7 +36,7 @@ final class PanelSearchTest extends ModuleTestCase
     {
         parent::setUp();
 
-        $this->registerOnAdminPanel((new MembershipsServiceProvider($this->app))->registerFilamentResources());
+        $this->registerOnAdminPanel(array_values((new MembershipsServiceProvider($this->app))->registerFilamentResources()));
         $this->actingAsPanelAdmin();
     }
 
