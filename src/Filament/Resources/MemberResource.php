@@ -27,6 +27,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Modules\Memberships\Domain\Enums\MemberStatus;
 use Modules\Memberships\Domain\Enums\MemberType;
@@ -38,6 +39,9 @@ use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 class MemberResource extends BaseResource
 {
     protected static ?string $model = MemberModel::class;
+
+    // Titles a result (and the list the search falls back to) by the member's full name
+    protected static ?string $recordTitleAttribute = 'full_name';
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-user-group';
 
@@ -77,6 +81,33 @@ class MemberResource extends BaseResource
             ]);
 
         return $query;
+    }
+
+    /**
+     * The panel search (memberships#110) looks at what the list's search looks at, plus the
+     * surnames apart from the first name. Members are personal data: it runs on
+     * getEloquentQuery() and needs viewAny, exactly like the list.
+     *
+     * @return list<string>
+     */
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['first_name', 'last_name', 'member_number', 'email'];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        if (! $record instanceof MemberModel) {
+            return [];
+        }
+
+        return [
+            __('memberships::memberships.fields.member_number') => $record->member_number,
+            __('memberships::memberships.fields.status') => $record->status->label(),
+        ];
     }
 
     public static function form(Schema $schema): Schema
