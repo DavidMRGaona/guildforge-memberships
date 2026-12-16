@@ -96,6 +96,17 @@ class MemberResource extends BaseResource
     }
 
     /**
+     * Deleted members stay out of the panel search: the list hides them unless its filter is on,
+     * so a result would lead to an empty list.
+     *
+     * @return Builder<MemberModel>
+     */
+    public static function getGlobalSearchEloquentQuery(): Builder
+    {
+        return parent::getGlobalSearchEloquentQuery()->withoutTrashed();
+    }
+
+    /**
      * @return array<string, string>
      */
     public static function getGlobalSearchResultDetails(Model $record): array

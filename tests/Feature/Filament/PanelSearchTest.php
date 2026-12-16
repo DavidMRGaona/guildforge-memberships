@@ -9,9 +9,9 @@ use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Collection;
 use Modules\Memberships\Domain\Enums\MemberStatus;
 use Modules\Memberships\Domain\Enums\MemberType;
-use Modules\Memberships\Filament\Resources\FeeStructureResource;
 use Modules\Memberships\Filament\Resources\MemberResource;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
+use Modules\Memberships\MembershipsServiceProvider;
 use Tests\Support\Authorization\CreatesUsersWithPermissions;
 use Tests\Support\Filament\AdminPanel;
 use Tests\Support\Filament\AssertsGlobalSearchConvention;
@@ -36,7 +36,7 @@ final class PanelSearchTest extends ModuleTestCase
     {
         parent::setUp();
 
-        $this->registerOnAdminPanel([MemberResource::class, FeeStructureResource::class]);
+        $this->registerOnAdminPanel((new MembershipsServiceProvider($this->app))->registerFilamentResources());
         $this->actingAsPanelAdmin();
     }
 
@@ -74,11 +74,29 @@ final class PanelSearchTest extends ModuleTestCase
         ], $result->details);
     }
 
-    public function test_a_deleted_member_is_found_like_in_the_list(): void
+    public function test_a_deleted_member_is_not_found(): void
     {
         $this->member('Lucía', 'Prado')->delete();
 
-        $this->assertSame(['Lucía Prado'], $this->titles($this->search('Prado')));
+        $this->assertSame([], $this->titles($this->search('Prado')));
+    }
+
+    public function test_phone_address_and_notes_are_not_searched(): void
+    {
+        MemberModel::create([
+            'first_name' => 'Lucía',
+            'last_name' => 'Prado',
+            'phone' => '600123456',
+            'address' => 'Calle Mayor 7',
+            'notes' => 'alergia al marisco',
+            'member_type' => MemberType::Regular,
+            'status' => MemberStatus::Active,
+            'joined_at' => now(),
+        ]);
+
+        foreach (['600123456', 'Calle Mayor', 'marisco'] as $term) {
+            $this->assertSame([], $this->titles($this->search($term)), $term);
+        }
     }
 
     public function test_whoever_may_edit_members_opens_the_edit_page(): void
