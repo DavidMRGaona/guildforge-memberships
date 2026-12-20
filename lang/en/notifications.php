@@ -72,4 +72,40 @@ return [
         'expiring_notified' => 'Expiring notifications sent',
         'overdue_dispatched' => 'Overdue fee events dispatched',
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Editable mails (memberships#113): names and help shown in the panel's
+    | mail content page, and the preview's sample data
+    |--------------------------------------------------------------------------
+    */
+    'editable' => [
+        'variants' => [
+            'account' => 'Member with an account',
+            'address' => 'Member without an account (email address only)',
+        ],
+        'sample_name' => 'Jane Doe',
+        'sample_amount' => '30,00 €',
+        'placeholders' => [
+            'name' => 'Member name',
+            'end_date' => 'Membership end date',
+            'days_left' => 'Days left until it expires',
+            'amount' => 'Fee amount',
+            'due_date' => 'Fee due date',
+            'days_overdue' => 'Days the payment is overdue',
+            'situation_url' => 'Link to the membership situation (with an account, their profile; without one, the association page)',
+        ],
+        'membership_expiring' => [
+            'label' => 'Membership expiring',
+            'description' => 'Notice members get a few days before their membership expires.',
+        ],
+        'membership_expired' => [
+            'label' => 'Membership expired',
+            'description' => 'Notice members get when their membership has expired.',
+        ],
+        'payment_overdue' => [
+            'label' => 'Overdue fee',
+            'description' => 'Reminder to members with an unpaid overdue fee.',
+        ],
+    ],
 ];

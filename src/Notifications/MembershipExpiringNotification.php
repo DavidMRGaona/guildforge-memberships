@@ -7,6 +7,7 @@ namespace Modules\Memberships\Notifications;
 use App\Application\Mail\Contracts\HasMailCategory;
 use App\Application\SiteNotifications\Contracts\HasSiteNotification;
 use App\Application\SiteNotifications\DTOs\SiteNotificationDTO;
+use App\Notifications\Support\EditableMailMessage;
 use DateTimeImmutable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -14,11 +15,14 @@ use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Modules\Memberships\MembershipsServiceProvider;
 use Modules\Memberships\Notifications\Concerns\LinksToMemberSituation;
+use Modules\Memberships\Notifications\Concerns\UsesEditableContent;
+use Modules\Memberships\Notifications\EditableMails\MembershipExpiringEditableMail;
 
 final class MembershipExpiringNotification extends Notification implements HasMailCategory, HasSiteNotification, ShouldQueue
 {
     use LinksToMemberSituation;
     use Queueable;
+    use UsesEditableContent;
 
     public function __construct(
         private readonly string $memberName,
@@ -42,24 +46,35 @@ final class MembershipExpiringNotification extends Notification implements HasMa
     }
 
     /**
-     * Get the mail representation of the notification.
+     * Get the mail representation of the notification. Editable from the panel
+     * (MembershipExpiringEditableMail): wherever the association changed nothing it says what it
+     * always said; the line with the days and the date always stays.
      */
     public function toMail(object $notifiable): MailMessage
     {
         // A calendar date built in the display zone (CalendarDate), so this is the site's day
         $formattedDate = $this->endDate->format('d/m/Y');
+        $situationUrl = $this->situationUrl($notifiable);
+        $content = $this->editableContent(MembershipExpiringEditableMail::KEY, [
+            'name' => $this->memberName,
+            'end_date' => $formattedDate,
+            'days_left' => (string) $this->daysUntilExpiration,
+            'situation_url' => $situationUrl,
+        ]);
 
-        return (new MailMessage)
-            ->subject(__('memberships::notifications.membership_expiring.subject'))
+        $mail = EditableMailMessage::subject(new MailMessage, $content, __('memberships::notifications.membership_expiring.subject'))
             ->greeting(__('memberships::notifications.membership_expiring.greeting', ['name' => $this->memberName]))
             ->line(__('memberships::notifications.membership_expiring.line1', [
                 'days' => $this->daysUntilExpiration,
                 'date' => $formattedDate,
-            ]))
-            ->line(__('memberships::notifications.membership_expiring.line2'))
-            ->action($this->situationActionText($notifiable, 'memberships::notifications.membership_expiring.action'),
-                $this->situationUrl($notifiable))
-            ->salutation(__('memberships::notifications.membership_expiring.salutation'));
+            ]));
+        EditableMailMessage::body($mail, $content, fn (MailMessage $mail): MailMessage => $mail
+            ->line(__('memberships::notifications.membership_expiring.line2')));
+        EditableMailMessage::action($mail, $content,
+            $this->situationActionText($notifiable, 'memberships::notifications.membership_expiring.action'), $situationUrl);
+        EditableMailMessage::extraButtons($mail, $content);
+
+        return $this->editableSignOff($mail, $content, __('memberships::notifications.membership_expiring.salutation'));
     }
 
     /**

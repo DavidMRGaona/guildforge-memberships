@@ -72,4 +72,40 @@ return [
         'expiring_notified' => 'Notificaciones de expiración enviadas',
         'overdue_dispatched' => 'Eventos de cuotas vencidas despachados',
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Editable mails (memberships#113): names and help shown in the panel's
+    | «Contenido de los correos» page, and the preview's sample data
+    |--------------------------------------------------------------------------
+    */
+    'editable' => [
+        'variants' => [
+            'account' => 'Socio con cuenta',
+            'address' => 'Socio sin cuenta (solo dirección de correo)',
+        ],
+        'sample_name' => 'Ana García',
+        'sample_amount' => '30,00 €',
+        'placeholders' => [
+            'name' => 'Nombre del socio',
+            'end_date' => 'Fecha de expiración de la membresía',
+            'days_left' => 'Días que faltan para que expire',
+            'amount' => 'Importe de la cuota',
+            'due_date' => 'Fecha de vencimiento de la cuota',
+            'days_overdue' => 'Días de retraso del pago',
+            'situation_url' => 'Enlace a la situación de socio (con cuenta, su perfil; sin cuenta, la página de la asociación)',
+        ],
+        'membership_expiring' => [
+            'label' => 'Membresía por expirar',
+            'description' => 'Aviso que reciben los socios unos días antes de que expire su membresía.',
+        ],
+        'membership_expired' => [
+            'label' => 'Membresía expirada',
+            'description' => 'Aviso que reciben los socios cuando su membresía ha expirado.',
+        ],
+        'payment_overdue' => [
+            'label' => 'Cuota atrasada',
+            'description' => 'Recordatorio a los socios con una cuota vencida sin pagar.',
+        ],
+    ],
 ];
