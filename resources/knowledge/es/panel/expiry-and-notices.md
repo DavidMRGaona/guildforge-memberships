@@ -38,7 +38,7 @@ Cada socio con cuenta elige qué correos recibe en la pestaña **Avisos** de Aju
 Los tres correos terminan pidiendo al socio que se ponga en contacto con la asociación. En **Sistema → Configuración → Contenido de los correos** puedes cambiar esa frase por la tuya, por ejemplo para explicar cuánto cuesta renovar, cómo y dónde se paga, y añadir hasta dos botones, como uno a tu formulario de pago. También puedes cambiar el asunto, la despedida y el botón principal. Necesitas el permiso para cambiar el contenido de los correos.
 
 - Las líneas con los datos de cada socio (la fecha de expiración, los días que faltan, el importe, el vencimiento y los días de retraso) siempre salen; tu texto va después.
-- En el asunto, la despedida y los botones puedes usar marcadores como `{{name}}`, `{{end_date}}`, `{{amount}}` o `{{situation_url}}`: la página te dice cuáles tiene cada correo. `{{situation_url}}` lleva a la pestaña **Socio** si el socio tiene cuenta, o a la página **Nosotros** si no la tiene.
+- En el asunto, el texto, la despedida y los botones puedes poner marcadores con los datos de cada correo, como el nombre del socio, la fecha de expiración o el importe: la página te dice cuáles tiene cada uno. El del enlace a la situación de socio lleva a la pestaña **Socio** si el socio tiene cuenta, o a la página **Nosotros** si no la tiene.
 - Lo que escribes vale para todos los socios, tengan cuenta o no. La vista previa enseña las dos versiones con datos de ejemplo.
 - Si no cambias un correo, sale como siempre.
 
