@@ -7,6 +7,7 @@ namespace Modules\Memberships\Tests\Integration\Notifications;
 use App\Application\Mail\Content\Contracts\EditableMailInterface;
 use App\Application\Mail\Content\Services\EditableMailRegistryInterface;
 use App\Application\Mail\Content\Services\MailContentStoreInterface;
+use App\Application\Services\SiteBrandingServiceInterface;
 use App\Domain\Mail\Content\MailButton;
 use App\Domain\Mail\Content\MailContentDocument;
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
@@ -84,8 +85,7 @@ final class EditableMembershipMailsTest extends ModuleTestCase
             ->action($this->situationLabel($recipient, 'memberships::notifications.membership_expiring.action'), $this->situationUrl($recipient))
             ->salutation(__('memberships::notifications.membership_expiring.salutation'));
 
-        $this->assertSame($before->subject, $sent->subject);
-        $this->assertSame((string) $before->render(), (string) $sent->render());
+        $this->assertSameMail($before, $sent);
     }
 
     #[DataProvider('recipients')]
@@ -102,8 +102,7 @@ final class EditableMembershipMailsTest extends ModuleTestCase
             ->action($this->situationLabel($recipient, 'memberships::notifications.membership_expired.action'), $this->situationUrl($recipient))
             ->salutation(__('memberships::notifications.membership_expired.salutation'));
 
-        $this->assertSame($before->subject, $sent->subject);
-        $this->assertSame((string) $before->render(), (string) $sent->render());
+        $this->assertSameMail($before, $sent);
     }
 
     #[DataProvider('recipients')]
@@ -121,8 +120,7 @@ final class EditableMembershipMailsTest extends ModuleTestCase
             ->action($this->situationLabel($recipient, 'memberships::notifications.payment_overdue.action'), $this->situationUrl($recipient))
             ->salutation(__('memberships::notifications.payment_overdue.salutation'));
 
-        $this->assertSame($before->subject, $sent->subject);
-        $this->assertSame((string) $before->render(), (string) $sent->render());
+        $this->assertSameMail($before, $sent);
     }
 
     public function test_customized_expiring_mail_replaces_the_general_lines_and_keeps_the_data(): void
@@ -186,6 +184,30 @@ final class EditableMembershipMailsTest extends ModuleTestCase
 
         $this->assertStringNotContainsString(e(__('memberships::notifications.membership_expired.salutation')), $html);
         $this->assertStringContainsString(e(__('memberships::notifications.membership_expired.line2')), $html);
+
+        // The core's generic closing stays, once
+        $closing = e(__('Regards,')).'<br>'.e($this->app->make(SiteBrandingServiceInterface::class)->siteName());
+        $this->assertSame(1, substr_count($html, $closing));
+        $this->assertSame(1, substr_count($html, e(__('Regards,'))));
+    }
+
+    public function test_a_changed_main_button_to_the_situation_link_reaches_a_member_without_account(): void
+    {
+        $this->save(MembershipExpiredEditableMail::KEY, new MailContentDocument(
+            subject: null,
+            body: null,
+            signOff: null,
+            mainButton: new MailButton('Renueva tu cuota', '{{situation_url}}'),
+            extraButtons: [],
+            fingerprint: '',
+        ));
+
+        $html = (string) (new MembershipExpiredNotification('Ana', new DateTimeImmutable(self::DATE)))->toMail($this->recipient('address'))->render();
+
+        $this->assertStringContainsString('Renueva tu cuota', $html);
+        $this->assertStringContainsString('href="'.e(route('about')).'"', $html);
+        $this->assertStringNotContainsString(e(__('memberships::notifications.membership_expired.action')), $html);
+        $this->assertStringNotContainsString('{{situation_url}}', $html);
     }
 
     public function test_values_stay_literal(): void
@@ -282,6 +304,17 @@ final class EditableMembershipMailsTest extends ModuleTestCase
     private function save(string $key, MailContentDocument $document): void
     {
         $this->app->make(MailContentStoreInterface::class)->save($key, $document);
+    }
+
+    /**
+     * Same subject, same data for the views and the same HTML and text parts.
+     */
+    private function assertSameMail(MailMessage $before, MailMessage $sent): void
+    {
+        $this->assertSame($before->subject, $sent->subject);
+        $this->assertEquals($before->data(), $sent->data());
+        $this->assertSame((string) $before->render(), (string) $sent->render());
+        $this->assertSame($this->plainText($before), $this->plainText($sent));
     }
 
     private function plainText(MailMessage $mail): string

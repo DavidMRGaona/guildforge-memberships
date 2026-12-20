@@ -93,7 +93,7 @@ return [
             'amount' => 'Fee amount',
             'due_date' => 'Fee due date',
             'days_overdue' => 'Days the payment is overdue',
-            'situation_url' => 'Link to the membership situation (with an account, their profile; without one, the association page)',
+            'situation_url' => 'Link to the membership situation (with an account, the "Membership" tab of the account settings; without one, the "About us" page)',
         ],
         'membership_expiring' => [
             'label' => 'Membership expiring',

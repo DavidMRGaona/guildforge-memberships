@@ -93,7 +93,7 @@ return [
             'amount' => 'Importe de la cuota',
             'due_date' => 'Fecha de vencimiento de la cuota',
             'days_overdue' => 'Días de retraso del pago',
-            'situation_url' => 'Enlace a la situación de socio (con cuenta, su perfil; sin cuenta, la página de la asociación)',
+            'situation_url' => 'Enlace a la situación de socio (con cuenta, la pestaña «Socio» de Ajustes de la cuenta; sin cuenta, la página «Nosotros»)',
         ],
         'membership_expiring' => [
             'label' => 'Membresía por expirar',
