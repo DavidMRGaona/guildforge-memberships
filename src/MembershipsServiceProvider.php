@@ -6,6 +6,7 @@ namespace Modules\Memberships;
 
 use App\Application\Activity\Contracts\ActivitySourceInterface;
 use App\Application\Knowledge\Contracts\KnowledgeCapabilityInterface;
+use App\Application\Mail\Content\Contracts\EditableMailInterface;
 use App\Application\Mail\DTOs\MailCategoryDTO;
 use App\Application\Modules\DTOs\NavigationItemDTO;
 use App\Application\Modules\DTOs\PermissionDTO;
@@ -72,6 +73,9 @@ use Modules\Memberships\Listeners\NotifyFeePaymentOverdue;
 use Modules\Memberships\Listeners\NotifyMembershipExpired;
 use Modules\Memberships\Listeners\NotifyMembershipExpiring;
 use Modules\Memberships\Listeners\RepublishMemberYearsOnDisplayChange;
+use Modules\Memberships\Notifications\EditableMails\MembershipExpiredEditableMail;
+use Modules\Memberships\Notifications\EditableMails\MembershipExpiringEditableMail;
+use Modules\Memberships\Notifications\EditableMails\PaymentOverdueEditableMail;
 use Modules\Memberships\Policies\FeeStructurePolicy;
 use Modules\Memberships\Policies\MemberPolicy;
 use Modules\Memberships\Policies\MembershipFeePolicy;
@@ -351,6 +355,21 @@ final class MembershipsServiceProvider extends ModuleServiceProvider
                 audience: $hasMemberRecord,
                 site: true,
             ),
+        ];
+    }
+
+    /**
+     * The membership mails the association may adapt from the panel (memberships#113): subject,
+     * its own text instead of «contact the association», sign-off and buttons.
+     *
+     * @return list<class-string<EditableMailInterface>>
+     */
+    public function registerEditableMails(): array
+    {
+        return [
+            MembershipExpiringEditableMail::class,
+            MembershipExpiredEditableMail::class,
+            PaymentOverdueEditableMail::class,
         ];
     }
 
