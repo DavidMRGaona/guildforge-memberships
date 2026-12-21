@@ -10,9 +10,12 @@ use App\Application\Association\Fees\Services\FeeScheduleInterface;
 use App\Domain\Association\Fees\Exceptions\InvalidFeeException;
 use App\Domain\Association\Fees\FeePeriod;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Str;
+use Modules\Memberships\Domain\Enums\MemberType;
 use Modules\Memberships\Infrastructure\Association\MembershipFeeScheduleProvider;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\FeeStructureModel;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Association\Fees\FeeScheduleProviderTestCase;
 
 /**
@@ -52,7 +55,7 @@ final class FeeScheduleProviderTest extends FeeScheduleProviderTestCase
         $this->feeStructure(memberType: 'student', periodType: 'academic_year', amount: '25.50');
 
         $this->assertEquals(
-            [new CurrentFeeDTO('Cuota Estudiante', 2550, 'EUR', FeePeriod::AcademicYear, 'Estudiante')],
+            [new CurrentFeeDTO('Cuota de estudiante', 2550, 'EUR', FeePeriod::AcademicYear, 'Estudiante')],
             $this->feeScheduleProvider()->currentFees(),
         );
     }
@@ -127,10 +130,11 @@ final class FeeScheduleProviderTest extends FeeScheduleProviderTestCase
         $this->assertSame('EUR', $this->feeScheduleProvider()->currentFees()[0]->currency);
     }
 
-    public function test_a_currency_that_is_not_three_letters_makes_the_fees_unavailable(): void
+    #[DataProvider('invalidCurrencies')]
+    public function test_a_currency_that_is_not_three_letters_makes_the_fees_unavailable(string $currency): void
     {
         $this->feeStructure(memberType: 'regular');
-        $this->feeStructure(memberType: 'student', currency: 'E1R');
+        $this->feeStructure(memberType: 'student', currency: $currency);
 
         try {
             $this->feeScheduleProvider()->currentFees();
@@ -140,6 +144,44 @@ final class FeeScheduleProviderTest extends FeeScheduleProviderTestCase
         }
 
         $this->assertFalse($this->app->make(FeeScheduleInterface::class)->currentFees()->isRead());
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function invalidCurrencies(): array
+    {
+        return [
+            'a digit' => ['E1R'],
+            // Never trimmed: a stored currency with spaces is not a code
+            'a space' => [' EUR'],
+        ];
+    }
+
+    public function test_every_member_type_has_its_own_fee_label(): void
+    {
+        foreach (MemberType::cases() as $type) {
+            $this->feeStructure(memberType: $type->value);
+        }
+
+        $this->assertSame(
+            ['Cuota de socio regular', 'Cuota de estudiante', 'Cuota de socio senior', 'Cuota de socio honorario', 'Cuota de socio fundador'],
+            array_map(static fn (CurrentFeeDTO $fee): string => $fee->label, $this->feeScheduleProvider()->currentFees()),
+        );
+
+        foreach (MemberType::cases() as $type) {
+            $this->assertTrue(Lang::has('memberships::memberships.fee_schedule.labels.'.$type->value, 'en', false), "No English fee label for {$type->value}.");
+        }
+    }
+
+    public function test_today_is_the_display_day_not_the_utc_one(): void
+    {
+        // 00:30 on 15 June in Madrid is still 14 June in UTC
+        $this->travelTo(CarbonImmutable::parse('2026-06-15 00:30:00', 'Europe/Madrid'));
+        $this->feeStructure(memberType: 'regular', from: '2026-06-15');
+        $this->feeStructure(memberType: 'student', from: '2026-01-01', until: '2026-06-14');
+
+        $this->assertSame(['Regular'], $this->memberTypes());
     }
 
     /**

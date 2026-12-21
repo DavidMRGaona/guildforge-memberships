@@ -105,9 +105,11 @@ final readonly class EloquentFeeStructureRepository implements FeeStructureRepos
                 ->whereNull('valid_until')
                 ->orWhereDate('valid_until', '>=', $today))
             ->orderByDesc('valid_from')
-            // Ties broken the same way every time
+            // Ties: the one created last, then the highest id. A row without a creation time
+            // goes after the others on every engine (PostgreSQL sorts nulls first when descending)
+            ->orderByRaw('case when created_at is null then 1 else 0 end')
             ->orderByDesc('created_at')
-            ->orderBy('id');
+            ->orderByDesc('id');
     }
 
     public function getDefaultStructure(MemberType $memberType, MembershipPeriodType $periodType): ?FeeStructure

@@ -275,7 +275,13 @@ return [
     |--------------------------------------------------------------------------
     */
     'fee_schedule' => [
-        'label' => 'Fee :member_type',
+        'labels' => [
+            'regular' => 'Regular member fee',
+            'student' => 'Student fee',
+            'senior' => 'Senior member fee',
+            'honorary' => 'Honorary member fee',
+            'founder' => 'Founding member fee',
+        ],
     ],
 
     /*

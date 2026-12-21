@@ -46,6 +46,11 @@ Para editar una tarifa, abre el menú **⋯** de su fila, pulsa **Editar**, camb
 
 Otras partes de la web, como el portal de transparencia, pueden mostrar las cuotas vigentes. Para cada tipo de socio y tipo de periodo se muestra una sola tarifa: la que vale hoy (su **Válido desde** ya ha llegado y su **Válido hasta**, si tiene, aún no ha pasado) y, si hay varias, la que empezó más tarde. Las tarifas antiguas o futuras no se muestran.
 
+Esa tarifa puede no ser la marcada **Por defecto**: la marca solo decide el importe que se propone al añadir un pago, y no mira las fechas. Para que la web enseñe un precio nuevo, crea la tarifa con su **Válido desde**, como se explica en «Cambiar el precio».
+
+> [!WARNING]
+> Si una tarifa vigente tiene una **Moneda** que no es un código de tres letras (puede pasar con tarifas guardadas antes de que el formulario lo comprobara), la web no enseña ninguna cuota hasta que la corrijas.
+
 ## Si algo no sale bien
 
 - **El importe no se acepta**: usa punto para los decimales y como mucho dos, por ejemplo «25.50».

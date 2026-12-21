@@ -7,6 +7,8 @@ namespace Modules\Memberships\Tests\Integration\Association;
 use App\Application\Authorization\Contracts\AssociationMemberCountProviderInterface;
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Modules\Memberships\Infrastructure\Association\MembersRegisterCount;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
@@ -65,11 +67,28 @@ final class MemberCountProviderTest extends AssociationMemberCountProviderTestCa
         $this->assertSame(1, $this->members());
     }
 
-    public function test_a_member_of_a_type_no_longer_permanent_needs_a_membership(): void
+    public function test_with_no_permanent_types_every_member_needs_a_membership(): void
     {
         config()->set('modules.settings.memberships.permanent_member_types', []);
         $this->member(type: 'honorary');
         $this->membership($this->member(type: 'honorary'), 'active', '2026-01-01', '2026-12-31');
+
+        $this->assertSame(1, $this->members());
+        // No condition on the type at all, never an empty IN list
+        $this->assertStringNotContainsString('member_type', $this->countQuery());
+    }
+
+    public function test_permanent_types_are_a_condition_on_the_type(): void
+    {
+        $this->assertStringContainsString('member_type', $this->countQuery());
+    }
+
+    public function test_today_is_the_display_day_not_the_utc_one(): void
+    {
+        // 00:30 on 15 June in Madrid is still 14 June in UTC
+        $this->travelTo(CarbonImmutable::parse('2026-06-15 00:30:00', 'Europe/Madrid'));
+        $this->membership($this->member(), 'active', '2026-06-15', '2027-06-14');
+        $this->membership($this->member(), 'active', '2025-06-15', '2026-06-14');
 
         $this->assertSame(1, $this->members());
     }
@@ -133,6 +152,21 @@ final class MemberCountProviderTest extends AssociationMemberCountProviderTestCa
         $this->membership($this->member(type: 'honorary'), 'active', '2026-01-01', '2026-12-31');
 
         $this->assertSame(1, $this->members());
+    }
+
+    /** The SQL of the one query that counts the members, in lower case */
+    private function countQuery(): string
+    {
+        $queries = [];
+        DB::listen(static function (QueryExecuted $query) use (&$queries): void {
+            $queries[] = strtolower($query->sql);
+        });
+
+        $this->members();
+
+        $this->assertCount(1, $queries);
+
+        return $queries[0];
     }
 
     private function members(): int

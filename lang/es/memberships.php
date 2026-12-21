@@ -275,7 +275,13 @@ return [
     |--------------------------------------------------------------------------
     */
     'fee_schedule' => [
-        'label' => 'Cuota :member_type',
+        'labels' => [
+            'regular' => 'Cuota de socio regular',
+            'student' => 'Cuota de estudiante',
+            'senior' => 'Cuota de socio senior',
+            'honorary' => 'Cuota de socio honorario',
+            'founder' => 'Cuota de socio fundador',
+        ],
     ],
 
     /*

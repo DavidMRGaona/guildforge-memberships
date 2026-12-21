@@ -17,8 +17,8 @@ use Modules\Memberships\Domain\Repositories\FeeStructureRepositoryInterface;
  * and period type, the tariff valid today with the latest start, ordered by member type and then
  * period type as the enums list them. Only tariffs: never a member or a payment.
  *
- * A stored currency is given in capitals; one that is still not three letters makes the DTO throw,
- * so the whole schedule is unavailable rather than shown without that fee.
+ * A stored currency is given in capitals; one that is still not three letters (spaces included)
+ * makes the DTO throw, so the whole schedule is unavailable rather than shown without that fee.
  */
 final readonly class MembershipFeeScheduleProvider implements FeeScheduleProviderInterface
 {
@@ -34,9 +34,9 @@ final readonly class MembershipFeeScheduleProvider implements FeeScheduleProvide
             <=> [self::position($b->memberType), self::position($b->periodType)]);
 
         return array_map(static fn (FeeStructure $structure): CurrentFeeDTO => new CurrentFeeDTO(
-            label: __('memberships::memberships.fee_schedule.label', ['member_type' => $structure->memberType->label()]),
+            label: __('memberships::memberships.fee_schedule.labels.'.$structure->memberType->value),
             amountCents: $structure->amount->toCents(),
-            currency: strtoupper(trim($structure->amount->currency)),
+            currency: strtoupper($structure->amount->currency),
             period: self::period($structure->periodType),
             memberType: $structure->memberType->label(),
         ), $structures);
