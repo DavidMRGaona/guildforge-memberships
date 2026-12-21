@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Memberships\Infrastructure\Persistence\Eloquent\Repositories;
 
+use Illuminate\Database\Eloquent\Builder;
 use Modules\Memberships\Domain\Entities\FeeStructure;
 use Modules\Memberships\Domain\Enums\MembershipPeriodType;
 use Modules\Memberships\Domain\Enums\MemberType;
@@ -60,17 +61,9 @@ final readonly class EloquentFeeStructureRepository implements FeeStructureRepos
 
     public function getCurrentStructure(MemberType $memberType, MembershipPeriodType $periodType): ?FeeStructure
     {
-        $today = CalendarDate::today();
-
-        $model = FeeStructureModel::query()
+        $model = $this->validToday()
             ->where('member_type', $memberType->value)
             ->where('period_type', $periodType->value)
-            ->where('valid_from', '<=', $today->format('Y-m-d'))
-            ->where(function ($query) use ($today): void {
-                $query->whereNull('valid_until')
-                    ->orWhere('valid_until', '>=', $today->format('Y-m-d'));
-            })
-            ->orderByDesc('valid_from')
             ->first();
 
         if ($model === null) {
@@ -78,6 +71,43 @@ final readonly class EloquentFeeStructureRepository implements FeeStructureRepos
         }
 
         return $this->toEntity($model);
+    }
+
+    /**
+     * @return list<FeeStructure>
+     */
+    public function currentStructures(): array
+    {
+        $current = [];
+
+        // Latest start first, so the first one of each pair is the one getCurrentStructure() gives
+        foreach ($this->validToday()->get() as $model) {
+            $current[$model->member_type->value.'|'.$model->period_type->value] ??= $this->toEntity($model);
+        }
+
+        return array_values($current);
+    }
+
+    /**
+     * Fee structures valid today, latest start first. Dates are compared as calendar days: the
+     * stored value may carry a time part (SQLite keeps `Y-m-d 00:00:00`), which would leave out a
+     * structure starting today in a plain comparison with `Y-m-d`.
+     *
+     * @return Builder<FeeStructureModel>
+     */
+    private function validToday(): Builder
+    {
+        $today = CalendarDate::today()->format('Y-m-d');
+
+        return FeeStructureModel::query()
+            ->whereDate('valid_from', '<=', $today)
+            ->where(static fn (Builder $query): Builder => $query
+                ->whereNull('valid_until')
+                ->orWhereDate('valid_until', '>=', $today))
+            ->orderByDesc('valid_from')
+            // Ties broken the same way every time
+            ->orderByDesc('created_at')
+            ->orderBy('id');
     }
 
     public function getDefaultStructure(MemberType $memberType, MembershipPeriodType $periodType): ?FeeStructure

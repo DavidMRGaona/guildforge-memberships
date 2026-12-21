@@ -70,6 +70,7 @@ return [
         'amount' => 'Amount',
         'currency' => 'Currency',
         'currency_help' => 'ISO 4217 code (e.g., EUR, USD)',
+        'currency_invalid' => 'The currency code must be three letters (e.g., EUR).',
         'due_date' => 'Due date',
         'paid_at' => 'Paid at',
         'payment_method' => 'Payment method',
@@ -266,6 +267,15 @@ return [
             'summary' => ':checked users checked, :added granted the role, :removed had the role removed',
             'dry_run' => 'Dry run: no role was changed.',
         ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Fee Schedule (fees in force offered to other modules)
+    |--------------------------------------------------------------------------
+    */
+    'fee_schedule' => [
+        'label' => 'Fee :member_type',
     ],
 
     /*

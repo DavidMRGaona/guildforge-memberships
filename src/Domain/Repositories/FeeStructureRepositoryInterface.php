@@ -42,6 +42,14 @@ interface FeeStructureRepositoryInterface
     public function getCurrentStructure(MemberType $memberType, MembershipPeriodType $periodType): ?FeeStructure;
 
     /**
+     * The fee structures valid today, one per member type and period type: for each pair, the
+     * one getCurrentStructure() gives. In no particular order.
+     *
+     * @return list<FeeStructure>
+     */
+    public function currentStructures(): array;
+
+    /**
      * Get the default fee structure for a member type and period type.
      */
     public function getDefaultStructure(MemberType $memberType, MembershipPeriodType $periodType): ?FeeStructure;

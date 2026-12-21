@@ -70,6 +70,7 @@ return [
         'amount' => 'Importe',
         'currency' => 'Moneda',
         'currency_help' => 'Código ISO 4217 (ej: EUR, USD)',
+        'currency_invalid' => 'El código de moneda tiene que tener tres letras (ej: EUR).',
         'due_date' => 'Fecha de vencimiento',
         'paid_at' => 'Fecha de pago',
         'payment_method' => 'Método de pago',
@@ -266,6 +267,15 @@ return [
             'summary' => ':checked usuarios revisados, :added con rol añadido, :removed con rol retirado',
             'dry_run' => 'Simulación: no se ha cambiado ningún rol.',
         ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Fee Schedule (fees in force offered to other modules)
+    |--------------------------------------------------------------------------
+    */
+    'fee_schedule' => [
+        'label' => 'Cuota :member_type',
     ],
 
     /*
