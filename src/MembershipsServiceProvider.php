@@ -49,6 +49,8 @@ use Modules\Memberships\Filament\Widgets\ExpiringMembershipsWidget;
 use Modules\Memberships\Filament\Widgets\MembershipStatsWidget;
 use Modules\Memberships\Filament\Widgets\OverdueFeesWidget;
 use Modules\Memberships\Infrastructure\Activity\MemberYearActivitySource;
+use Modules\Memberships\Infrastructure\Association\MembershipFeeScheduleProvider;
+use Modules\Memberships\Infrastructure\Association\MembersRegisterCount;
 use Modules\Memberships\Infrastructure\Knowledge\HasMemberRecordCapability;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\FeeStructureModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
@@ -541,6 +543,22 @@ final class MembershipsServiceProvider extends ModuleServiceProvider
     public function registerActivitySources(): array
     {
         return [MemberYearActivitySource::class];
+    }
+
+    /**
+     * The tariffs in force, offered to other modules through the core's fee schedule.
+     */
+    public function registerFeeScheduleProvider(): string
+    {
+        return MembershipFeeScheduleProvider::class;
+    }
+
+    /**
+     * How many members the register holds today, for the core's member count.
+     */
+    public function registerAssociationMemberCountProvider(): string
+    {
+        return MembersRegisterCount::class;
     }
 
     /**

@@ -70,6 +70,7 @@ return [
         'amount' => 'Amount',
         'currency' => 'Currency',
         'currency_help' => 'ISO 4217 code (e.g., EUR, USD)',
+        'currency_invalid' => 'The currency code must be three letters (e.g., EUR).',
         'due_date' => 'Due date',
         'paid_at' => 'Paid at',
         'payment_method' => 'Payment method',
@@ -265,6 +266,21 @@ return [
             'role_unavailable' => 'The association member role set in the core does not exist or cannot be used (Site settings → Authentication): nothing was changed.',
             'summary' => ':checked users checked, :added granted the role, :removed had the role removed',
             'dry_run' => 'Dry run: no role was changed.',
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Fee Schedule (fees in force offered to other modules)
+    |--------------------------------------------------------------------------
+    */
+    'fee_schedule' => [
+        'labels' => [
+            'regular' => 'Regular member fee',
+            'student' => 'Student fee',
+            'senior' => 'Senior member fee',
+            'honorary' => 'Honorary member fee',
+            'founder' => 'Founding member fee',
         ],
     ],
 

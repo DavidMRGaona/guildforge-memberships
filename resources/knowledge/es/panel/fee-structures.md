@@ -26,7 +26,7 @@ Necesitas el permiso **Crear tarifa**.
 
 1. En la lista de tarifas, pulsa **Crear tarifa**.
 2. En **Datos de la tarifa**, elige el **Tipo de socio** y el **Tipo de periodo**, y escribe el **Importe**, con dos decimales como mucho.
-3. Deja **Moneda** en «EUR» o escribe otro código de tres letras (por ejemplo, «USD»).
+3. Deja **Moneda** en «EUR» o escribe otro código de tres letras (por ejemplo, «USD»). Se guarda en mayúsculas.
 4. En **Validez**, elige **Válido desde** (empieza en hoy). Deja **Válido hasta** vacío si la tarifa no tiene fecha de fin.
 5. Marca **Por defecto** si es la tarifa habitual de ese tipo de socio y tipo de periodo.
 6. Si quieres, escribe una **Descripción**.
@@ -42,10 +42,20 @@ Para que se vea qué importe valía en cada momento, no cambies el importe de un
 
 Para editar una tarifa, abre el menú **⋯** de su fila, pulsa **Editar**, cambia lo que necesites y pulsa **Guardar cambios** (permiso **Editar tarifa**). Para borrarla, pulsa **Borrar** en ese mismo menú y confirma (permiso **Eliminar tarifa**). Borrar una tarifa no cambia ninguna cuota.
 
+## Qué tarifa se muestra en la web
+
+Otras partes de la web, como el portal de transparencia, pueden mostrar las cuotas vigentes. Para cada tipo de socio y tipo de periodo se muestra una sola tarifa: la que vale hoy (su **Válido desde** ya ha llegado y su **Válido hasta**, si tiene, aún no ha pasado) y, si hay varias, la que empezó más tarde. Las tarifas antiguas o futuras no se muestran.
+
+Esa tarifa puede no ser la marcada **Por defecto**: la marca solo decide el importe que se propone al añadir un pago, y no mira las fechas. Para que la web enseñe un precio nuevo, crea la tarifa con su **Válido desde**, como se explica en «Cambiar el precio».
+
+> [!WARNING]
+> Si una tarifa vigente tiene una **Moneda** que no es un código de tres letras (puede pasar con tarifas guardadas antes de que el formulario lo comprobara), la web no enseña ninguna cuota hasta que la corrijas.
+
 ## Si algo no sale bien
 
 - **El importe no se acepta**: usa punto para los decimales y como mucho dos, por ejemplo «25.50».
 - **«Válido hasta» no se acepta**: tiene que ser posterior a **Válido desde**.
+- **La moneda no se acepta**: escribe un código de tres letras, sin números ni acentos, por ejemplo «EUR».
 
 [[action:filament.admin.resources.fee-structures.index|Ver las tarifas]]
 [[action:filament.admin.resources.fee-structures.create|Crear una tarifa|if=memberships:fee_structures.create]]

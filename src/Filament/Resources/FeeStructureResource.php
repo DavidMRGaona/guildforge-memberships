@@ -109,6 +109,10 @@ class FeeStructureResource extends BaseResource
                             ->default('EUR')
                             ->required()
                             ->maxLength(3)
+                            // An ISO 4217 code, kept in capitals: the fee schedule refuses any other
+                            ->rules(['regex:/\A[A-Za-z]{3}\z/'])
+                            ->validationMessages(['regex' => __('memberships::memberships.fields.currency_invalid')])
+                            ->dehydrateStateUsing(static fn (?string $state): ?string => $state === null ? null : strtoupper($state))
                             ->helperText(__('memberships::memberships.fields.currency_help')),
                     ])
                     ->columns(2),
