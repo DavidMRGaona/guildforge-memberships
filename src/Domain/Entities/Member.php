@@ -102,7 +102,7 @@ final class Member
     /**
      * The only rule deciding the association member role: the record must be active
      * (inactive, suspended and expelled members never hold it) and the member must either
-     * be of a permanent type or have an active membership.
+     * be of a permanent type or have an active membership in force.
      *
      * @param  list<MemberType>  $permanentTypes
      */

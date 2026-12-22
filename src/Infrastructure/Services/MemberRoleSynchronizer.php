@@ -8,12 +8,13 @@ use App\Application\Authorization\Services\AssociationMembershipServiceInterface
 use App\Application\Authorization\Services\AuthorizationServiceInterface;
 use App\Infrastructure\Persistence\Eloquent\Models\RoleModel;
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
+use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Log;
 use Modules\Memberships\Application\DTOs\RoleSyncSummaryDTO;
 use Modules\Memberships\Domain\Entities\Member;
-use Modules\Memberships\Domain\Enums\MembershipStatus;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
+use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipModel;
 
 /**
  * Keeps the association member role of a user (chosen in the core site settings, "socio"
@@ -45,6 +46,21 @@ final readonly class MemberRoleSynchronizer
         if (is_string($userId)) {
             $this->syncUser($userId);
         }
+    }
+
+    /**
+     * The role of whoever an active membership began for since the given day: it was activated ahead, and
+     * nothing is written on its first day (memberships#120). Nobody else is looked at, so a role given by
+     * hand to somebody without a membership stays until their record changes.
+     */
+    public function syncStartedSince(DateTimeInterface $day): void
+    {
+        MembershipModel::query()
+            ->inForceOn(CalendarDate::today())
+            ->whereDate('start_date', '>=', $day->format('Y-m-d'))
+            ->distinct()
+            ->pluck('member_id')
+            ->each(fn (string $memberId) => $this->syncMember($memberId));
     }
 
     public function syncUser(string $userId): void
@@ -139,17 +155,19 @@ final readonly class MemberRoleSynchronizer
     private function qualifies(string $userId): bool
     {
         $permanentTypes = $this->settings->permanentMemberTypes();
+        $today = CalendarDate::today();
 
         return MemberModel::query()
             ->where('user_id', $userId)
             ->withExists([
-                'memberships as has_active_membership' => fn (Builder $query): Builder => $query->where('status', MembershipStatus::Active->value),
+                /** @param Builder<MembershipModel> $query */
+                'memberships as has_membership_in_force' => static fn (Builder $query): Builder => $query->inForceOn($today),
             ])
             ->get()
             ->contains(fn (MemberModel $member): bool => Member::qualifiesForAssociationRole(
                 $member->status,
                 $member->member_type,
-                (bool) $member->getAttribute('has_active_membership'),
+                (bool) $member->getAttribute('has_membership_in_force'),
                 $permanentTypes,
             ));
     }
