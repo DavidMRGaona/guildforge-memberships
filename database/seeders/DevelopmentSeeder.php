@@ -96,7 +96,8 @@ final class DevelopmentSeeder extends Seeder
         $mary = $this->member($people['mary'], MemberType::Honorary, 'Socia honoraria: permanente, sin cuota.');
         $this->membership($mary, MembershipPeriodType::CalendarYear, $yearStart, $yearEnd, MembershipStatus::Active);
 
-        // Nor do the observers run then, which give the association role (when the module is set to)
+        // The observers that give the association role (when the module is set to) do not run either
+        // while the core's seeders silence the model events
         foreach ($people as $user) {
             app(MemberRoleSynchronizer::class)->syncUser($user->id);
         }
