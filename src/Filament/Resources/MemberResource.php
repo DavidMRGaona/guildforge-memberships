@@ -283,6 +283,7 @@ class MemberResource extends BaseResource
                     && is_string($get('left_on')) && $get('left_on') !== ''
                     && app(FormerMemberRetention::class)->isOverOrUnknown(CalendarDate::parse($get('left_on'))))
                 ->accepted()
+                ->validationMessages(['accepted' => __('memberships::memberships.fields.retention_over_required')])
                 ->dehydrated(false)
                 ->columnSpanFull(),
         ];

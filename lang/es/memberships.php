@@ -70,6 +70,7 @@ return [
         'left_on_help' => 'Si la dejas vacía, se guarda la de hoy. Desde ella se cuenta el plazo de conservación.',
         'left_on_before_joining' => 'La fecha de baja no puede ser anterior a la de alta.',
         'retention_over' => 'Entiendo que el plazo de conservación de esta baja ya ha terminado: esta noche la ficha se anonimizará y sus datos no se podrán recuperar.',
+        'retention_over_required' => 'Marca la casilla para continuar o cambia la fecha de baja.',
         'blocked' => 'Ficha bloqueada',
         'created_at' => 'Creado',
         'start_date' => 'Fecha de inicio',

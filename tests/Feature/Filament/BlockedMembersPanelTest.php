@@ -238,7 +238,8 @@ final class BlockedMembersPanelTest extends ModuleTestCase
             ->fillForm(['joined_at' => '1999-01-01 10:00:00', 'status' => 'expelled', 'left_on' => '2001-01-01'])
             ->assertFormFieldVisible('retention_over')
             ->call('save')
-            ->assertHasFormErrors(['retention_over']);
+            ->assertHasFormErrors(['retention_over'])
+            ->assertSee('Marca la casilla para continuar');
         $this->assertFalse($this->stored($stays)->isBlocked());
 
         $page->fillForm(['retention_over' => true])->call('save')->callMountedAction()->assertHasNoFormErrors();
