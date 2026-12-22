@@ -37,7 +37,7 @@ Módulo para GuildForge que gestiona los socios de la asociación, sus cuotas (p
 
 ## Requisitos
 
-- GuildForge core `^3.114` (grupo «Asociación» del menú del panel; almacenamiento de fechas en UTC y zona horaria de visualización; el rol de socio se elige en el core; base de conocimiento; campana de avisos; lector y escritor de hojas de cálculo para importar socios; contrato de actividad y visibilidad de la insignia «Socio»; contratos de cuotas vigentes y de cifra de socios)
+- GuildForge core `^3.117` (grupo «Asociación» del menú del panel; almacenamiento de fechas en UTC y zona horaria de visualización; el rol de socio se elige en el core; base de conocimiento; campana de avisos; lector y escritor de hojas de cálculo para importar socios; contrato de actividad y visibilidad de la insignia «Socio»; contratos de cuotas vigentes, de cifra de socios y de fuentes de cobros)
 - PHP >= 8.5, Laravel >= 13, Filament 5
 
 El core rechaza el módulo si no se cumplen (`module.json` → `requires`).
