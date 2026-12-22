@@ -41,7 +41,7 @@ final readonly class MemberRoleSynchronizer
 
     public function syncMember(string $memberId): void
     {
-        $userId = MemberModel::withTrashed()->whereKey($memberId)->value('user_id');
+        $userId = MemberModel::everyRecord()->whereKey($memberId)->value('user_id');
 
         if (is_string($userId)) {
             $this->syncUser($userId);
@@ -119,7 +119,7 @@ final readonly class MemberRoleSynchronizer
             return null;
         }
 
-        $userIds = MemberModel::withTrashed()
+        $userIds = MemberModel::everyRecord()
             ->whereNotNull('user_id')
             ->distinct()
             ->pluck('user_id');

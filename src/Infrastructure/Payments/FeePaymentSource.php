@@ -15,6 +15,7 @@ use Illuminate\Contracts\Database\Eloquent\Builder;
 use Modules\Memberships\Filament\Resources\MemberResource;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipFeeModel;
+use Modules\Memberships\Policies\MemberPolicy;
 use Ramsey\Uuid\Uuid;
 
 /**
@@ -22,7 +23,8 @@ use Ramsey\Uuid\Uuid;
  * (core#1024). What counts as a payment is decided in FeePayments; who announces it, in
  * AnnouncesFeePayments.
  *
- * The fees of a deleted member are still payments: the association received the money. Never reads the
+ * The fees of a member who left, or was deleted or anonymized, are still payments: the association
+ * received the money. Their name is only for whoever may see blocked records. Never reads the
  * signed-in user: describe() decides for the viewer given.
  */
 final readonly class FeePaymentSource implements PaymentSourceInterface
@@ -53,7 +55,7 @@ final readonly class FeePaymentSource implements PaymentSourceInterface
     public function payment(string $paymentId): ?PaymentDTO
     {
         // PostgreSQL refuses to compare a uuid column with anything else
-        $fee = Uuid::isValid($paymentId) ? MembershipFeeModel::query()->with('membership')->find($paymentId) : null;
+        $fee = Uuid::isValid($paymentId) ? MembershipFeeModel::query()->withBlocked()->with('membership')->find($paymentId) : null;
 
         return $fee instanceof MembershipFeeModel ? FeePayments::of($fee, $fee->membership) : null;
     }
@@ -96,12 +98,12 @@ final readonly class FeePaymentSource implements PaymentSourceInterface
 
     /**
      * The member's name to whoever may see the members, with a link to their record when it opens for
-     * them; «Cuota de socio» to anybody else. A fee that is no longer a payment is described too, so
+     * them; «Cuota de socio» to anybody else, and for a blocked record unless they may see those. A fee that is no longer a payment is described too, so
      * whoever kept it can still say whose it was.
      */
     public function describe(array $paymentIds, ?Authenticatable $viewer): array
     {
-        $fees = MembershipFeeModel::query()->whereKey(array_values(array_filter($paymentIds, Uuid::isValid(...))));
+        $fees = MembershipFeeModel::query()->withBlocked()->whereKey(array_values(array_filter($paymentIds, Uuid::isValid(...))));
         $neutral = __('memberships::memberships.payment_source.neutral_title');
         $described = [];
 
@@ -115,9 +117,17 @@ final readonly class FeePaymentSource implements PaymentSourceInterface
 
         $opensRecord = array_all(self::OPEN_RECORD, fn (string $permission): bool => $this->authorization->can($viewer, $permission));
 
-        // Deleted members too: the panel still shows them to whoever sees members
-        foreach ($fees->with(['membership.member' => static fn (Builder $member): Builder => $member->withTrashed()])->get() as $fee) {
+        $seesBlocked = $this->authorization->can($viewer, MemberPolicy::VIEW_BLOCKED);
+
+        foreach ($fees->with(['membership.member' => static fn (Builder $member): Builder => $member->withTrashed()->withBlocked()])->get() as $fee) {
             $member = $fee->membership->member;
+
+            if ($member->isBlocked() && ! $seesBlocked) {
+                $described[$fee->id] = new PaymentDescriptionDTO($fee->id, $neutral);
+
+                continue;
+            }
+
             $name = trim($member->full_name);
 
             $described[$fee->id] = new PaymentDescriptionDTO(

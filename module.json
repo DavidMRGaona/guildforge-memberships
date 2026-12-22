@@ -22,6 +22,7 @@
       "members.create",
       "members.update",
       "members.delete",
+      "members.view_blocked",
       "members.import",
       "fee_structures.view_any",
       "fee_structures.view",

@@ -10,6 +10,7 @@ use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\RestoreAction;
 use Filament\Resources\Pages\EditRecord;
+use Modules\Memberships\Filament\Actions\ReactivateMemberAction;
 use Modules\Memberships\Filament\Concerns\RefusesStaleRecord;
 use Modules\Memberships\Filament\RelationManagers\FeesRelationManager;
 use Modules\Memberships\Filament\RelationManagers\MembershipsRelationManager;
@@ -41,8 +42,10 @@ class EditMember extends EditRecord
     protected function getHeaderActions(): array
     {
         return array_filter([
-            DeleteAction::make(),
+            DeleteAction::make()
+                ->hidden(fn (): bool => $this->isBlocked()),
             RestoreAction::make(),
+            ReactivateMemberAction::make(),
             $this->knowledgeGuideAction('memberships.panel.memberships'),
         ]);
     }
@@ -52,7 +55,7 @@ class EditMember extends EditRecord
      */
     protected function getFormActions(): array
     {
-        return $this->isDeleted() ? [] : parent::getFormActions();
+        return $this->isBlocked() ? [] : parent::getFormActions();
     }
 
     protected function refusalTexts(): string
@@ -60,11 +63,11 @@ class EditMember extends EditRecord
         return 'memberships::memberships.member_refused';
     }
 
-    private function isDeleted(): bool
+    private function isBlocked(): bool
     {
         $member = $this->getRecord();
 
-        return $member instanceof MemberModel && $member->trashed();
+        return $member instanceof MemberModel && $member->isBlocked();
     }
 
     public function getRelationManagers(): array

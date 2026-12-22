@@ -119,7 +119,7 @@ final class ProcessExpiredMemberships extends Command
                     $this->membershipRepository->save($current);
 
                     return true;
-                });
+                }, ofBlockedMembers: true);
             }
         });
 
@@ -237,11 +237,11 @@ final class ProcessExpiredMemberships extends Command
     /**
      * @param  Closure(Membership): bool  $process  gets the membership as it is now, its row locked
      */
-    private function withMembership(MembershipId $id, Closure $process): bool
+    private function withMembership(MembershipId $id, Closure $process, bool $ofBlockedMembers = false): bool
     {
-        return $this->alone(function () use ($id, $process): bool {
+        return $this->alone(function () use ($id, $process, $ofBlockedMembers): bool {
             try {
-                return $process($this->membershipRepository->findForUpdate($id));
+                return $process($this->membershipRepository->findForUpdate($id, $ofBlockedMembers));
             } catch (MembershipNotFoundException) {
                 return false;
             }

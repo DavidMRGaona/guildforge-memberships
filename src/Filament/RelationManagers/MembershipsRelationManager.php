@@ -45,13 +45,13 @@ class MembershipsRelationManager extends RelationManager
     }
 
     /**
-     * The memberships and payments of a deleted member can be read, not changed.
+     * The memberships and payments of a blocked record can be read, not changed.
      */
     public function isReadOnly(): bool
     {
         $member = $this->getOwnerRecord();
 
-        return ($member instanceof MemberModel && $member->trashed()) || parent::isReadOnly();
+        return ($member instanceof MemberModel && $member->isBlocked()) || parent::isReadOnly();
     }
 
     public static function getTitle(Model $ownerRecord, string $pageClass): string

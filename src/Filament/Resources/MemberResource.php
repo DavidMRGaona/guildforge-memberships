@@ -15,29 +15,38 @@ use Filament\Actions\EditAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
-use Filament\Tables\Filters\TrashedFilter;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Modules\Memberships\Domain\Enums\MemberStatus;
 use Modules\Memberships\Domain\Enums\MemberType;
+use Modules\Memberships\Filament\Actions\ReactivateMemberAction;
 use Modules\Memberships\Filament\Resources\MemberResource\Pages\CreateMember;
 use Modules\Memberships\Filament\Resources\MemberResource\Pages\EditMember;
 use Modules\Memberships\Filament\Resources\MemberResource\Pages\ListMembers;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
+use Modules\Memberships\Infrastructure\Persistence\Eloquent\Scopes\WithoutBlockedMembers;
+use Modules\Memberships\Infrastructure\Privacy\FormerMemberRetention;
+use Modules\Memberships\Infrastructure\Services\CalendarDate;
 
 class MemberResource extends BaseResource
 {
+    public const string BLOCKED_FILTER = 'blocked';
+
     protected static ?string $model = MemberModel::class;
 
     // Titles a result (and the list the search falls back to) by the member's full name
@@ -68,19 +77,25 @@ class MemberResource extends BaseResource
     }
 
     /**
-     * Deleted members stay reachable (list filter, read-only record page) so they can be restored.
+     * The records of members who left, and deleted ones, only for whoever may see blocked records
+     * (memberships#122): the list shows them with its filter and they open read-only, so they can be
+     * reactivated or restored. For anybody else they do not exist.
      *
      * @return Builder<MemberModel>
      */
     public static function getEloquentQuery(): Builder
     {
         /** @var Builder<MemberModel> $query */
-        $query = parent::getEloquentQuery()
-            ->withoutGlobalScopes([
-                SoftDeletingScope::class,
-            ]);
+        $query = parent::getEloquentQuery();
 
-        return $query;
+        return self::seesBlocked()
+            ? $query->withoutGlobalScopes([SoftDeletingScope::class, WithoutBlockedMembers::class])
+            : $query;
+    }
+
+    public static function seesBlocked(): bool
+    {
+        return auth()->user()?->can('viewBlocked', MemberModel::class) ?? false;
     }
 
     /**
@@ -96,8 +111,8 @@ class MemberResource extends BaseResource
     }
 
     /**
-     * Deleted members stay out of the panel search: the list hides them unless its filter is on,
-     * so a result would lead to an empty list.
+     * Blocked records stay out of the panel search, whoever searches: the list hides them unless its
+     * filter is on, so a result would lead to an empty list.
      *
      * @return Builder<MemberModel>
      */
@@ -106,7 +121,7 @@ class MemberResource extends BaseResource
         /** @var Builder<MemberModel> $query */
         $query = parent::getGlobalSearchEloquentQuery();
 
-        return $query->withoutTrashed();
+        return (new WithoutBlockedMembers)->leaveOut($query);
     }
 
     /**
@@ -127,8 +142,8 @@ class MemberResource extends BaseResource
     public static function form(Schema $schema): Schema
     {
         return $schema
-            // A deleted member can be read, not changed: restore it first
-            ->disabled(fn (?MemberModel $record): bool => $record?->trashed() ?? false)
+            // A blocked record can be read, not changed: reactivate or restore it first
+            ->disabled(fn (?MemberModel $record): bool => $record?->isBlocked() ?? false)
             ->components([
                 Section::make(__('memberships::memberships.sections.personal_data'))
                     ->schema([
@@ -196,7 +211,11 @@ class MemberResource extends BaseResource
                             ])
                             ->default(MemberStatus::Active->value)
                             ->required()
-                            ->native(false),
+                            ->native(false)
+                            ->live()
+                            ->helperText(__('memberships::memberships.fields.status_help')),
+
+                        ...self::leavingFields(),
 
                         Select::make('user_id')
                             ->label(__('memberships::memberships.fields.user_id'))
@@ -219,6 +238,39 @@ class MemberResource extends BaseResource
                     ])
                     ->columns(2),
             ]);
+    }
+
+    /**
+     * The day they left, asked when the status says so. One so old that the retention period is over
+     * makes the next nightly run anonymize the record, which is not undone: a box says so.
+     *
+     * @return list<Component>
+     */
+    private static function leavingFields(): array
+    {
+        $left = static fn (Get $get): bool => MemberStatus::tryFrom((string) $get('status'))?->hasLeft() ?? false;
+
+        return [
+            DatePicker::make('left_on')
+                ->label(__('memberships::memberships.fields.left_on'))
+                ->helperText(__('memberships::memberships.fields.left_on_help'))
+                ->native(false)
+                ->displayFormat('d/m/Y')
+                ->placeholder(fn (): string => CalendarDate::today()->format('d/m/Y'))
+                ->maxDate(fn (): string => CalendarDate::today()->format('Y-m-d'))
+                ->live()
+                ->visible($left),
+
+            Checkbox::make('retention_over')
+                ->label(__('memberships::memberships.fields.retention_over'))
+                ->visible(fn (Get $get, ?MemberModel $record): bool => $left($get)
+                    && $record?->isBlocked() !== true
+                    && is_string($get('left_on')) && $get('left_on') !== ''
+                    && app(FormerMemberRetention::class)->isOverOrUnknown(CalendarDate::parse($get('left_on'))))
+                ->accepted()
+                ->dehydrated(false)
+                ->columnSpanFull(),
+        ];
     }
 
     public static function table(Table $table): Table
@@ -263,6 +315,13 @@ class MemberResource extends BaseResource
                     ->sortable()
                     ->visibleFrom('2xl'),
 
+                TextColumn::make('left_on')
+                    ->label(__('memberships::memberships.fields.left_on'))
+                    ->date('d/m/Y')
+                    ->placeholder('—')
+                    ->visible(fn (): bool => self::seesBlocked())
+                    ->visibleFrom('2xl'),
+
                 TextColumn::make('created_at')
                     ->label(__('memberships::memberships.fields.created_at'))
                     ->dateTime('d/m/Y')
@@ -284,36 +343,49 @@ class MemberResource extends BaseResource
                     ->label(__('memberships::memberships.filters.status'))
                     ->options([
                         MemberStatus::Active->value => __('memberships::memberships.enums.member_status.active'),
-                        MemberStatus::Inactive->value => __('memberships::memberships.enums.member_status.inactive'),
                         MemberStatus::Suspended->value => __('memberships::memberships.enums.member_status.suspended'),
-                        MemberStatus::Expelled->value => __('memberships::memberships.enums.member_status.expelled'),
                     ]),
 
-                TrashedFilter::make()
-                    ->label(__('memberships::memberships.filters.trashed')),
+                // Blocked records are never in the list unless asked for, even for whoever may see them
+                TernaryFilter::make(self::BLOCKED_FILTER)
+                    ->label(__('memberships::memberships.filters.blocked'))
+                    ->placeholder(__('memberships::memberships.filters.blocked_without'))
+                    ->trueLabel(__('memberships::memberships.filters.blocked_only'))
+                    ->falseLabel(__('memberships::memberships.filters.blocked_with'))
+                    ->queries(
+                        true: static fn (Builder $query): Builder => $query->tap(static fn (Builder $query) => WithoutBlockedMembers::only($query->getQuery())),
+                        false: static fn (Builder $query): Builder => $query,
+                        blank: static fn (Builder $query): Builder => (new WithoutBlockedMembers)->leaveOut($query),
+                    )
+                    ->visible(fn (): bool => self::seesBlocked()),
             ])
             // One menu: three labelled actions made the table overflow its container
             ->recordActions([
                 ActionGroup::make([
                     RowDetailsAction::make(),
                     ViewAction::make()
-                        ->hidden(fn (MemberModel $record): bool => $record->trashed()),
-                    // A deleted member opens read-only: its memberships and payments stay readable
+                        ->hidden(fn (MemberModel $record): bool => $record->isBlocked()),
+                    // A blocked record opens read-only: its memberships and payments stay readable
                     EditAction::make()
-                        ->label(fn (MemberModel $record): ?string => $record->trashed()
-                            ? (string) __('memberships::memberships.actions.view_deleted')
+                        ->label(fn (MemberModel $record): ?string => $record->isBlocked()
+                            ? (string) __('memberships::memberships.actions.view_blocked')
                             : null)
-                        ->icon(fn (MemberModel $record): ?string => $record->trashed() ? 'heroicon-m-eye' : null),
-                    DeleteAction::make(),
+                        ->icon(fn (MemberModel $record): ?string => $record->isBlocked() ? 'heroicon-m-eye' : null),
+                    DeleteAction::make()
+                        ->hidden(fn (MemberModel $record): bool => $record->isBlocked()),
                     RestoreAction::make(),
+                    ReactivateMemberAction::make(),
                 ]),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make(),
-                    RestoreBulkAction::make(),
+                    RestoreBulkAction::make()
+                        ->hidden(fn (ListMembers $livewire): bool => blank($livewire->getTableFilterState(self::BLOCKED_FILTER)['value'] ?? null)),
                 ]),
             ])
+            // Nothing to do with an anonymized one
+            ->checkIfRecordIsSelectableUsing(fn (MemberModel $record): bool => $record->anonymized_at === null)
             ->defaultSort('joined_at', 'desc');
     }
 

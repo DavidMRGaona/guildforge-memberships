@@ -12,7 +12,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 use Modules\Memberships\Domain\Enums\MemberType;
 use Modules\Memberships\Domain\Enums\PaymentMethod;
+use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\Concerns\HidesBlockedMembers;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\Concerns\TellsWhetherItChanged;
+use Modules\Memberships\Infrastructure\Persistence\Eloquent\Scopes\WithoutBlockedMembers;
 
 /**
  * @property string $id
@@ -31,6 +33,7 @@ use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\Concerns\Tell
 final class MembershipFeeModel extends Model
 {
     use HasUuids;
+    use HidesBlockedMembers;
     use StoresInstantsInStorageTimezone;
     use TellsWhetherItChanged;
 
@@ -73,7 +76,7 @@ final class MembershipFeeModel extends Model
      */
     public function membership(): BelongsTo
     {
-        return $this->belongsTo(MembershipModel::class, 'membership_id');
+        return $this->belongsTo(MembershipModel::class, 'membership_id')->withoutGlobalScope(WithoutBlockedMembers::class);
     }
 
     /**
@@ -90,6 +93,7 @@ final class MembershipFeeModel extends Model
 
         $query->whereDoesntHave('membership.member', fn (Builder $member): Builder => $member
             ->withTrashed()
+            ->withBlocked()
             ->whereIn('member_type', array_map(fn (MemberType $type): string => $type->value, $types)));
     }
 }

@@ -108,7 +108,7 @@ final class DevelopmentSeeder extends Seeder
         [$firstName, $lastName] = explode(' ', $user->name, 2);
 
         // The number is given here: the core's seeders silence the model event that gives it
-        return MemberModel::firstOrCreate(
+        return MemberModel::everyRecord()->firstOrCreate(
             ['email' => $user->email],
             static fn (): array => [
                 'member_number' => app(MemberNumberGeneratorInterface::class)->generate()->value,
@@ -125,7 +125,7 @@ final class DevelopmentSeeder extends Seeder
 
     private function membership(MemberModel $member, MembershipPeriodType $period, Carbon $start, Carbon $end, MembershipStatus $status): MembershipModel
     {
-        return MembershipModel::updateOrCreate(
+        return MembershipModel::query()->withBlocked()->updateOrCreate(
             ['member_id' => $member->id, 'status' => $status->value],
             [
                 'period_type' => $period->value,
@@ -138,7 +138,7 @@ final class DevelopmentSeeder extends Seeder
 
     private function fee(MembershipModel $membership, int $amount, Carbon $dueDate, bool $paid): void
     {
-        MembershipFeeModel::updateOrCreate(
+        MembershipFeeModel::query()->withBlocked()->updateOrCreate(
             ['membership_id' => $membership->id],
             [
                 'amount' => $amount,

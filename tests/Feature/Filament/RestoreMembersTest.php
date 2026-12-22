@@ -34,6 +34,8 @@ final class RestoreMembersTest extends ModuleTestCase
 {
     use InteractsWithModulePanel;
 
+    private const string VIEW_BLOCKED = 'memberships:members.view_blocked';
+
     private const string DELETE_PERMISSION = 'memberships:members.delete';
 
     protected ?string $moduleName = 'memberships';
@@ -57,9 +59,9 @@ final class RestoreMembersTest extends ModuleTestCase
         Livewire::test(ListMembers::class)
             ->assertCanSeeTableRecords([$active])
             ->assertCanNotSeeTableRecords([$deleted])
-            ->filterTable('trashed', true)
+            ->filterTable('blocked', false)
             ->assertCanSeeTableRecords([$active, $deleted])
-            ->filterTable('trashed', false)
+            ->filterTable('blocked', true)
             ->assertCanSeeTableRecords([$deleted])
             ->assertCanNotSeeTableRecords([$active]);
     }
@@ -71,7 +73,7 @@ final class RestoreMembersTest extends ModuleTestCase
         $member->delete();
 
         Livewire::test(ListMembers::class)
-            ->filterTable('trashed', false)
+            ->filterTable('blocked', true)
             ->callAction(TestAction::make('restore')->table($member))
             ->assertNotified();
 
@@ -86,11 +88,11 @@ final class RestoreMembersTest extends ModuleTestCase
         [$membership, $fee] = $this->membershipWithPaidFee($member);
         $member->delete();
 
-        $this->assertSame(1, MembershipModel::query()->where('member_id', $member->id)->count());
+        $this->assertSame(1, MembershipModel::query()->withBlocked()->where('member_id', $member->id)->count());
         $this->assertNotNull($this->reloadFee($fee)->paid_at);
 
         Livewire::test(ListMembers::class)
-            ->filterTable('trashed', false)
+            ->filterTable('blocked', true)
             ->callAction(TestAction::make('restore')->table($member));
 
         $this->assertSame(1, MembershipModel::query()->where('member_id', $member->id)->count());
@@ -107,7 +109,7 @@ final class RestoreMembersTest extends ModuleTestCase
         $second->delete();
 
         Livewire::test(ListMembers::class)
-            ->filterTable('trashed', false)
+            ->filterTable('blocked', true)
             ->selectTableRecords([$first->getKey(), $second->getKey()])
             ->callAction(TestAction::make('restore')->table()->bulk())
             ->assertNotified();
@@ -123,7 +125,7 @@ final class RestoreMembersTest extends ModuleTestCase
         $deleted = $this->member('0002');
         $deleted->delete();
 
-        $table = $this->tableOf(Livewire::test(ListMembers::class)->filterTable('trashed', true));
+        $table = $this->tableOf(Livewire::test(ListMembers::class)->filterTable('blocked', false));
 
         // Filament caches a grouped action's visibility by the record's object id, so each
         // action is asked about the test's own record
@@ -138,12 +140,12 @@ final class RestoreMembersTest extends ModuleTestCase
         $member = $this->member('0001');
         $member->delete();
 
-        $this->actingAs($this->editorWith([self::DELETE_PERMISSION, 'memberships:members.view_any']));
-        $table = $this->tableOf(Livewire::test(ListMembers::class)->filterTable('trashed', false));
+        $this->actingAs($this->editorWith([self::DELETE_PERMISSION, 'memberships:members.view_any', self::VIEW_BLOCKED]));
+        $table = $this->tableOf(Livewire::test(ListMembers::class)->filterTable('blocked', true));
         $this->assertFalse($this->rowAction($table, 'restore', $member)->isHidden());
 
-        $this->actingAs($this->editorWith(['memberships:members.view_any']));
-        $table = $this->tableOf(Livewire::test(ListMembers::class)->filterTable('trashed', false));
+        $this->actingAs($this->editorWith(['memberships:members.view_any', self::VIEW_BLOCKED]));
+        $table = $this->tableOf(Livewire::test(ListMembers::class)->filterTable('blocked', true));
         $this->assertTrue($this->rowAction($table, 'restore', $member)->isHidden());
     }
 
@@ -151,10 +153,10 @@ final class RestoreMembersTest extends ModuleTestCase
     {
         $member = $this->member('0001');
         $member->delete();
-        $this->actingAs($this->editorWith(['memberships:members.view_any']));
+        $this->actingAs($this->editorWith(['memberships:members.view_any', self::VIEW_BLOCKED]));
 
         Livewire::test(ListMembers::class)
-            ->filterTable('trashed', false)
+            ->filterTable('blocked', true)
             ->mountAction(TestAction::make('restore')->table($member))
             ->callMountedAction();
 
@@ -202,7 +204,7 @@ final class RestoreMembersTest extends ModuleTestCase
             ->fillForm(['first_name' => 'Changed'])
             ->call('save');
 
-        $this->assertSame('Ana', MemberModel::withTrashed()->findOrFail($member->id)->first_name);
+        $this->assertSame('Ana', MemberModel::everyRecord()->findOrFail($member->id)->first_name);
     }
 
     public function test_an_active_member_edit_page_is_not_read_only(): void
@@ -238,7 +240,7 @@ final class RestoreMembersTest extends ModuleTestCase
         $deleted = $this->member('0002');
         $deleted->delete();
 
-        $table = $this->tableOf(Livewire::test(ListMembers::class)->filterTable('trashed', true));
+        $table = $this->tableOf(Livewire::test(ListMembers::class)->filterTable('blocked', false));
 
         $this->assertSame('Ver ficha', $this->rowAction($table, 'edit', $deleted)->getLabel());
         $this->assertNotSame('Ver ficha', $this->rowAction($table, 'edit', $active)->getLabel());
@@ -270,12 +272,12 @@ final class RestoreMembersTest extends ModuleTestCase
 
     private function reloadFee(MembershipFeeModel $fee): MembershipFeeModel
     {
-        return MembershipFeeModel::query()->whereKey($fee->getKey())->firstOrFail();
+        return MembershipFeeModel::query()->withBlocked()->whereKey($fee->getKey())->firstOrFail();
     }
 
     private function reload(MemberModel $member): MemberModel
     {
-        return MemberModel::withTrashed()->findOrFail($member->id);
+        return MemberModel::everyRecord()->findOrFail($member->id);
     }
 
     /**

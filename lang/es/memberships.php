@@ -63,6 +63,11 @@ return [
         'user_id_help' => 'Usuario del sistema vinculado a este socio',
         'notes' => 'Notas',
         'joined_at' => 'Fecha de alta',
+        'status_help' => 'Con "Inactivo" o "Expulsado" la persona deja de ser socia y su ficha se bloquea: sale de las listas y solo la ve quien tiene permiso.',
+        'left_on' => 'Fecha de baja',
+        'left_on_help' => 'Si la dejas vacía, se guarda la de hoy. Desde ella se cuenta el plazo de conservación.',
+        'retention_over' => 'Entiendo que el plazo de conservación de esta baja ya ha terminado: esta noche la ficha se anonimizará y sus datos no se podrán recuperar.',
+        'blocked' => 'Ficha bloqueada',
         'created_at' => 'Creado',
         'start_date' => 'Fecha de inicio',
         'end_date' => 'Fecha de fin',
@@ -117,11 +122,17 @@ return [
         'member_type' => 'Tipo de socio',
         'status' => 'Estado',
         'period_type' => 'Tipo de periodo',
-        'trashed' => 'Borrados',
+        'blocked' => 'Fichas bloqueadas',
+        'blocked_without' => 'Sin fichas bloqueadas',
+        'blocked_only' => 'Solo fichas bloqueadas',
+        'blocked_with' => 'Todas las fichas',
     ],
 
     'actions' => [
-        'view_deleted' => 'Ver ficha',
+        'view_blocked' => 'Ver ficha',
+        'reactivate' => 'Reactivar',
+        'reactivate_description' => 'La persona vuelve a ser socia activa con su número, sus cuotas y sus pagos. Su ficha deja de estar bloqueada.',
+        'reactivated' => 'Socio reactivado',
     ],
 
     /*
@@ -185,7 +196,7 @@ return [
         'day_count' => '{1} :count día|[0,*] :count días',
         'stats' => [
             'total_members' => 'Total de socios',
-            'total_members_description' => 'Todos los socios registrados',
+            'total_members_description' => 'Sin contar las fichas de baja',
             'active_members' => 'Socios activos',
             'active_members_description' => 'Socios con estado activo',
             'members_with_membership' => 'Con cuota activa',
@@ -320,6 +331,46 @@ return [
         ],
     ],
 
+    'blocked_exists' => [
+        'title' => 'Esta persona ya tiene una ficha de baja',
+        'body' => 'Hay una ficha bloqueada con este email o esta cuenta y no se ha creado otra. Pide que la reactive a quien pueda ver las fichas bloqueadas: volverá con su número y su historial.',
+    ],
+
+    'anonymous' => [
+        'first_name' => 'Socio/a',
+        'last_name' => 'nº :number',
+    ],
+
+    'personal_data' => [
+        'label' => 'Ficha de socio',
+        'categories' => [
+            'register' => [
+                'label' => 'Nombre, apellidos, número y tipo de socio, y fechas de alta y baja',
+                'purpose' => 'Llevar la relación de socios que la ley exige a la asociación.',
+            ],
+            'contact' => [
+                'label' => 'Email, teléfono, dirección, fecha de nacimiento y notas internas',
+                'purpose' => 'Gestionar tu pertenencia a la asociación y comunicarnos contigo.',
+            ],
+            'fees' => [
+                'label' => 'Periodos de pertenencia, cuotas y pagos',
+                'purpose' => 'Gestionar las cuotas de los socios y llevar las cuentas de la asociación.',
+            ],
+        ],
+        'records' => [
+            'member' => 'Ficha de socio :number',
+            'period' => 'Periodo del :start al :end',
+            'fee' => 'Cuota con vencimiento el :due',
+        ],
+        'unpaid' => 'Sin pagar',
+        'blocked' => 'Sí. Se conserva hasta que termine el plazo legal.',
+        'blocked_until' => 'Sí. Se conserva hasta el :day y después se anonimiza.',
+        'retained' => [
+            'member' => 'Sigues siendo socio y la asociación debe llevar la relación de sus socios (Ley Orgánica 1/2002, art. 14) y sus cuentas. Cerrar la cuenta de la web no es la baja como socio. La fecha es la que correspondería si dejaras la asociación hoy.',
+            'former' => 'La asociación debe conservar la relación de sus socios (Ley Orgánica 1/2002, art. 14) y sus cuentas. Tu ficha queda bloqueada y se anonimiza al terminar el plazo.',
+        ],
+    ],
+
     'member_refused' => [
         'gone' => [
             'title' => 'La ficha está borrada',
@@ -414,6 +465,8 @@ return [
             'create' => 'Crear socio',
             'update' => 'Editar socio',
             'delete' => 'Eliminar socio',
+            'view_blocked' => 'Ver fichas bloqueadas',
+            'view_blocked_help' => 'Ver las fichas de quien ha dejado la asociación y reactivarlas. La ley las reserva para atender a jueces, fiscales y administraciones. También necesita "Ver listado de socios".',
             'import' => 'Importar socios',
             'import_help' => 'Dar de alta socios en bloque desde un fichero .csv o .xlsx, con su cuota actual, y vincularlos por email con sus cuentas.',
         ],

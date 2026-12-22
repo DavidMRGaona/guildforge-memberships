@@ -226,13 +226,18 @@ final class MemberYearActivitySourceTest extends ActivitySourceTestCase
         $this->assertSame([], $this->activitySource()->history(null, 50)->subjects);
     }
 
-    public function test_the_state_of_the_record_does_not_change_the_years_it_was_a_member(): void
+    public function test_a_suspended_member_keeps_the_years_and_one_who_left_gives_none(): void
     {
         $user = UserModel::factory()->create();
-        $member = $this->memberOf($user, MemberStatus::Inactive);
+        $member = $this->memberOf($user, MemberStatus::Suspended);
         $this->period($member, MembershipStatus::Expired, '2024-01-01', '2024-12-31');
 
         $this->assertCount(1, $this->activitySource()->facts($user->id.':2024'));
+
+        $member->update(['status' => MemberStatus::Inactive]);
+
+        $this->assertSame([], $this->activitySource()->facts($user->id.':2024'));
+        $this->assertSame([], $this->activitySource()->history(null, 50)->subjects);
     }
 
     public function test_an_id_that_is_not_an_account_and_a_year_has_no_facts(): void

@@ -25,13 +25,14 @@ final class FeePayments
     public const array COLUMNS = ['amount', 'currency', 'paid_at', 'payment_method', 'membership_id'];
 
     /**
-     * The fees that are payments.
+     * The fees that are payments, those of whoever left included: the association received the money.
      *
      * @return Builder<MembershipFeeModel>
      */
     public static function query(): Builder
     {
         return MembershipFeeModel::query()
+            ->withBlocked()
             ->whereNotNull('paid_at')
             ->where('amount', '>', 0)
             ->whereRaw('UPPER(currency) = ?', [PaymentDTO::CURRENCY]);
@@ -85,7 +86,7 @@ final class FeePayments
             return null;
         }
 
-        $period ??= MembershipModel::query()->whereKey($stored['membership_id'])->firstOrFail(['id', 'start_date', 'end_date']);
+        $period ??= MembershipModel::query()->withBlocked()->whereKey($stored['membership_id'])->firstOrFail(['id', 'start_date', 'end_date']);
 
         return new PaymentDTO(
             id: $id,

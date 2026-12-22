@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Memberships\Infrastructure\Persistence\Eloquent\Repositories;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Modules\Memberships\Domain\Entities\Member;
 use Modules\Memberships\Domain\Enums\MembershipStatus;
@@ -13,6 +14,7 @@ use Modules\Memberships\Domain\Repositories\MemberRepositoryInterface;
 use Modules\Memberships\Domain\ValueObjects\MemberId;
 use Modules\Memberships\Domain\ValueObjects\MemberNumber;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
+use Modules\Memberships\Infrastructure\Persistence\Eloquent\Scopes\WithoutBlockedMembers;
 use Modules\Memberships\Infrastructure\Services\CalendarDate;
 
 final readonly class EloquentMemberRepository implements MemberRepositoryInterface
@@ -22,7 +24,8 @@ final readonly class EloquentMemberRepository implements MemberRepositoryInterfa
 
     public function save(Member $member): void
     {
-        MemberModel::query()->updateOrCreate(
+        // One that is blocked is found too, or it would be inserted again
+        MemberModel::everyRecord()->updateOrCreate(
             ['id' => $member->id->value],
             $this->toArray($member),
         );
@@ -133,6 +136,23 @@ final readonly class EloquentMemberRepository implements MemberRepositoryInterfa
             ->all();
     }
 
+    public function hasBlockedRecord(?string $email, ?string $userId): bool
+    {
+        $email = mb_strtolower(trim((string) $email));
+        $userId = (string) $userId;
+
+        if ($email === '' && $userId === '') {
+            return false;
+        }
+
+        return MemberModel::everyRecord()
+            ->tap(static fn (Builder $query) => WithoutBlockedMembers::only($query->getQuery()))
+            ->where(static fn (Builder $query): Builder => $query
+                ->when($email !== '', static fn (Builder $query): Builder => $query->orWhereRaw('LOWER(TRIM(email)) = ?', [$email]))
+                ->when($userId !== '', static fn (Builder $query): Builder => $query->orWhere('user_id', $userId)))
+            ->exists();
+    }
+
     public function existsByEmail(string $email): bool
     {
         return MemberModel::query()
@@ -142,8 +162,8 @@ final readonly class EloquentMemberRepository implements MemberRepositoryInterfa
 
     public function existsByMemberNumber(MemberNumber $memberNumber): bool
     {
-        // Deleted members keep their number: the unique index counts them
-        return MemberModel::withTrashed()
+        // Former and deleted members keep their number: the unique index counts them
+        return MemberModel::everyRecord()
             ->where('member_number', $memberNumber->value)
             ->exists();
     }
@@ -152,8 +172,8 @@ final readonly class EloquentMemberRepository implements MemberRepositoryInterfa
     {
         $pattern = sprintf('%04d-%%', $year);
 
-        // Deleted members keep their number, so they count too
-        $lastMember = MemberModel::withTrashed()
+        // Former and deleted members keep their number, so they count too
+        $lastMember = MemberModel::everyRecord()
             ->where('member_number', 'like', $pattern)
             ->orderByDesc('member_number')
             ->first();
@@ -177,8 +197,8 @@ final readonly class EloquentMemberRepository implements MemberRepositoryInterfa
         $existing = [];
 
         foreach (array_chunk(array_values(array_unique($memberNumbers)), self::LOOKUP_CHUNK) as $chunk) {
-            // Deleted members keep their number: the unique index counts them
-            foreach (MemberModel::withTrashed()->whereIn('member_number', $chunk)->pluck('member_number') as $number) {
+            // Former and deleted members keep their number: the unique index counts them
+            foreach (MemberModel::everyRecord()->whereIn('member_number', $chunk)->pluck('member_number') as $number) {
                 $existing[] = (string) $number;
             }
         }
@@ -196,7 +216,7 @@ final readonly class EloquentMemberRepository implements MemberRepositoryInterfa
         $existing = [];
 
         foreach (array_chunk($wanted, self::LOOKUP_CHUNK) as $chunk) {
-            $found = MemberModel::withTrashed()
+            $found = MemberModel::everyRecord()
                 ->whereNotNull('email')
                 ->whereIn(DB::raw('lower(email)'), $chunk)
                 ->pluck('email');

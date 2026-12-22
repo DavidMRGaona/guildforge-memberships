@@ -63,6 +63,11 @@ return [
         'user_id_help' => 'System user linked to this member',
         'notes' => 'Notes',
         'joined_at' => 'Joined date',
+        'status_help' => 'With "Inactive" or "Expelled" the person is no longer a member and their record is blocked: it leaves the lists and only whoever has the permission sees it.',
+        'left_on' => 'Leaving date',
+        'left_on_help' => 'If you leave it empty, today is saved. The retention period counts from it.',
+        'retention_over' => 'I understand that the retention period of this record is already over: tonight it will be anonymized and its data cannot be recovered.',
+        'blocked' => 'Blocked record',
         'created_at' => 'Created',
         'start_date' => 'Start date',
         'end_date' => 'End date',
@@ -117,11 +122,17 @@ return [
         'member_type' => 'Member type',
         'status' => 'Status',
         'period_type' => 'Period type',
-        'trashed' => 'Deleted',
+        'blocked' => 'Blocked records',
+        'blocked_without' => 'Without blocked records',
+        'blocked_only' => 'Only blocked records',
+        'blocked_with' => 'Every record',
     ],
 
     'actions' => [
-        'view_deleted' => 'View record',
+        'view_blocked' => 'View record',
+        'reactivate' => 'Reactivate',
+        'reactivate_description' => 'The person is an active member again, with their number, memberships and payments. Their record is no longer blocked.',
+        'reactivated' => 'Member reactivated',
     ],
 
     /*
@@ -185,7 +196,7 @@ return [
         'day_count' => '{1} :count day|[0,*] :count days',
         'stats' => [
             'total_members' => 'Total members',
-            'total_members_description' => 'All registered members',
+            'total_members_description' => 'Not counting those who left',
             'active_members' => 'Active members',
             'active_members_description' => 'Members with active status',
             'members_with_membership' => 'With active membership',
@@ -320,6 +331,46 @@ return [
         ],
     ],
 
+    'blocked_exists' => [
+        'title' => 'This person already has a record as a former member',
+        'body' => 'There is a blocked record with this email or this account, and no other was created. Ask whoever can see blocked records to reactivate it: they will be back with their number and history.',
+    ],
+
+    'anonymous' => [
+        'first_name' => 'Member',
+        'last_name' => 'no. :number',
+    ],
+
+    'personal_data' => [
+        'label' => 'Member record',
+        'categories' => [
+            'register' => [
+                'label' => 'Name, surname, member number and type, and joining and leaving dates',
+                'purpose' => 'Keep the register of members the law requires of the association.',
+            ],
+            'contact' => [
+                'label' => 'Email, phone, address, date of birth and internal notes',
+                'purpose' => 'Manage your membership of the association and communicate with you.',
+            ],
+            'fees' => [
+                'label' => 'Membership periods, fees and payments',
+                'purpose' => 'Manage the members\' fees and keep the accounts of the association.',
+            ],
+        ],
+        'records' => [
+            'member' => 'Member record :number',
+            'period' => 'Period from :start to :end',
+            'fee' => 'Fee due on :due',
+        ],
+        'unpaid' => 'Unpaid',
+        'blocked' => 'Yes. It is kept until the legal period ends.',
+        'blocked_until' => 'Yes. It is kept until :day and then anonymized.',
+        'retained' => [
+            'member' => 'You are still a member, and the association must keep the register of its members (Organic Law 1/2002, art. 14) and its accounts. Closing the web account does not end the membership. The date is the one that would apply if you left the association today.',
+            'former' => 'The association must keep the register of its members (Organic Law 1/2002, art. 14) and its accounts. Your record stays blocked and is anonymized when the period ends.',
+        ],
+    ],
+
     'member_refused' => [
         'gone' => [
             'title' => 'The member is deleted',
@@ -414,6 +465,8 @@ return [
             'create' => 'Create member',
             'update' => 'Edit member',
             'delete' => 'Delete member',
+            'view_blocked' => 'View blocked records',
+            'view_blocked_help' => 'See the records of those who left the association, and reactivate them. The law keeps them for judges, prosecutors and public administrations. It also needs "View members list".',
         ],
         'memberships' => [
             'view_any' => 'View memberships list',

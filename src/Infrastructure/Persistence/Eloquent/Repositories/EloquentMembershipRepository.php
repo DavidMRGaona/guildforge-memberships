@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Memberships\Infrastructure\Persistence\Eloquent\Repositories;
 
 use DateTimeImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Modules\Memberships\Domain\Entities\Membership;
 use Modules\Memberships\Domain\Enums\MembershipStatus;
 use Modules\Memberships\Domain\Enums\MemberType;
@@ -19,7 +20,7 @@ final readonly class EloquentMembershipRepository implements MembershipRepositor
 {
     public function save(Membership $membership): void
     {
-        MembershipModel::query()->updateOrCreate(
+        MembershipModel::query()->withBlocked()->updateOrCreate(
             ['id' => $membership->id->value],
             $this->toArray($membership),
         );
@@ -47,9 +48,11 @@ final readonly class EloquentMembershipRepository implements MembershipRepositor
         return $membership;
     }
 
-    public function findForUpdate(MembershipId $id): Membership
+    public function findForUpdate(MembershipId $id, bool $ofBlockedMembers = false): Membership
     {
-        $model = MembershipModel::query()->whereKey($id->value)->lockForUpdate()->first();
+        $model = MembershipModel::query()
+            ->when($ofBlockedMembers, static fn (Builder $query): Builder => $query->withBlocked())
+            ->whereKey($id->value)->lockForUpdate()->first();
 
         return $model instanceof MembershipModel
             ? $this->toEntity($model)
@@ -125,7 +128,9 @@ final readonly class EloquentMembershipRepository implements MembershipRepositor
      */
     public function findActiveExpiredBefore(DateTimeImmutable $date): array
     {
+        // Those of whoever left end too
         return MembershipModel::query()
+            ->withBlocked()
             ->where('status', MembershipStatus::Active->value)
             ->where('end_date', '<', $date->format('Y-m-d'))
             ->get()
