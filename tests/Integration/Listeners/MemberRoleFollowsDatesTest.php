@@ -11,10 +11,15 @@ use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Event as ScheduledTask;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Str;
+use Mockery;
 use Modules\Memberships\Console\Commands\ProcessExpiredMemberships;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
+use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipFeeModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipModel;
+use RuntimeException;
 use Tests\Support\Modules\ModuleTestCase;
 
 /**
@@ -114,6 +119,54 @@ final class MemberRoleFollowsDatesTest extends ModuleTestCase
         $this->assertTrue($this->holdsRole());
     }
 
+    public function test_the_nightly_pass_takes_no_role_away(): void
+    {
+        $this->on('2027-03-08 12:00');
+        $this->membership('2027-03-08', '2028-03-07');
+        MemberModel::query()->sole()->update(['status' => 'suspended']);
+        // Given by hand to somebody suspended, after the record changed
+        $this->authorization()->assignRole($this->user, 'socio');
+
+        $this->on('2027-03-09 00:00');
+        $this->processDay();
+
+        $this->assertTrue($this->holdsRole());
+    }
+
+    public function test_a_renewal_that_begins_the_day_after_leaves_no_gap(): void
+    {
+        $this->on('2027-03-01 12:00');
+        $this->membership('2026-03-08', '2027-03-07');
+        $this->period(MemberModel::query()->sole(), '2027-03-08', '2028-03-07');
+        $changes = DB::table('role_audit_log')->count();
+
+        $this->on('2027-03-08 00:00');
+        $this->processDay();
+
+        $this->assertTrue($this->holdsRole());
+        $this->assertSame($changes, DB::table('role_audit_log')->count());
+    }
+
+    public function test_an_account_that_fails_does_not_stop_the_night(): void
+    {
+        Exceptions::fake();
+        $this->on('2027-03-01 12:00');
+        $this->membership('2027-03-08', '2028-03-07');
+        $overdue = MembershipFeeModel::create([
+            'membership_id' => MembershipModel::query()->sole()->id, 'amount' => '30.00', 'currency' => 'EUR', 'due_date' => '2027-03-05',
+        ]);
+        $authorization = Mockery::mock(AuthorizationServiceInterface::class);
+        $authorization->shouldReceive('assignRole')->andThrow(new RuntimeException('No room left'));
+        $this->app->instance(AuthorizationServiceInterface::class, $authorization);
+        $this->app->make(Kernel::class)->registerCommand($this->app->make(ProcessExpiredMemberships::class));
+
+        $this->on('2027-03-08 00:00');
+        $this->assertSame(1, $this->app->make(Kernel::class)->call('memberships:process-expired'));
+
+        Exceptions::assertReported(RuntimeException::class);
+        $this->assertStringContainsString('OVERDUE_NOTIFIED', (string) $overdue->refresh()->notes);
+    }
+
     public function test_the_command_runs_as_the_day_begins_where_the_site_is(): void
     {
         $task = collect($this->app->make(Schedule::class)->events())
@@ -157,6 +210,11 @@ final class MemberRoleFollowsDatesTest extends ModuleTestCase
             'user_id' => $this->user->id,
             'joined_at' => '2026-01-01',
         ]);
+        $this->period($member, $start, $end, $status);
+    }
+
+    private function period(MemberModel $member, string $start, string $end, string $status = 'active'): void
+    {
         MembershipModel::create([
             'id' => (string) Str::uuid(),
             'member_id' => $member->id,

@@ -49,18 +49,43 @@ final readonly class MemberRoleSynchronizer
     }
 
     /**
-     * The role of whoever an active membership began for since the given day: it was activated ahead, and
-     * nothing is written on its first day (memberships#120). Nobody else is looked at, so a role given by
-     * hand to somebody without a membership stays until their record changes.
+     * Accounts an active membership began for since the given day: it was activated ahead, and nothing is
+     * written on its first day (memberships#120). None while roles are not assigned or the core role
+     * cannot be used.
+     *
+     * @return list<string>
      */
-    public function syncStartedSince(DateTimeInterface $day): void
+    public function accountsStartedSince(DateTimeInterface $day): array
     {
-        MembershipModel::query()
-            ->inForceOn(CalendarDate::today())
-            ->whereDate('start_date', '>=', $day->format('Y-m-d'))
+        if (! $this->settings->roleAssignmentEnabled() || $this->usableRoleName() === null) {
+            return [];
+        }
+
+        $today = CalendarDate::today();
+
+        /** @var list<string> */
+        return MemberModel::query()
+            ->whereNotNull('user_id')
+            ->whereHas('memberships', static fn (Builder $membership): Builder => $membership
+                ->inForceOn($today)
+                ->whereDate('start_date', '>=', $day->format('Y-m-d')))
             ->distinct()
-            ->pluck('member_id')
-            ->each(fn (string $memberId) => $this->syncMember($memberId));
+            ->orderBy('user_id')
+            ->pluck('user_id')
+            ->all();
+    }
+
+    /**
+     * Give the role to an account that qualifies and lacks it, and never take it away: one given by hand
+     * stays until a record changes.
+     */
+    public function grantIfQualified(string $userId): void
+    {
+        $roleName = $this->settings->roleAssignmentEnabled() ? $this->usableRoleName() : null;
+
+        if ($roleName !== null && $this->qualifies($userId)) {
+            $this->apply($userId, $roleName, dryRun: false);
+        }
     }
 
     public function syncUser(string $userId): void
@@ -160,8 +185,10 @@ final readonly class MemberRoleSynchronizer
         return MemberModel::query()
             ->where('user_id', $userId)
             ->withExists([
-                /** @param Builder<MembershipModel> $query */
-                'memberships as has_membership_in_force' => static fn (Builder $query): Builder => $query->inForceOn($today),
+                'memberships as has_membership_in_force' => static function (Builder $query) use ($today): void {
+                    /** @var Builder<MembershipModel> $query */
+                    $query->inForceOn($today);
+                },
             ])
             ->get()
             ->contains(fn (MemberModel $member): bool => Member::qualifiesForAssociationRole(

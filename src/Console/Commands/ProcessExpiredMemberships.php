@@ -133,7 +133,13 @@ final class ProcessExpiredMemberships extends Command
     private function giveRolesOfStartedMemberships(): void
     {
         $this->components->task('Giving the role of memberships that begin', function (): void {
-            $this->roles->syncStartedSince(CalendarDate::today()->modify('-'.self::MISSED_DAYS.' days'));
+            foreach ($this->roles->accountsStartedSince(CalendarDate::today()->modify('-'.self::MISSED_DAYS.' days')) as $userId) {
+                $this->alone(function () use ($userId): bool {
+                    $this->roles->grantIfQualified($userId);
+
+                    return true;
+                });
+            }
         });
     }
 

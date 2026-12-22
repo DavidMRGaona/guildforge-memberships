@@ -107,8 +107,9 @@ Métodos de pago: efectivo (`cash`), transferencia (`bank_transfer`), tarjeta (`
 El módulo programa `memberships:process-expired` cada día a medianoche. El comando:
 
 1. Marca como expiradas las cuotas activas cuya fecha de fin ya ha pasado, también las de los socios permanentes (su rol no depende de ellas).
-2. Envía un correo al socio (al usuario vinculado o, si no tiene, al email del socio) cuando a una cuota activa le quedan `expiration_warning_days` días o menos. El aviso se envía una sola vez por cuota y fecha de caducidad (aunque la ventana cruce el 1 de enero) y queda anotado en sus notas como `[EXPIRING_NOTIFIED:AAAA-MM-DD]`, con la fecha de caducidad; al renovar, la nueva fecha vuelve a avisar. Las marcas antiguas por año se siguen respetando. Los socios permanentes no reciben este aviso.
-3. Dispara `FeePaymentOverdue` una vez al mes por cada pago vencido sin pagar (anotado como `[OVERDUE_NOTIFIED:AAAA-MM]`), salvo los de socios permanentes. Con `send_overdue_email` activado, el socio recibe un recordatorio con el importe y los días de retraso; no se envía a socios que no estén activos ni por cuotas canceladas.
+2. Con `enable_role_assignment`, da el rol de socio a las cuentas cuya cuota ya activa empieza ese día (o en los siete anteriores, por si se perdió alguna noche). Nunca lo retira.
+3. Envía un correo al socio (al usuario vinculado o, si no tiene, al email del socio) cuando a una cuota activa le quedan `expiration_warning_days` días o menos. El aviso se envía una sola vez por cuota y fecha de caducidad (aunque la ventana cruce el 1 de enero) y queda anotado en sus notas como `[EXPIRING_NOTIFIED:AAAA-MM-DD]`, con la fecha de caducidad; al renovar, la nueva fecha vuelve a avisar. Las marcas antiguas por año se siguen respetando. Los socios permanentes no reciben este aviso.
+4. Dispara `FeePaymentOverdue` una vez al mes por cada pago vencido sin pagar (anotado como `[OVERDUE_NOTIFIED:AAAA-MM]`), salvo los de socios permanentes. Con `send_overdue_email` activado, el socio recibe un recordatorio con el importe y los días de retraso; no se envía a socios que no estén activos ni por cuotas canceladas.
 
 Para lanzarlo a mano:
 
@@ -126,6 +127,7 @@ Con `enable_role_assignment` activado, el usuario vinculado a un socio tiene el 
 El módulo vuelve a comprobarlo en la base de datos y asigna o retira el rol en cuanto cambia algo que lo afecta, desde el panel o desde los servicios del módulo:
 
 - Una cuota se crea, cambia de estado (activa, expirada por el comando diario o a mano, cancelada, pendiente), se borra o pasa a otro socio.
+- Llega el primer día de una cuota que ya estaba activa: lo revisa el comando diario, que también recupera hasta siete noches perdidas.
 - La ficha cambia de estado o de tipo, se crea, se borra (también definitivamente) o se restaura. Suspender o expulsar retira el rol aunque haya una cuota activa; reactivar la ficha lo devuelve si cumple lo demás.
 - La ficha cambia de usuario vinculado o se desvincula: se revisan el usuario anterior y el nuevo.
 

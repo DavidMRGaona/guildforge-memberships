@@ -228,7 +228,7 @@ return [
             'academic_start_month' => 'Academic year start month',
             'academic_start_month_help' => 'Only applies if period type is academic year',
             'enable_role_assignment' => 'Assign role automatically',
-            'enable_role_assignment_help' => 'Grants the association member role (chosen in Site settings → Authentication) to the linked user while their record is active and they have an active membership or a permanent type, and removes it when they no longer qualify',
+            'enable_role_assignment_help' => 'Grants the association member role (chosen in Site settings → Authentication) to the linked user while their record is active and they have an active membership in force or a permanent type, and removes it when they no longer qualify',
             'permanent_member_types' => 'Permanent member types',
             'permanent_member_types_help' => 'While their record is active, members of these types hold the association member role without a membership and are left out of expiry warnings and overdue fees. After changing the list, run memberships:sync-roles to update the roles',
             'expiration_warning_days' => 'Warning days before expiration',

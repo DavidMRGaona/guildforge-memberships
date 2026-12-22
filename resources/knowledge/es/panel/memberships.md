@@ -42,7 +42,7 @@ Una cuota **Pendiente** no cuenta: no da el rol de socio ni sale en los avisos d
 2. Cambia el **Estado** a **Activa**.
 3. Pulsa **Guardar cambios**.
 
-La columna **Activada** guarda cuándo se activó. Si está activada la asignación automática, la cuenta vinculada recibe el rol {{association_role}} en ese momento.
+La columna **Activada** guarda cuándo se activó. Si está activada la asignación automática, la cuenta vinculada recibe el rol {{association_role}} en ese momento o, si la cuota empieza más adelante, la noche en que empieza.
 
 ## Renovar
 
@@ -65,5 +65,5 @@ Cuando el módulo avisa a un socio de que su cuota está a punto de expirar, lo 
 ## Si algo no sale bien
 
 - **La fecha de fin no se rellena**: elige primero el **Tipo de periodo** y la **Fecha de inicio**; se calcula al cambiar cualquiera de los dos.
-- **El socio no recibe el rol {{association_role}}**: la cuota tiene que estar **Activa** y la ficha en **Activo**, con una cuenta en **Usuario vinculado**.
+- **El socio no recibe el rol {{association_role}}**: la cuota tiene que estar **Activa**, haber empezado ya y no haber terminado, y la ficha estar en **Activo**, con una cuenta en **Usuario vinculado**.
 - **No se puede borrar la cuota**: tiene pagos cobrados, que se perderían con ella. Bórralos antes en la pestaña **Pagos**; hace falta el permiso **Gestionar los pagos de los socios**. Si solo quieres que la cuota deje de contar, cancélala.

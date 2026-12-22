@@ -16,8 +16,9 @@ El módulo revisa las cuotas cada noche: marca las que han expirado, avisa a los
 ## Lo que pasa cada noche
 
 1. Las cuotas **Activa** cuya fecha de fin ya ha pasado pasan a **Expirada**. También las de los socios de un tipo permanente, cuyo rol no depende de ellas.
-2. A los socios cuya cuota activa termina dentro de los **Días de aviso antes de expiración** de la configuración (30 por defecto) les llega el correo «Tu membresía está a punto de expirar». Va una vez por cuota y año natural, y queda anotado en las **Notas** de la cuota.
-3. Cada pago con la fecha de vencimiento pasada y sin pagar se revisa una vez al mes. Si está activado **Avisar de las cuotas atrasadas**, el socio recibe el correo «Cuota pendiente de pago».
+2. Si está activada la asignación automática, las cuentas cuya cuota ya activa empieza ese día reciben el rol {{association_role}}.
+3. A los socios cuya cuota activa termina dentro de los **Días de aviso antes de expiración** de la configuración (30 por defecto) les llega el correo «Tu membresía está a punto de expirar». Va una vez por cuota y año natural, y queda anotado en las **Notas** de la cuota.
+4. Cada pago con la fecha de vencimiento pasada y sin pagar se revisa una vez al mes. Si está activado **Avisar de las cuotas atrasadas**, el socio recibe el correo «Cuota pendiente de pago».
 
 Los socios de un tipo permanente (por defecto, **Honorario**) nunca reciben avisos de caducidad ni de impago.
 
