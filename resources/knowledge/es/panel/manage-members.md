@@ -1,17 +1,17 @@
 ---
 id: memberships.panel.manage-members
 title: Dar de alta y editar socios
-summary: Crea la ficha de un socio o impórtalos desde una hoja de cálculo, vincúlala a su cuenta de la web, cambia su estado o bórrala.
+summary: Crea la ficha de un socio o impórtalos desde una hoja de cálculo, vincúlala a su cuenta de la web, cambia su estado o dala de baja.
 category: association
 audience: panel
 order: 20
-keywords: [importar, importar socios, carga masiva, csv, xlsx, excel, hoja de cálculo, plantilla, alta, dar de alta, nuevo socio, crear socio, añadir socio, inscribir socio, ficha, editar socio, datos del socio, vincular, usuario vinculado, cuenta, baja, dar de baja, suspender, expulsar, borrar socio, eliminar socio, número de socio, buscar socio]
+keywords: [importar, importar socios, carga masiva, csv, xlsx, excel, hoja de cálculo, plantilla, alta, dar de alta, nuevo socio, crear socio, añadir socio, inscribir socio, ficha, editar socio, datos del socio, vincular, usuario vinculado, cuenta, baja, dar de baja, suspender, expulsar, borrar socio, eliminar socio, exsocio, antiguo socio, ficha bloqueada, bloqueo, reactivar, restaurar, anonimizar, fecha de baja, número de socio, buscar socio]
 related: [memberships.panel.memberships, memberships.panel.overview, memberships.panel.member-role, core.panel.manage-users]
 conditions:
   permissions:
-    any: ['memberships:members.create', 'memberships:members.update', 'memberships:members.import']
+    any: ['memberships:members.create', 'memberships:members.update', 'memberships:members.import', 'memberships:members.view_blocked']
 ---
-Cada persona asociada tiene una ficha de socio. Aquí se crea, se mantiene al día y se borra. Sus cuotas tienen su propia guía.
+Cada persona asociada tiene una ficha de socio. Aquí se crea, se mantiene al día y se da de baja. Sus cuotas tienen su propia guía.
 
 ## Dar de alta un socio
 
@@ -24,6 +24,8 @@ Cada persona asociada tiene una ficha de socio. Aquí se crea, se mantiene al d�
 7. Pulsa **Crear**.
 
 El socio recibe solo su **Número de socio**: el año del alta y el siguiente número libre de ese año, por ejemplo "2026-0001". No se puede cambiar. Al guardar vuelves a la lista de socios.
+
+En **Notas** puedes guardar lo que la asociación necesite recordar. La persona puede leer estas notas si pide una copia de sus datos, igual que las de sus cuotas y pagos.
 
 > [!TIP]
 > Un socio nuevo todavía no tiene cuota. Ábrelo y crea la primera en la pestaña **Cuotas**.
@@ -43,25 +45,45 @@ Al cambiar o quitar la cuenta vinculada, se revisa el rol de la cuenta anterior 
 2. En la pestaña **Datos del socio**, cambia lo que necesites.
 3. Pulsa **Guardar cambios**.
 
-Cambiar el **Estado** o el **Tipo de socio** también revisa el rol de socio: **Suspendido**, **Expulsado** e **Inactivo** lo retiran aunque haya una cuota activa, y volver a **Activo** lo devuelve si se cumple lo demás.
+Cambiar el **Estado** o el **Tipo de socio** también revisa el rol de socio: **Suspendido**, **Expulsado** e **Inactivo** lo retiran aunque haya una cuota activa, y volver a **Activo** lo devuelve si se cumple lo demás. **Inactivo** y **Expulsado** son además la baja de la persona.
 
-## Borrar un socio
+## Dar de baja a un socio
 
-Pulsa **Borrar** en el menú **⋯** de su fila o dentro de la ficha, y confirma. Desde la lista también puedes borrar varios a la vez.
+Una persona deja de ser socia de tres maneras: su ficha pasa a **Inactivo**, pasa a **Expulsado** o se borra. En los tres casos la ficha se bloquea, como pide la ley. **Suspendido** no es una baja: la persona sigue siendo socia y su ficha sigue a la vista.
 
-> [!TIP]
-> Borrar un socio no pierde su historial: sus cuotas y pagos se conservan y vuelven con él si lo restauras. Si solo deja la asociación, también puedes poner su ficha en **Inactivo** en lugar de borrarla.
+1. Abre la ficha y, en **Estado**, elige **Inactivo** o **Expulsado**.
+2. En **Fecha de baja**, indica el día en que dejó la asociación, que no puede ser anterior a su alta. Si la dejas vacía, se guarda la de hoy.
+3. Pulsa **Guardar cambios** y confirma con **Dar de baja**.
 
-Al borrarlo, si estaba vinculado a una cuenta, se le retira el rol de socio salvo que otra ficha suya lo siga cumpliendo.
+Para borrarla, pulsa **Borrar** en el menú **⋯** de su fila o dentro de la ficha, y confirma. Desde la lista también puedes borrar varias a la vez.
 
-## Restaurar un socio borrado
+Desde ese momento:
 
-Hace falta el mismo permiso que para borrar.
+- La ficha sale de la lista, del buscador, de los filtros, del escritorio y de los correos. Solo la ve quien tiene el permiso **Ver fichas bloqueadas**.
+- La cuenta vinculada pierde el rol {{association_role}}, salvo que otra ficha suya lo siga cumpliendo, y la pestaña **Socio** de sus ajustes.
+- Sus pagos siguen contando en las cuentas de la asociación, sin su nombre para quien no puede ver fichas bloqueadas.
+- Empieza a contar el plazo de conservación de los exsocios, que se elige en **Sistema**, **Configuración**, **Privacidad**. Mientras tenga una cuota activa o pendiente sin terminar, la ficha no se anonimiza.
 
-1. En la lista de socios, abre los filtros y en **Borrados** elige **Solo registros eliminados** para ver únicamente los borrados, o **Con registros eliminados** para verlos junto al resto.
-2. Abre el menú **⋯** de su fila y pulsa **Restaurar**. También puedes marcar varios y restaurarlos a la vez.
+> [!WARNING]
+> Al terminar ese plazo, la ficha se anonimiza sola por la noche: queda como "Socio/a nº 2020-0001", sin nombre, contacto, fecha de nacimiento, dirección ni notas. Solo se conservan sus cuotas y sus importes. No se puede deshacer. Si indicas una fecha de baja tan antigua que el plazo ya ha terminado, el formulario te pide confirmarlo.
 
-El socio vuelve a la lista con sus datos, cuotas y pagos tal como estaban, y recupera el rol de socio si su ficha lo cumple. **Ver ficha** abre un socio borrado solo para consultarlo, con sus cuotas y pagos. Hasta que lo restaures no se puede editar ni registrar pagos.
+Una cuota caducada no da de baja a nadie. La baja la decide la asociación.
+
+## Si alguien borra su cuenta de la web
+
+Cerrar la cuenta nunca es la baja como socio, tampoco con la cuota caducada o sin ninguna. La ficha sigue como estaba, en **Activo** o **Suspendido**, y solo se queda sin cuenta vinculada. Si la persona quiere dejar también la asociación, tiene que pedirlo, y la baja la das tú en su ficha.
+
+Una ficha que ya estaba bloqueada sigue igual, con su fecha de baja. Si su plazo ya ha terminado, se anonimiza al borrar la cuenta.
+
+## Ver y reactivar una ficha bloqueada
+
+Hacen falta los permisos **Ver listado de socios** y **Ver fichas bloqueadas**. La ley reserva estas fichas para atender a jueces, fiscales y administraciones, así que dáselo solo a quien lleve las bajas.
+
+1. En la lista de socios, abre los filtros y en **Fichas bloqueadas** elige **Solo fichas bloqueadas** o **Todas las fichas**.
+2. **Ver ficha**, en el menú **⋯** de su fila, la abre solo para consultarla, con sus cuotas y pagos. Necesita también **Editar socio**.
+3. Si la persona vuelve a la asociación, pulsa **Reactivar**. Si la ficha estaba borrada, pulsa **Restaurar**, que necesita el permiso **Eliminar socio**.
+
+La ficha vuelve a la lista con su número, sus cuotas y sus pagos, y la cuenta recupera el rol de socio si cumple lo demás. Una ficha borrada cuando ya estaba en **Inactivo** o **Expulsado** sigue bloqueada al restaurarla, hasta que la reactives. Una ficha anonimizada ya no se puede recuperar.
 
 ## Importar socios
 
@@ -92,7 +114,7 @@ Si ya tienes a los socios en una hoja de cálculo, puedes darlos de alta de una 
 
 ### Socios que ya existen
 
-Una fila cuyo **Número de socio** o **Email** ya tiene otro socio, también uno borrado, se salta: nunca se cambia un socio que ya existe. Por eso puedes subir dos veces el mismo fichero sin duplicar a nadie. Si dos filas del mismo fichero repiten número o email, las dos se marcan con error.
+Una fila cuyo **Número de socio** o **Email** ya tiene otro socio, también uno de baja o borrado, se salta: nunca se cambia un socio que ya existe. Por eso puedes subir dos veces el mismo fichero sin duplicar a nadie. Si dos filas del mismo fichero repiten número o email, las dos se marcan con error.
 
 ### Vincular con las cuentas
 
@@ -111,6 +133,8 @@ La importación no envía correos de bienvenida ni de cuotas: solo el aviso de d
 - **Importar no se puede pulsar**: la vista previa dice por qué. Corrige en el fichero las filas con errores, deja una sola cabecera por columna o divide un fichero de más de 1000 filas, y vuelve a subirlo.
 - **La ficha ha cambiado**: otra persona ha guardado cambios desde que la abriste, y no se ha guardado nada para no deshacer lo suyo. Lo que has escrito sigue ahí: cópialo si lo necesitas, recarga la página y vuelve a hacer tu cambio.
 - **La ficha está borrada**: otra persona ha borrado a ese socio mientras tenías su ficha abierta. Si ha sido un error, puedes restaurarlo.
+- **"Ya hay una ficha con este email o esta cuenta"**: no se ha guardado nada, para no tener dos fichas de la misma persona. Consulta con la administración. Quien puede ver las fichas bloqueadas puede continuar si es otra persona que comparte el email, por ejemplo de la misma familia.
+- **No encuentras a un socio que antes estaba**: puede que alguien lo haya dado de baja. Solo lo ve quien tiene **Ver fichas bloqueadas**.
 - **"Hay otra importación en marcha"**: alguien está importando a la vez. Espera un momento y vuelve a subir el fichero.
 - **La cuenta no recibe el rol {{association_role}}**: comprueba que la ficha está en **Activo**, que tiene una cuota **Activa** en vigor (o es de un tipo permanente) y que la asignación automática está activada en la configuración del módulo.
 

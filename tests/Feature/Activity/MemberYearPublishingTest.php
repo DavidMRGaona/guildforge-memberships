@@ -225,9 +225,24 @@ final class MemberYearPublishingTest extends ModuleTestCase
         $this->period($member, MembershipStatus::Expired, '2024-01-01', '2024-12-31');
         $this->forgetRecorded();
 
-        $member->update(['phone' => '600000000', 'status' => 'inactive']);
+        $member->update(['phone' => '600000000', 'status' => 'suspended']);
 
         $this->assertNothingRecorded();
+    }
+
+    public function test_leaving_and_coming_back_announce_every_year_of_the_record(): void
+    {
+        $user = UserModel::factory()->create();
+        $member = $this->memberOf($user);
+        $this->period($member, MembershipStatus::Expired, '2024-01-01', '2024-12-31');
+        $this->forgetRecorded();
+
+        $member->update(['status' => 'inactive']);
+        $this->assertRecorded($user, [2024]);
+
+        $this->forgetRecorded();
+        $member->update(['status' => 'active']);
+        $this->assertRecorded($user, [2024]);
     }
 
     public function test_deleting_a_record_announces_its_years(): void

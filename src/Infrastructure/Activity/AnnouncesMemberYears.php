@@ -107,11 +107,11 @@ final class AnnouncesMemberYears
         $today = ActivityDays::today();
         $years = [];
 
-        foreach (MembershipModel::query()->where('member_id', $memberId)->get(['status', 'start_date', 'end_date', 'expired_at']) as $period) {
+        foreach (MembershipModel::query()->withBlocked()->where('member_id', $memberId)->get(['status', 'start_date', 'end_date', 'expired_at']) as $period) {
             array_push($years, ...MemberYears::covered($period->status, $period->start_date->toDateString(), $period->end_date->toDateString(), $today, ActivityDays::of($period->expired_at)));
         }
 
-        $member = MemberModel::withTrashed()->find($memberId, ['id', 'status', 'member_type', 'joined_at']);
+        $member = MemberModel::everyRecord()->find($memberId, ['id', 'status', 'member_type', 'joined_at']);
 
         if ($member instanceof MemberModel && $member->status === MemberStatus::Active && $this->isPermanent($member->member_type)) {
             array_push($years, ...MemberYears::permanent(ActivityDays::of($member->joined_at), $today));
@@ -124,7 +124,7 @@ final class AnnouncesMemberYears
     }
 
     /**
-     * Every year any of the account's records counts for, oldest first.
+     * Every year any of the account's records counts or counted for, blocked ones included, oldest first.
      *
      * @return list<int>
      */
@@ -132,7 +132,7 @@ final class AnnouncesMemberYears
     {
         $years = [];
 
-        foreach (MemberModel::query()->where('user_id', $userId)->pluck('id') as $memberId) {
+        foreach (MemberModel::everyRecord()->where('user_id', $userId)->pluck('id') as $memberId) {
             array_push($years, ...$this->yearsOfMember((string) $memberId));
         }
 
@@ -144,10 +144,17 @@ final class AnnouncesMemberYears
 
     /**
      * The status, type or join day of a record changed: it may have been, or may now be, a
-     * permanent member, whose years begin the day they joined.
+     * permanent member, whose years begin the day they joined. One that is blocked, or no longer is,
+     * stops counting for any year or counts again for all of them.
      */
     public function memberStateChanged(MemberModel $member): void
     {
+        $previousStatus = $member->getOriginal('status');
+
+        if ($previousStatus instanceof MemberStatus && $previousStatus->hasLeft() !== $member->status->hasLeft()) {
+            $this->member($member, $member->user_id);
+        }
+
         $previousType = $member->getOriginal('member_type');
 
         if ($this->isPermanent($member->member_type) || ($previousType instanceof MemberType && $this->isPermanent($previousType))) {
@@ -173,7 +180,7 @@ final class AnnouncesMemberYears
 
     private function accountOf(string $memberId): ?string
     {
-        $userId = MemberModel::withTrashed()->whereKey($memberId)->value('user_id');
+        $userId = MemberModel::everyRecord()->whereKey($memberId)->value('user_id');
 
         return is_string($userId) ? $userId : null;
     }

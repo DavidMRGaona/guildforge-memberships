@@ -130,7 +130,7 @@ final readonly class LinkableAccountFinder implements LinkableAccountFinderInter
         $linked = [];
 
         foreach (array_chunk($userIds, self::LOOKUP_CHUNK) as $chunk) {
-            foreach (MemberModel::withTrashed()->whereIn('user_id', $chunk)->pluck('user_id') as $userId) {
+            foreach (MemberModel::everyRecord()->whereIn('user_id', $chunk)->pluck('user_id') as $userId) {
                 $linked[(string) $userId] = true;
             }
         }

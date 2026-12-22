@@ -7,6 +7,7 @@ namespace Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\Concern
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Modules\Memberships\Domain\Exceptions\ChangedMeanwhileException;
+use Modules\Memberships\Infrastructure\Persistence\Eloquent\Scopes\WithoutBlockedMembers;
 
 /**
  * Tells whether somebody changed a record since a form read it, so saving the form never undoes what
@@ -38,7 +39,8 @@ trait TellsWhetherItChanged
      */
     public static function lockUnchanged(string $id, string $read): void
     {
-        $record = static::query()->whereKey($id)->lockForUpdate()->first();
+        // One blocked meanwhile did change
+        $record = static::query()->withoutGlobalScope(WithoutBlockedMembers::class)->whereKey($id)->lockForUpdate()->first();
 
         if ($record instanceof static && ! hash_equals($record->fingerprint(), $read)) {
             throw ChangedMeanwhileException::since($id);

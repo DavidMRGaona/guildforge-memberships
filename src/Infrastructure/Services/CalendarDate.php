@@ -6,6 +6,7 @@ namespace Modules\Memberships\Infrastructure\Services;
 
 use App\Application\Services\TimezoneServiceInterface;
 use DateTimeImmutable;
+use DateTimeInterface;
 
 /**
  * Fee periods and membership dates are calendar days of the site, not instants: they are
@@ -26,6 +27,12 @@ final class CalendarDate
     public static function instant(string $value): DateTimeImmutable
     {
         return new DateTimeImmutable($value, app(TimezoneServiceInterface::class)->displayTimezone());
+    }
+
+    /** Midnight of the display day an instant falls on. */
+    public static function of(DateTimeInterface $instant): DateTimeImmutable
+    {
+        return app(TimezoneServiceInterface::class)->toDisplay($instant)->setTime(0, 0);
     }
 
     /** Midnight of the current display day. */

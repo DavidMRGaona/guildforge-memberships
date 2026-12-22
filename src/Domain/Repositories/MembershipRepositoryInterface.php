@@ -32,11 +32,11 @@ interface MembershipRepositoryInterface
 
     /**
      * The membership as it is now, locked until the transaction ends: nobody changes or deletes it
-     * before what is done with it is saved.
+     * before what is done with it is saved. One of a member who left is not found unless asked for.
      *
      * @throws MembershipNotFoundException
      */
-    public function findForUpdate(MembershipId $id): Membership;
+    public function findForUpdate(MembershipId $id, bool $ofBlockedMembers = false): Membership;
 
     /**
      * Find all memberships for a member.

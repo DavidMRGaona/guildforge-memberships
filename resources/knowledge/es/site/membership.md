@@ -6,7 +6,7 @@ category: membership
 audience: site
 order: 10
 featured: true
-keywords: [socio, socia, socios, ficha de socio, cuota, cuotas, membresía, membresia, renovar, renovación, renovar la cuota, pagar la cuota, número de socio, alta, caduca, caducada, expirada, pendiente, año natural, año académico, curso, asociación, carnet de socio, cuta, pestaña socio, mi situación, situación de socio, cuotas pendientes, cuota atrasada, último pago, estoy al día]
+keywords: [baja, darme de baja, dejar de ser socio, dejar la asociación, socio, socia, socios, ficha de socio, cuota, cuotas, membresía, membresia, renovar, renovación, renovar la cuota, pagar la cuota, número de socio, alta, caduca, caducada, expirada, pendiente, año natural, año académico, curso, asociación, carnet de socio, cuta, pestaña socio, mi situación, situación de socio, cuotas pendientes, cuota atrasada, último pago, estoy al día]
 related: [memberships.membership-emails, core.account.complete-profile]
 conditions:
   capabilities: [memberships.has_member_record]
@@ -31,7 +31,15 @@ La ficha guarda tus datos como socio: nombre y apellidos, email, teléfono, dire
 
 La ficha no es tu cuenta. Cambiar tu nombre o tu email en Ajustes de la cuenta no cambia tu ficha, y al revés.
 
-La ficha tiene uno de estos estados: **Activo**, **Inactivo**, **Suspendido** o **Expulsado**.
+Mientras eres socio, tu ficha está en estado **Activo** o **Suspendido**.
+
+## Si dejas la asociación
+
+Cerrar tu cuenta de la web no es la baja como socio. Para eso, escribe a la asociación.
+
+Cuando dejas de ser socio, tu ficha se bloquea: deja de aparecer y de usarse, la pestaña **Socio** desaparece y solo puede consultarla la persona autorizada. Al terminar el plazo de conservación, que puedes leer en la política de privacidad, se anonimiza. Si vuelves antes, la asociación la recupera con tu historial.
+
+Mientras se conserve, tus datos de socio salen también en **Descargar mis datos**, en Ajustes de la cuenta, con las notas internas de la asociación.
 
 ## Tu cuota
 

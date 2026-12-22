@@ -20,7 +20,7 @@ final readonly class EloquentMembershipFeeRepository implements MembershipFeeRep
 {
     public function save(MembershipFee $fee): void
     {
-        MembershipFeeModel::query()->updateOrCreate(
+        MembershipFeeModel::query()->withBlocked()->updateOrCreate(
             ['id' => $fee->id->value],
             $this->toArray($fee),
         );
@@ -101,9 +101,10 @@ final readonly class EloquentMembershipFeeRepository implements MembershipFeeRep
     public function hasPaidFees(MembershipId $membershipId): bool
     {
         // The membership too: a new fee needs its row, so none is added meanwhile
-        MembershipModel::query()->whereKey($membershipId->value)->lockForUpdate()->first(['id']);
+        MembershipModel::query()->withBlocked()->whereKey($membershipId->value)->lockForUpdate()->first(['id']);
 
         return MembershipFeeModel::query()
+            ->withBlocked()
             ->where('membership_id', $membershipId->value)
             ->lockForUpdate()
             ->get(['id', 'paid_at'])

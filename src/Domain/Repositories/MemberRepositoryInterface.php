@@ -71,6 +71,11 @@ interface MemberRepositoryInterface
     public function searchMembers(string $query): array;
 
     /**
+     * Whether somebody with that address, in any case, or that account left: their record is blocked.
+     */
+    public function hasBlockedRecord(?string $email, ?string $userId): bool;
+
+    /**
      * Check if a member exists by email.
      */
     public function existsByEmail(string $email): bool;

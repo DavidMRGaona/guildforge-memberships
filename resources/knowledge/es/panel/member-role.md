@@ -40,7 +40,7 @@ El módulo vuelve a comprobarlo y da o quita el rol en cuanto cambia algo que lo
 
 - Una cuota se crea, cambia de estado (también al expirar sola), se borra o pasa a otro socio.
 - Llega el día de inicio de una cuota que ya estaba activa.
-- La ficha cambia de estado o de tipo, se crea o se borra.
+- La ficha cambia de estado o de tipo, se crea, se borra, se restaura o se reactiva.
 - La ficha cambia de **Usuario vinculado**: se revisan la cuenta anterior y la nueva.
 
 El cambio de rol vale al momento.

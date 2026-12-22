@@ -12,6 +12,15 @@ final class MemberPolicy
 {
     use AuthorizesWithPermissions;
 
+    /** Besides what each thing needs, to see or touch the record of whoever left (art. 32 LOPDGDD) */
+    public const string VIEW_BLOCKED = 'memberships:members.view_blocked';
+
+    /** The blocked records at all: the list's filter */
+    public function viewBlocked(UserModel $user): bool
+    {
+        return $this->authorizeAll($user, ['memberships:members.view_any', self::VIEW_BLOCKED]);
+    }
+
     public function viewAny(UserModel $user): bool
     {
         return $this->authorize($user, 'memberships:members.view_any');
@@ -19,7 +28,7 @@ final class MemberPolicy
 
     public function view(UserModel $user, MemberModel $member): bool
     {
-        return $this->authorize($user, 'memberships:members.view');
+        return $this->authorizeOn($user, $member, 'memberships:members.view');
     }
 
     public function create(UserModel $user): bool
@@ -29,21 +38,36 @@ final class MemberPolicy
 
     public function update(UserModel $user, MemberModel $member): bool
     {
-        return $this->authorize($user, 'memberships:members.update');
+        return $this->authorizeOn($user, $member, 'memberships:members.update');
     }
 
     public function delete(UserModel $user, MemberModel $member): bool
     {
-        return $this->authorize($user, 'memberships:members.delete');
+        return $this->authorizeOn($user, $member, 'memberships:members.delete');
     }
 
     public function restore(UserModel $user, MemberModel $member): bool
     {
-        return $this->authorize($user, 'memberships:members.delete');
+        return $member->anonymized_at === null && $this->authorizeOn($user, $member, 'memberships:members.delete');
     }
 
     public function forceDelete(UserModel $user, MemberModel $member): bool
     {
-        return $this->authorize($user, 'memberships:members.delete');
+        return $this->authorizeOn($user, $member, 'memberships:members.delete');
+    }
+
+    /** Back to the association: the record is unblocked with its history. One that is anonymized is nobody's any more */
+    public function reactivate(UserModel $user, MemberModel $member): bool
+    {
+        return $member->isBlocked()
+            && ! $member->trashed()
+            && $member->anonymized_at === null
+            && $this->update($user, $member);
+    }
+
+    private function authorizeOn(UserModel $user, MemberModel $member, string $permission): bool
+    {
+        return $this->authorize($user, $permission)
+            && (! $member->isBlocked() || $this->authorize($user, self::VIEW_BLOCKED));
     }
 }

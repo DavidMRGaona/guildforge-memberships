@@ -28,6 +28,26 @@ enum MemberStatus: string
     }
 
     /**
+     * Whether whoever has it left the association: their record is blocked (art. 32 LOPDGDD). A
+     * suspended member still belongs to it.
+     */
+    public function hasLeft(): bool
+    {
+        return $this === self::Inactive || $this === self::Expelled;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function leftValues(): array
+    {
+        return array_values(array_map(
+            static fn (self $status): string => $status->value,
+            array_filter(self::cases(), static fn (self $status): bool => $status->hasLeft()),
+        ));
+    }
+
+    /**
      * Get human-readable label for the status.
      */
     public function label(): string

@@ -129,7 +129,7 @@ final class StaleRecordPagesTest extends ModuleTestCase
     public function test_insisting_is_refused_again_and_opening_the_page_again_saves(): void
     {
         $page = $this->memberPage();
-        $this->somebodyChangesTheMember(['status' => 'inactive']);
+        $this->somebodyChangesTheMember(['status' => 'suspended']);
 
         $page->fillForm(['phone' => '600999999'])->call('save')->call('save')->assertNotified('La ficha ha cambiado');
         $this->assertSame('600123123', $this->member->refresh()->phone);
@@ -143,7 +143,7 @@ final class StaleRecordPagesTest extends ModuleTestCase
 
         $this->member->refresh();
         $this->assertSame('600999999', $this->member->phone);
-        $this->assertSame(MemberStatus::Inactive, $this->member->status);
+        $this->assertSame(MemberStatus::Suspended, $this->member->status);
     }
 
     public function test_a_field_corrected_after_an_error_is_saved(): void
@@ -217,9 +217,9 @@ final class StaleRecordPagesTest extends ModuleTestCase
     public function test_a_member_changed_or_deleted_at_the_last_moment_is_not_saved(): void
     {
         $page = $this->memberPage();
-        $this->atTheLastMoment('memberships_members', ['status' => 'inactive']);
+        $this->atTheLastMoment('memberships_members', ['status' => 'suspended']);
         $page->fillForm(['phone' => '600999999'])->call('save')->assertNotified('La ficha ha cambiado');
-        $this->assertSame(MemberStatus::Inactive, $this->member->refresh()->status);
+        $this->assertSame(MemberStatus::Suspended, $this->member->refresh()->status);
 
         $page = $this->memberPage();
         $this->atTheLastMoment('memberships_members', ['deleted_at' => '2027-01-01 10:00:00']);

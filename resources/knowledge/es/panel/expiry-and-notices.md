@@ -19,6 +19,9 @@ El módulo revisa las cuotas cada noche: marca las que han expirado, avisa a los
 2. Si está activada la asignación automática, las cuentas cuya cuota ya activa empieza ese día reciben el rol {{association_role}}.
 3. A los socios cuya cuota activa termina dentro de los **Días de aviso antes de expiración** de la configuración (30 por defecto) les llega el correo "Tu membresía está a punto de expirar". Va una vez por cuota y año natural, y queda anotado en las **Notas** de la cuota.
 4. Cada pago con la fecha de vencimiento pasada y sin pagar se revisa una vez al mes. Si está activado **Avisar de las cuotas atrasadas**, el socio recibe el correo "Cuota pendiente de pago".
+5. Las fichas de quien dejó la asociación hace más tiempo del que marca el plazo de exsocios de **Privacidad** se anonimizan. No se puede deshacer. Si el plazo no se puede leer, esa noche no se anonimiza ninguna.
+
+Quien ha dejado la asociación no recibe ninguno de estos avisos, y sus cuotas y pagos no salen en el escritorio.
 
 Los socios de un tipo permanente (por defecto, **Honorario**) nunca reciben avisos de caducidad ni de impago.
 

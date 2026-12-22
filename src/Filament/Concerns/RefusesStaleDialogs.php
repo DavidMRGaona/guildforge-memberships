@@ -7,6 +7,7 @@ namespace Modules\Memberships\Filament\Concerns;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Support\Components\Attributes\Exposed;
 use Livewire\Attributes\Locked;
+use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipFeeModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipModel;
 
@@ -27,6 +28,14 @@ trait RefusesStaleDialogs
     /** That record */
     #[Locked]
     public ?string $readId = null;
+
+    /** A tab left open shows nothing more once its member's record is blocked, except to whoever may see it */
+    public function hydrateRefusesStaleDialogs(): void
+    {
+        $member = $this->getOwnerRecord();
+
+        abort_if($member instanceof MemberModel && $member->isBlocked() && ! (auth()->user()?->can('viewBlocked', MemberModel::class) ?? false), 404);
+    }
 
     protected function rememberWhatIsRead(MembershipFeeModel|MembershipModel $record): void
     {

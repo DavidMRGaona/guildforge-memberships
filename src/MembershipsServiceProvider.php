@@ -12,6 +12,7 @@ use App\Application\Modules\DTOs\NavigationItemDTO;
 use App\Application\Modules\DTOs\PermissionDTO;
 use App\Application\Modules\DTOs\SlotRegistrationDTO;
 use App\Application\Payments\Contracts\PaymentSourceInterface;
+use App\Application\PersonalData\Contracts\PersonalDataSourceInterface;
 use App\Domain\Profiles\Events\ProfileMembershipDisplayChanged;
 use App\Filament\Support\PanelNavigationGroup;
 use App\Modules\ModuleServiceProvider;
@@ -32,6 +33,7 @@ use Modules\Memberships\Application\Services\MembershipFeeServiceInterface;
 use Modules\Memberships\Application\Services\MembershipServiceInterface;
 use Modules\Memberships\Application\Services\MemberSituationQueryInterface;
 use Modules\Memberships\Console\Commands\AnnounceMemberYears;
+use Modules\Memberships\Console\Commands\AnonymizeFormerMembers;
 use Modules\Memberships\Console\Commands\ProcessExpiredMemberships;
 use Modules\Memberships\Console\Commands\SyncMemberRoles;
 use Modules\Memberships\Domain\Events\FeePaymentOverdue;
@@ -66,6 +68,7 @@ use Modules\Memberships\Infrastructure\Persistence\Eloquent\Repositories\Eloquen
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Repositories\EloquentMemberRepository;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Repositories\EloquentMembershipFeeRepository;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Repositories\EloquentMembershipRepository;
+use Modules\Memberships\Infrastructure\Privacy\MemberPersonalDataSource;
 use Modules\Memberships\Infrastructure\Services\Import\MemberImportService;
 use Modules\Memberships\Infrastructure\Services\Import\MemberImportSpreadsheet;
 use Modules\Memberships\Infrastructure\Services\LinkableAccountFinder;
@@ -194,6 +197,7 @@ final class MembershipsServiceProvider extends ModuleServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([
                 AnnounceMemberYears::class,
+                AnonymizeFormerMembers::class,
                 ProcessExpiredMemberships::class,
                 SyncMemberRoles::class,
             ]);
@@ -212,6 +216,9 @@ final class MembershipsServiceProvider extends ModuleServiceProvider
 
             // Years as a member that begin today (activity contract)
             $schedule->command('memberships:announce-years')->daily();
+
+            // Former members whose retention period is over
+            $schedule->command('memberships:anonymize-former-members')->daily();
         });
     }
 
@@ -429,6 +436,15 @@ final class MembershipsServiceProvider extends ModuleServiceProvider
                 module: 'memberships',
                 roles: [],
             ),
+            // The records of whoever left (art. 32 LOPDGDD): no default role
+            new PermissionDTO(
+                name: 'members.view_blocked',
+                label: __('memberships::memberships.permissions.members.view_blocked'),
+                group: __('memberships::memberships.navigation.members'),
+                description: __('memberships::memberships.permissions.members.view_blocked_help'),
+                module: 'memberships',
+                roles: [],
+            ),
             // Creates members in bulk and may link them to accounts: no default role
             new PermissionDTO(
                 name: 'members.import',
@@ -563,6 +579,16 @@ final class MembershipsServiceProvider extends ModuleServiceProvider
     public function registerAssociationMemberCountProvider(): string
     {
         return MembersRegisterCount::class;
+    }
+
+    /**
+     * The members' records, with their memberships and payments (memberships#122).
+     *
+     * @return array<class-string<PersonalDataSourceInterface>>
+     */
+    public function registerPersonalDataSources(): array
+    {
+        return [MemberPersonalDataSource::class];
     }
 
     /**

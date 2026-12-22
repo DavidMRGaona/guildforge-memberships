@@ -16,7 +16,9 @@ use Illuminate\Support\Carbon;
 use Modules\Memberships\Domain\Enums\MembershipPeriodType;
 use Modules\Memberships\Domain\Enums\MembershipStatus;
 use Modules\Memberships\Domain\Enums\MemberType;
+use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\Concerns\HidesBlockedMembers;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\Concerns\TellsWhetherItChanged;
+use Modules\Memberships\Infrastructure\Persistence\Eloquent\Scopes\WithoutBlockedMembers;
 
 /**
  * @property string $id
@@ -37,6 +39,7 @@ use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\Concerns\Tell
 final class MembershipModel extends Model
 {
     use HasUuids;
+    use HidesBlockedMembers;
     use StoresInstantsInStorageTimezone;
     use TellsWhetherItChanged;
 
@@ -114,6 +117,8 @@ final class MembershipModel extends Model
     }
 
     /**
+     * Null for a blocked record, unless it is asked for: the name is in there.
+     *
      * @return BelongsTo<MemberModel, $this>
      */
     public function member(): BelongsTo
@@ -126,7 +131,7 @@ final class MembershipModel extends Model
      */
     public function fees(): HasMany
     {
-        return $this->hasMany(MembershipFeeModel::class, 'membership_id');
+        return $this->hasMany(MembershipFeeModel::class, 'membership_id')->withoutGlobalScope(WithoutBlockedMembers::class);
     }
 
     /**
@@ -157,6 +162,7 @@ final class MembershipModel extends Model
 
         $query->whereDoesntHave('member', fn (Builder $member): Builder => $member
             ->withTrashed()
+            ->withBlocked()
             ->whereIn('member_type', array_map(fn (MemberType $type): string => $type->value, $types)));
     }
 }
