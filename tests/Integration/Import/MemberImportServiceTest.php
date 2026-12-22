@@ -392,6 +392,33 @@ final class MemberImportServiceTest extends ModuleTestCase
         $this->assertSame('EUR', $this->feeOf('b@example.test')->currency);
     }
 
+    /** A tariff saved before its form checked the currency: its fees would be no payment for anybody */
+    public function test_a_fee_whose_tariff_has_a_wrong_currency_stops_the_import(): void
+    {
+        FeeStructureModel::create([
+            'id' => (string) Str::uuid(),
+            'member_type' => 'student',
+            'period_type' => 'calendar_year',
+            'amount' => 15,
+            'currency' => '€',
+            'valid_from' => '2026-01-01',
+            'is_default' => true,
+        ]);
+        $student = $this->row(['Email' => 'a@example.test', 'Tipo de socio' => 'Estudiante', 'Tipo de periodo' => 'Año natural', 'Importe' => '15']);
+
+        $report = $this->preview([$student, $this->row(['Email' => 'b@example.test', 'Tipo de periodo' => 'Año natural', 'Importe' => '25'])]);
+
+        $this->assertSame([MemberImportRowStatus::Invalid, MemberImportRowStatus::New], array_column($report->rows, 'status'));
+        $this->assertSame(
+            ['fee_amount' => ['La tarifa por defecto de este tipo de socio y periodo tiene una moneda no válida. Corrígela en Tarifas.']],
+            $report->rows[0]->errors,
+        );
+        $this->assertFalse($this->import([$student])->imported);
+
+        // Without a fee the tariff does not matter
+        $this->assertSame(MemberImportRowStatus::New, $this->preview([$this->row(['Email' => 'c@example.test', 'Tipo de socio' => 'Estudiante', 'Tipo de periodo' => 'Año natural'])])->rows[0]->status);
+    }
+
     public function test_a_paid_fee_is_announced_as_a_payment_and_a_pending_one_is_not(): void
     {
         $this->fakePaymentEvents();

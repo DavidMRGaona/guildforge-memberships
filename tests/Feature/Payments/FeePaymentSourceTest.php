@@ -10,8 +10,11 @@ use App\Application\Authorization\Services\AuthorizationServiceInterface;
 use App\Application\Payments\Contracts\PaymentSourceInterface;
 use App\Application\Payments\DTOs\PaymentDTO;
 use App\Application\Payments\Services\PaymentReaderInterface;
+use App\Application\Services\SettingsServiceInterface;
 use App\Domain\Payments\PaymentMethod;
+use App\Infrastructure\Time\StorageTimezoneResolver;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Modules\Memberships\Application\Services\MembershipFeeServiceInterface;
 use Modules\Memberships\Filament\Resources\MemberResource;
@@ -144,6 +147,40 @@ final class FeePaymentSourceTest extends PaymentSourceTestCase
         $this->assertEqualsCanonicalizing([$before->id, $first->id], $this->historySince('2027-01-14'));
     }
 
+    /** In summer Madrid is two hours ahead of UTC, one in winter */
+    public function test_the_first_day_of_the_history_follows_summer_time(): void
+    {
+        $before = $this->createFee($this->period, paidAt: '2027-07-14 21:59:59');
+        $first = $this->createFee($this->period, paidAt: '2027-07-14 22:00:00');
+
+        $this->assertSame('2027-07-14', $this->read($before)->paidOn);
+        $this->assertSame('2027-07-15', $this->read($first)->paidOn);
+        $this->assertSame([$first->id], $this->historySince('2027-07-15'));
+    }
+
+    /** A site not converted to UTC yet */
+    #[DataProvider('firstDays')]
+    public function test_the_day_is_the_same_on_a_site_that_stores_in_madrid(string $day, string $eve): void
+    {
+        $this->storeIn('Europe/Madrid');
+        $before = $this->createFee($this->period, paidAt: $eve.' 23:59:59');
+        $first = $this->createFee($this->period, paidAt: $day.' 00:00:00');
+
+        $this->assertSame($day.' 00:00:00', $first->getRawOriginal('paid_at'));
+        $this->assertSame($eve, $this->read($before)->paidOn);
+        $this->assertSame($day, $this->read($first)->paidOn);
+        $this->assertSame([$first->id], $this->historySince($day));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function firstDays(): iterable
+    {
+        yield 'winter' => ['2027-01-15', '2027-01-14'];
+        yield 'summer' => ['2027-07-15', '2027-07-14'];
+    }
+
     #[DataProvider('storedMethods')]
     public function test_a_payment_method_that_is_not_known_is_other(?string $stored, PaymentMethod $expected): void
     {
@@ -271,6 +308,13 @@ final class FeePaymentSourceTest extends PaymentSourceTestCase
 
         $this->assertFalse($result->isRead());
         $this->assertSame([], $result->descriptions);
+    }
+
+    private function storeIn(string $zone): void
+    {
+        DB::table('settings')->where('key', StorageTimezoneResolver::SETTING_KEY)->update(['value' => $zone]);
+        (new StorageTimezoneResolver)->apply($this->app);
+        $this->app->make(SettingsServiceInterface::class)->clearCache();
     }
 
     private function read(MembershipFeeModel $fee): PaymentDTO

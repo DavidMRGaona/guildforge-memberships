@@ -329,6 +329,8 @@ return [
             'edit' => 'Edit payment',
             'record_payment' => 'Record payment',
             'payment_recorded' => 'Payment recorded',
+            'gone_title' => 'The payment no longer exists',
+            'gone_body' => 'Somebody deleted it, or its membership, in the meantime. Nothing was saved.',
             'empty_state_description' => 'Add a payment to get started.',
             'delete_confirmation_check' => 'I understand that the payment will be deleted and that this cannot be undone.',
             'columns' => [
@@ -448,6 +450,7 @@ return [
             'period_end_before_start' => 'The period cannot end before it starts.',
             'period_end_required' => 'Give the end of the period: it cannot be worked out from its start.',
             'paid_at_required' => 'Give the payment date to keep the payment method or the reference.',
+            'fee_currency' => 'The default fee structure of this member type and period has an invalid currency. Correct it in Fee structures.',
         ],
     ],
 ];

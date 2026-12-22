@@ -396,19 +396,32 @@ final class FeePaymentAnnouncementsTest extends ModuleTestCase
         } catch (MembershipHasPaymentsException) {
         }
 
-        $this->assertTrue($this->period->exists());
+        $this->assertTrue(MembershipModel::query()->whereKey($this->period->id)->exists());
         $this->assertTrue(MembershipFeeModel::query()->whereKey($fee->id)->exists());
         $this->assertNoPaymentAnnounced();
     }
 
     /** What a bulk action, or anything else that deletes the model, goes through */
-    public function test_the_model_refuses_to_be_deleted_with_payments(): void
+    #[DataProvider('paidFees')]
+    public function test_the_model_refuses_to_be_deleted_with_payments(string $amount, string $currency): void
     {
-        $this->createFee($this->period, amount: '0.00', currency: 'USD');
+        $this->createFee($this->period, $amount, $currency);
 
         $this->expectException(MembershipHasPaymentsException::class);
 
         $this->period->delete();
+    }
+
+    /**
+     * Whatever is marked as paid counts, also what is no payment for the core.
+     *
+     * @return iterable<string, array{string, string}>
+     */
+    public static function paidFees(): iterable
+    {
+        yield 'a payment' => ['30.00', 'EUR'];
+        yield '0 €' => ['0.00', 'EUR'];
+        yield 'another currency' => ['30.00', 'USD'];
     }
 
     /** The payment is recorded by somebody else once the period is on the screen */
