@@ -385,9 +385,9 @@ return [
         'notice' => 'Aviso',
         'several' => 'Hay más de una ficha de socio con este email y no se puede saber cuál es la tuya. Pide tu copia a la asociación.',
         'retained' => [
-            'several' => 'Hay más de una ficha de socio con este email y no se puede saber cuál es la tuya, así que no se ha cambiado ninguna. Pídelo a la asociación.',
-            'member' => 'Sigues siendo socio y la asociación debe llevar la relación de sus socios (Ley Orgánica 1/2002, art. 14) y sus cuentas. Cerrar la cuenta de la web no es la baja como socio. La fecha es la que correspondería si dejaras la asociación hoy.',
-            'former' => 'La asociación debe conservar la relación de sus socios (Ley Orgánica 1/2002, art. 14) y sus cuentas. Tu ficha queda bloqueada y se anonimiza al terminar el plazo.',
+            'several' => 'Hay más de una ficha de socio con este email y no se puede saber cuál es la tuya, así que no se cambia ninguna y la fecha no cuenta. Escribe a la asociación para que lo revise.',
+            'member' => 'La asociación mantiene tu ficha porque sigues figurando como socio, y debe llevar la relación de sus socios (Ley Orgánica 1/2002, art. 14) y sus cuentas. Para darte de baja como socio tienes que pedirlo a la asociación. La fecha es la que correspondería si te dieras de baja como socio hoy.',
+            'former' => 'La asociación debe conservar la relación de sus socios (Ley Orgánica 1/2002, art. 14) y sus cuentas, también de quien ya no lo es. Tu ficha sigue bloqueada y se anonimiza al terminar el plazo.',
         ],
     ],
 

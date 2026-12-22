@@ -385,9 +385,9 @@ return [
         'notice' => 'Notice',
         'several' => 'There is more than one member record with this email, and there is no way to tell which one is yours. Ask the association for your copy.',
         'retained' => [
-            'several' => 'There is more than one member record with this email, and there is no way to tell which one is yours, so none was changed. Ask the association.',
-            'member' => 'You are still a member, and the association must keep the register of its members (Organic Law 1/2002, art. 14) and its accounts. Closing the web account does not end the membership. The date is the one that would apply if you left the association today.',
-            'former' => 'The association must keep the register of its members (Organic Law 1/2002, art. 14) and its accounts. Your record stays blocked and is anonymized when the period ends.',
+            'several' => 'There is more than one member record with this email, and there is no way to tell which one is yours, so none is changed and the date does not count. Write to the association so that they look into it.',
+            'member' => 'The association keeps your record because you are still listed as a member, and it must keep the register of its members (Organic Law 1/2002, art. 14) and its accounts. If you want to leave, you have to ask it to. The date is the one that would apply if you left the association today.',
+            'former' => 'The association must keep the register of its members (Organic Law 1/2002, art. 14) and its accounts, also of those who left. Your record stays blocked and is anonymized when the period ends.',
         ],
     ],
 

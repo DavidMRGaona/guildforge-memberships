@@ -71,7 +71,9 @@ Una cuota caducada no da de baja a nadie. La baja la decide la asociación.
 
 ## Si alguien borra su cuenta de la web
 
-Cerrar la cuenta no es la baja como socio. Si la persona tiene una cuota en vigor, una renovación pendiente o un tipo permanente, su ficha sigue igual y solo se queda sin cuenta vinculada. Si ya no era socia, la ficha se bloquea con la fecha de ese día.
+Cerrar la cuenta nunca es la baja como socio, tampoco con la cuota caducada o sin ninguna. La ficha sigue como estaba, en **Activo** o **Suspendido**, y solo se queda sin cuenta vinculada. Si la persona quiere dejar también la asociación, tiene que pedirlo, y la baja la das tú en su ficha.
+
+Una ficha que ya estaba bloqueada sigue igual, con su fecha de baja. Si su plazo ya ha terminado, se anonimiza al borrar la cuenta.
 
 ## Ver y reactivar una ficha bloqueada
 

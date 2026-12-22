@@ -16,25 +16,21 @@ use DateTimeImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Number;
-use Modules\Memberships\Domain\Enums\MembershipStatus;
-use Modules\Memberships\Domain\Enums\MemberStatus;
-use Modules\Memberships\Infrastructure\Activity\AnnouncesMemberYears;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipFeeModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipModel;
 use Modules\Memberships\Infrastructure\Services\CalendarDate;
-use Modules\Memberships\Infrastructure\Services\MemberRoleSynchronizer;
-use Modules\Memberships\Infrastructure\Services\MembershipSettingsReader;
 
 /**
  * The member's record, with its memberships and payments, for the core's personal data contract
  * (memberships#122). Blocked records too: they are the person's as long as they are kept.
  *
  * The law makes the association keep it (LO 1/2002, art. 14, and its accounts), so erasing never
- * deletes it: closing the web account does not end the membership. The record of who is still a member
- * only loses its link to the account; that of who no longer is gets blocked, and it is anonymized once
- * the period of former members is over.
+ * deletes it. Closing the web account never ends the membership, paid up or not, which only the
+ * association does: the record only loses its link to the account. That of who had left already stays
+ * blocked, and it is anonymized once the period of former members is over.
  */
 final readonly class MemberPersonalDataSource implements PersonalDataSourceInterface
 {
@@ -43,9 +39,6 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
     public function __construct(
         private FormerMemberRetention $retention,
         private FormerMemberAnonymizer $anonymizer,
-        private MembershipSettingsReader $settings,
-        private MemberRoleSynchronizer $roles,
-        private AnnouncesMemberYears $years,
     ) {}
 
     public function key(): string
@@ -80,6 +73,7 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
         }
 
         if ($this->areSomebodyElses($members, $subject)) {
+            $this->warnOfSeveral('copy', $subject, $members->count());
             $notice = __(self::TEXTS.'several');
 
             return new PersonalDataExportDTO(['notice' => $notice], [
@@ -112,6 +106,9 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
         $members = $this->recordsOf($subject)->lockForUpdate()->get();
 
         if ($this->areSomebodyElses($members, $subject)) {
+            // Once it is done: this also runs for a preview that is rolled back
+            DB::afterCommit(fn () => $this->warnOfSeveral('erasure', $subject, $members->count()));
+
             return $this->retained($this->retention->endsOn(CalendarDate::today()), 'several');
         }
 
@@ -120,23 +117,14 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
         $anonymized = false;
 
         foreach ($members as $member) {
-            $staysMember = ! $member->isBlocked() && $this->isStillMember($member);
-
             if ($member->isBlocked()) {
                 // Kept before anything is written, which would move the day of a record that has none
                 $member->setAttribute('left_on', $member->leftOn()?->format('Y-m-d'));
-            } elseif (! $staysMember) {
-                $member->status = MemberStatus::Inactive;
-                $member->setAttribute('left_on', CalendarDate::today()->format('Y-m-d'));
             }
 
             // The account is going
             if ($member->user_id !== null && strtolower($member->user_id) === $subject->userId()) {
                 $member->user_id = null;
-            }
-
-            if ($member->isDirty('status') && $member->user_id !== null) {
-                $this->tellOnceCommitted($member, $member->user_id);
             }
 
             // Quietly: it also runs for a preview, and the account loses its roles by itself
@@ -149,7 +137,7 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
                 continue;
             }
 
-            $isMember = $isMember || $staysMember;
+            $isMember = $isMember || ! $member->isBlocked();
             $until = max($until, $this->retention->endsForRecord($member));
         }
 
@@ -197,23 +185,14 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
             ->when($subject->isAccount(), static fn (Builder $unlinked): Builder => $unlinked->whereNull('user_id'));
     }
 
-    /** With a membership in force, or one waiting to begin or to be paid, or of a type that needs none */
-    private function isStillMember(MemberModel $member): bool
+    /** For whoever keeps the records to look into: never whose address it is */
+    private function warnOfSeveral(string $asked, PersonalDataSubject $subject, int $records): void
     {
-        return in_array($member->member_type, $this->settings->permanentMemberTypes(), true)
-            || $member->memberships()
-                ->whereIn('status', [MembershipStatus::Active->value, MembershipStatus::Pending->value])
-                ->whereDate('end_date', '>=', CalendarDate::today()->format('Y-m-d'))
-                ->exists();
-    }
-
-    /** An address with no account asked for it, and the record is linked to one that stays */
-    private function tellOnceCommitted(MemberModel $member, string $userId): void
-    {
-        DB::afterCommit(function () use ($member, $userId): void {
-            $this->roles->syncUser($userId);
-            $this->years->member($member, $userId);
-        });
+        Log::warning('Memberships: several member records share the address of a personal data request, and none was handed over nor changed', [
+            'asked' => $asked,
+            'user_id' => $subject->userId(),
+            'records' => $records,
+        ]);
     }
 
     /**
