@@ -26,6 +26,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Modules\Memberships\Application\DTOs\RecordPaymentDTO;
 use Modules\Memberships\Application\Services\MembershipFeeServiceInterface;
 use Modules\Memberships\Domain\Enums\PaymentMethod;
@@ -222,6 +223,11 @@ class FeesRelationManager extends RelationManager
 
                     // Irreversible: confirmed twice, the second time with a box that says so
                     DeleteAction::make()
+                        ->using(function (MembershipFeeModel $record, MembershipFeeServiceInterface $fees): bool {
+                            $fees->delete($record->id);
+
+                            return true;
+                        })
                         ->schema([
                             Checkbox::make('confirmation')
                                 ->label(__('memberships::memberships.relation_managers.fees.delete_confirmation_check'))
@@ -334,16 +340,22 @@ class FeesRelationManager extends RelationManager
     {
         $isPaid = (bool) ($data['is_paid'] ?? false);
 
-        $record->fill([
-            'membership_id' => $data['membership_id'],
-            'amount' => $data['amount'],
-            'currency' => strtoupper((string) $data['currency']),
-            'due_date' => $data['due_date'],
-            'notes' => $this->optionalText($data['notes'] ?? null),
-            'paid_at' => $isPaid ? CalendarDate::parse((string) $data['paid_on']) : null,
-            'payment_method' => $isPaid ? $data['payment_method'] : null,
-            'transaction_reference' => $isPaid ? $this->optionalText($data['transaction_reference'] ?? null) : null,
-        ])->save();
+        // Locked and read again: the payment is compared with what is stored now, and never saved on
+        // a fee that goes meanwhile with its membership
+        DB::transaction(function () use ($record, $data, $isPaid): void {
+            MembershipFeeModel::query()->whereKey($record->id)->lockForUpdate()->firstOrFail();
+            $record->refresh();
+            $record->fill([
+                'membership_id' => $data['membership_id'],
+                'amount' => $data['amount'],
+                'currency' => strtoupper((string) $data['currency']),
+                'due_date' => $data['due_date'],
+                'notes' => $this->optionalText($data['notes'] ?? null),
+                'paid_at' => $isPaid ? CalendarDate::parse((string) $data['paid_on']) : null,
+                'payment_method' => $isPaid ? $data['payment_method'] : null,
+                'transaction_reference' => $isPaid ? $this->optionalText($data['transaction_reference'] ?? null) : null,
+            ])->save();
+        });
 
         return $record;
     }

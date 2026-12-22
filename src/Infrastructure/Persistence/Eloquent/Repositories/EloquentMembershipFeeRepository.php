@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Memberships\Infrastructure\Persistence\Eloquent\Repositories;
 
+use Illuminate\Support\Facades\DB;
 use Modules\Memberships\Domain\Entities\MembershipFee;
 use Modules\Memberships\Domain\Enums\MemberType;
 use Modules\Memberships\Domain\Exceptions\MembershipFeeNotFoundException;
@@ -45,6 +46,15 @@ final readonly class EloquentMembershipFeeRepository implements MembershipFeeRep
         }
 
         return $fee;
+    }
+
+    public function findForUpdate(MembershipFeeId $id): MembershipFee
+    {
+        $model = MembershipFeeModel::query()->whereKey($id->value)->lockForUpdate()->first();
+
+        return $model instanceof MembershipFeeModel
+            ? $this->toEntity($model)
+            : throw MembershipFeeNotFoundException::notFoundById($id->value);
     }
 
     /**
@@ -102,8 +112,9 @@ final readonly class EloquentMembershipFeeRepository implements MembershipFeeRep
 
     public function delete(MembershipFeeId $id): void
     {
-        // Through the model, so MembershipFeeModelObserver sees the deletion
-        MembershipFeeModel::query()->find($id->value)?->delete();
+        // Through the model, so MembershipFeeModelObserver sees the deletion,
+        // and locked, so it is announced as it was when it went
+        DB::transaction(static fn (): ?bool => MembershipFeeModel::query()->whereKey($id->value)->lockForUpdate()->first()?->delete());
     }
 
     /**

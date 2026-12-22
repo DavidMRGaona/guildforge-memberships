@@ -11,8 +11,6 @@ use Modules\Memberships\Application\Services\MembershipServiceInterface;
 use Modules\Memberships\Domain\Entities\Membership;
 use Modules\Memberships\Domain\Enums\MembershipPeriodType;
 use Modules\Memberships\Domain\Enums\MembershipStatus;
-use Modules\Memberships\Domain\Exceptions\MembershipHasPaymentsException;
-use Modules\Memberships\Domain\Repositories\MembershipFeeRepositoryInterface;
 use Modules\Memberships\Domain\Repositories\MembershipRepositoryInterface;
 use Modules\Memberships\Domain\ValueObjects\MemberId;
 use Modules\Memberships\Domain\ValueObjects\MembershipId;
@@ -21,7 +19,6 @@ final readonly class MembershipService implements MembershipServiceInterface
 {
     public function __construct(
         private MembershipRepositoryInterface $membershipRepository,
-        private MembershipFeeRepositoryInterface $feeRepository,
     ) {}
 
     public function create(CreateMembershipDTO $dto): MembershipDTO
@@ -133,12 +130,7 @@ final readonly class MembershipService implements MembershipServiceInterface
     {
         $membershipId = MembershipId::fromString($id);
 
-        DB::transaction(function () use ($membershipId): void {
-            if ($this->feeRepository->hasPaidFees($membershipId)) {
-                throw MembershipHasPaymentsException::forMembership($membershipId->value);
-            }
-
-            $this->membershipRepository->delete($membershipId);
-        });
+        // The observer refuses it with paid fees; the transaction keeps its locks until it is gone
+        DB::transaction(fn () => $this->membershipRepository->delete($membershipId));
     }
 }

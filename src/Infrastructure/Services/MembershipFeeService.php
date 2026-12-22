@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Memberships\Infrastructure\Services;
 
 use DateTimeImmutable;
+use Illuminate\Support\Facades\DB;
 use Modules\Memberships\Application\DTOs\MembershipFeeDTO;
 use Modules\Memberships\Application\DTOs\RecordPaymentDTO;
 use Modules\Memberships\Application\Services\MembershipFeeServiceInterface;
@@ -43,21 +44,24 @@ final readonly class MembershipFeeService implements MembershipFeeServiceInterfa
 
     public function recordPayment(RecordPaymentDTO $dto): MembershipFeeDTO
     {
-        $fee = $this->feeRepository->findOrFail(MembershipFeeId::fromString($dto->feeId));
-
         $paidAt = $dto->paidAt !== null
             ? CalendarDate::instant($dto->paidAt)
             : new DateTimeImmutable;
 
         $paymentMethod = PaymentMethod::from($dto->paymentMethod);
 
-        $fee->recordPayment(
-            paymentMethod: $paymentMethod,
-            transactionReference: $dto->transactionReference,
-            paidAt: $paidAt,
-        );
+        // Locked: a payment is never saved on a fee that goes meanwhile with its membership
+        $fee = DB::transaction(function () use ($dto, $paymentMethod, $paidAt): MembershipFee {
+            $fee = $this->feeRepository->findForUpdate(MembershipFeeId::fromString($dto->feeId));
+            $fee->recordPayment(
+                paymentMethod: $paymentMethod,
+                transactionReference: $dto->transactionReference,
+                paidAt: $paidAt,
+            );
+            $this->feeRepository->save($fee);
 
-        $this->feeRepository->save($fee);
+            return $fee;
+        });
 
         return MembershipFeeDTO::fromEntity($fee);
     }

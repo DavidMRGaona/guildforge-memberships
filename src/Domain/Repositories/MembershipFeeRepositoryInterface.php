@@ -30,6 +30,14 @@ interface MembershipFeeRepositoryInterface
     public function findOrFail(MembershipFeeId $id): MembershipFee;
 
     /**
+     * The fee as it is now, locked until the transaction ends: nobody pays, changes or deletes it, nor
+     * its membership, before what is done with it is saved.
+     *
+     * @throws MembershipFeeNotFoundException
+     */
+    public function findForUpdate(MembershipFeeId $id): MembershipFee;
+
+    /**
      * Find all fees for a membership.
      *
      * @return array<MembershipFee>

@@ -7,6 +7,7 @@ namespace Modules\Memberships\Tests\Feature\Payments;
 require_once __DIR__.'/../../Support/CreatesMemberFees.php';
 
 use App\Domain\Payments\PaymentNotice;
+use Closure;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +17,7 @@ use Modules\Memberships\Application\DTOs\RecordPaymentDTO;
 use Modules\Memberships\Application\Services\MembershipFeeServiceInterface;
 use Modules\Memberships\Application\Services\MembershipServiceInterface;
 use Modules\Memberships\Console\Commands\ProcessExpiredMemberships;
+use Modules\Memberships\Domain\Exceptions\MembershipFeeNotFoundException;
 use Modules\Memberships\Domain\Exceptions\MembershipHasPaymentsException;
 use Modules\Memberships\Filament\RelationManagers\FeesRelationManager;
 use Modules\Memberships\Filament\RelationManagers\MembershipsRelationManager;
@@ -399,6 +401,65 @@ final class FeePaymentAnnouncementsTest extends ModuleTestCase
         $this->assertNoPaymentAnnounced();
     }
 
+    /** What a bulk action, or anything else that deletes the model, goes through */
+    public function test_the_model_refuses_to_be_deleted_with_payments(): void
+    {
+        $this->createFee($this->period, amount: '0.00', currency: 'USD');
+
+        $this->expectException(MembershipHasPaymentsException::class);
+
+        $this->period->delete();
+    }
+
+    /** The payment is recorded by somebody else once the period is on the screen */
+    public function test_a_payment_recorded_meanwhile_is_seen_when_deleting_its_period(): void
+    {
+        $fee = $this->createFee($this->period, paidAt: null);
+        $this->period->load('fees');
+        $this->storeRaw($fee, 'paid_at', '2027-01-15 10:00:00');
+
+        $this->expectException(MembershipHasPaymentsException::class);
+
+        $this->period->delete();
+    }
+
+    /**
+     * Whichever of the two comes second waits for the other: a period being deleted holds its row (which
+     * a new fee needs) and its fees, and recording, editing or deleting a payment holds the fee.
+     */
+    public function test_deleting_a_period_and_saving_a_payment_lock_the_same_rows(): void
+    {
+        if (DB::connection()->getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Row locks need PostgreSQL');
+        }
+
+        $fee = $this->createFee($this->period, paidAt: null);
+        $deleted = $this->createFee($this->period, paidAt: null);
+
+        $this->assertSame(['memberships_fees'], $this->tablesLockedBy(fn () => $this->fees()->recordPayment(new RecordPaymentDTO($fee->id, 'cash', paidAt: '2027-01-15'))));
+        $this->assertContains('memberships_fees', $this->tablesLockedBy(fn () => $this->edit($fee, ['is_paid' => false])));
+        $this->assertSame(['memberships_fees'], $this->tablesLockedBy(fn () => $this->fees()->delete($deleted->id)));
+        $this->assertSame(
+            ['memberships_memberships', 'memberships_fees'],
+            $this->tablesLockedBy(fn () => $this->app->make(MembershipServiceInterface::class)->delete($this->period->id)),
+        );
+    }
+
+    public function test_a_payment_on_a_fee_that_is_gone_is_refused_not_announced(): void
+    {
+        $fee = $this->createFee($this->period, paidAt: null);
+        $this->app->make(MembershipServiceInterface::class)->delete($this->period->id);
+        $this->fakePaymentEvents();
+
+        try {
+            $this->fees()->recordPayment(new RecordPaymentDTO($fee->id, 'cash', paidAt: '2027-01-15'));
+            $this->fail('A payment was recorded on a fee that is gone.');
+        } catch (MembershipFeeNotFoundException) {
+        }
+
+        $this->assertNoPaymentAnnounced();
+    }
+
     public function test_the_panel_refuses_to_delete_a_period_with_payments_and_says_why(): void
     {
         $this->createFee($this->period);
@@ -453,6 +514,28 @@ final class FeePaymentAnnouncementsTest extends ModuleTestCase
         $this->feesTab()
             ->callAction(TestAction::make('edit')->table($fee), data: $data)
             ->assertHasNoFormErrors();
+    }
+
+    /**
+     * @param  Closure(): mixed  $change
+     * @return list<string> in the order they were locked
+     */
+    private function tablesLockedBy(Closure $change): array
+    {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $change();
+        DB::disableQueryLog();
+
+        $tables = [];
+
+        foreach (DB::getQueryLog() as ['query' => $sql]) {
+            if (str_ends_with($sql, 'for update') && preg_match('/from "(memberships_\w+)"/', $sql, $table) === 1) {
+                $tables[] = $table[1];
+            }
+        }
+
+        return $tables;
     }
 
     private function assertNotice(string $feeId, PaymentNotice $notice): void
