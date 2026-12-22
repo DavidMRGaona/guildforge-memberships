@@ -302,7 +302,7 @@ return [
             'proration_rules' => 'Proration rules',
         ],
         'default_moved_title' => 'Default fee changed',
-        'default_moved' => 'The :amount fee valid from :date is no longer the default for “:member_type” in “:period_type”.',
+        'default_moved' => 'The :amount fee valid from :date is no longer the default for ":member_type" in ":period_type".',
         'sections' => [
             'fee_data' => 'Fee data',
             'validity' => 'Validity',

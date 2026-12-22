@@ -23,7 +23,7 @@ Cada persona asociada tiene una ficha de socio. Aquí se crea, se mantiene al d�
 6. Si la persona tiene cuenta en la web, búscala por su nombre en **Usuario vinculado**.
 7. Pulsa **Crear**.
 
-El socio recibe solo su **Número de socio**: el año del alta y el siguiente número libre de ese año, por ejemplo «2026-0001». No se puede cambiar. Al guardar vuelves a la lista de socios.
+El socio recibe solo su **Número de socio**: el año del alta y el siguiente número libre de ese año, por ejemplo "2026-0001". No se puede cambiar. Al guardar vuelves a la lista de socios.
 
 > [!TIP]
 > Un socio nuevo todavía no tiene cuota. Ábrelo y crea la primera en la pestaña **Cuotas**.
@@ -61,7 +61,7 @@ Hace falta el mismo permiso que para borrar.
 1. En la lista de socios, abre los filtros y en **Borrados** elige **Solo registros eliminados** para ver únicamente los borrados, o **Con registros eliminados** para verlos junto al resto.
 2. Abre el menú **⋯** de su fila y pulsa **Restaurar**. También puedes marcar varios y restaurarlos a la vez.
 
-El socio vuelve a la lista con sus datos, cuotas y pagos tal como estaban, y recupera el rol de socio si su ficha lo cumple. **Ver ficha** abre un socio borrado solo para consultarlo, con sus cuotas y pagos; hasta que lo restaures no se puede editar ni registrar pagos.
+El socio vuelve a la lista con sus datos, cuotas y pagos tal como estaban, y recupera el rol de socio si su ficha lo cumple. **Ver ficha** abre un socio borrado solo para consultarlo, con sus cuotas y pagos. Hasta que lo restaures no se puede editar ni registrar pagos.
 
 ## Importar socios
 
@@ -85,7 +85,7 @@ Si ya tienes a los socios en una hoja de cálculo, puedes darlos de alta de una 
 
 - **Fechas**: `31/12/2025` o `2025-12-31`. El alta y el nacimiento no pueden ser futuros.
 - **Importe**: `25`, `25,00` o `25.00`, sin signo negativo. Se guarda en la moneda de la tarifa **Por defecto** de ese tipo de socio y periodo, o en euros si no hay ninguna. Si esa moneda no es un código de tres letras, la fila da error: corrígela en **Tarifas**.
-- **Tipo de socio**, **Tipo de periodo** y **Forma de pago**: el nombre que ves en el panel, por ejemplo «Regular», «Año natural» o «Transferencia bancaria».
+- **Tipo de socio**, **Tipo de periodo** y **Forma de pago**: el nombre que ves en el panel, por ejemplo "Regular", "Año natural" o "Transferencia bancaria".
 - **Número de socio**: con el formato `AAAA-NNNN`. Si lo dejas vacío, se genera con el año de la fecha de alta, como al crear un socio a mano.
 - **Periodo**: si das el inicio y el fin sin tipo, se elige el tipo con el que encajan. Si falta el inicio o el fin, se deduce del tipo.
 - **Cuota**: necesita un periodo. Vence el primer día del periodo si no indicas otra fecha. La forma de pago y la referencia necesitan la fecha de pago.
@@ -98,7 +98,7 @@ Una fila cuyo **Número de socio** o **Email** ya tiene otro socio, también uno
 
 Con la casilla marcada, cada socio nuevo se une a la única cuenta activa con su email, siempre que la cuenta lo tenga verificado y no esté vinculada ya a otra ficha. Si hay dudas, el socio entra sin vincular y puedes unirlo después en **Usuario vinculado**.
 
-Una cuenta que ya tiene el rol {{association_role}} no se vincula a una ficha que se lo quitaría (sin un periodo en curso ni un tipo permanente); la vista previa lo explica en su fila.
+Una cuenta que ya tiene el rol {{association_role}} no se vincula a una ficha que se lo quitaría (sin un periodo en curso ni un tipo permanente). La vista previa lo explica en su fila.
 
 > [!WARNING]
 > Vincular una cuenta puede darle el rol {{association_role}} y, con él, activar sus roles que exigen ser socio. Si alguno de esos roles exige doble factor y la cuenta no lo tiene activado, la persona recibe un aviso para activarlo. Es lo esperado, no un fallo.
@@ -109,7 +109,7 @@ La importación no envía correos de bienvenida ni de cuotas: solo el aviso de d
 
 - **No encuentras la cuenta en Usuario vinculado**: busca por el nombre de la cuenta, no por el email. La persona tiene que haberse registrado antes.
 - **Importar no se puede pulsar**: la vista previa dice por qué. Corrige en el fichero las filas con errores, deja una sola cabecera por columna o divide un fichero de más de 1000 filas, y vuelve a subirlo.
-- **«Hay otra importación en marcha»**: alguien está importando a la vez. Espera un momento y vuelve a subir el fichero.
+- **"Hay otra importación en marcha"**: alguien está importando a la vez. Espera un momento y vuelve a subir el fichero.
 - **La cuenta no recibe el rol {{association_role}}**: comprueba que la ficha está en **Activo**, que tiene una cuota **Activa** en vigor (o es de un tipo permanente) y que la asignación automática está activada en la configuración del módulo.
 
 [[action:filament.admin.resources.members.create|Dar de alta un socio|if=memberships:members.create]]

@@ -52,7 +52,7 @@ return [
         'greeting' => 'Hello :name,',
         'line1' => 'You have a fee of :amount due on :date that has not been paid yet.',
         'line2' => 'The payment is :days days overdue.',
-        'line3' => 'If you have already paid it, you can ignore this message; if in doubt, get in touch with the association.',
+        'line3' => 'If you have already paid it, you can ignore this message. If in doubt, get in touch with the association.',
         'action' => 'Contact the association',
         'salutation' => 'Thank you for your cooperation.',
         'site' => [
@@ -93,7 +93,7 @@ return [
             'amount' => 'Fee amount',
             'due_date' => 'Fee due date',
             'days_overdue' => 'Days the payment is overdue',
-            'situation_url' => 'Link to the membership situation (with an account, the "Membership" tab of the account settings; without one, the "About us" page)',
+            'situation_url' => 'Link to the membership situation (with an account, the "Membership" tab of the account settings or, without one, the "About us" page)',
         ],
         'membership_expiring' => [
             'label' => 'Membership expiring',

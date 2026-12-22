@@ -52,7 +52,7 @@ return [
         'greeting' => '¡Hola, :name!',
         'line1' => 'Tienes una cuota de :amount con fecha de vencimiento :date que aún no ha sido abonada.',
         'line2' => 'El pago tiene :days días de retraso.',
-        'line3' => 'Si ya la has pagado, puedes ignorar este mensaje; si tienes dudas, ponte en contacto con la asociación.',
+        'line3' => 'Si ya la has pagado, puedes ignorar este mensaje. Si tienes dudas, ponte en contacto con la asociación.',
         'action' => 'Contactar con la asociación',
         'salutation' => 'Gracias por tu colaboración.',
         'site' => [
@@ -93,7 +93,7 @@ return [
             'amount' => 'Importe de la cuota',
             'due_date' => 'Fecha de vencimiento de la cuota',
             'days_overdue' => 'Días de retraso del pago',
-            'situation_url' => 'Enlace a la situación de socio (con cuenta, la pestaña «Socio» de Ajustes de la cuenta; sin cuenta, la página «Nosotros»)',
+            'situation_url' => 'Enlace a la situación de socio (con cuenta, la pestaña "Socio" de Ajustes de la cuenta y, sin cuenta, la página "Nosotros")',
         ],
         'membership_expiring' => [
             'label' => 'Membresía por expirar',

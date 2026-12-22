@@ -64,7 +64,7 @@ Cuando el módulo avisa a un socio de que su cuota está a punto de expirar, lo 
 
 ## Si algo no sale bien
 
-- **La fecha de fin no se rellena**: elige primero el **Tipo de periodo** y la **Fecha de inicio**; se calcula al cambiar cualquiera de los dos.
+- **La fecha de fin no se rellena**: elige primero el **Tipo de periodo** y la **Fecha de inicio**. Se calcula al cambiar cualquiera de los dos.
 - **El socio no recibe el rol {{association_role}}**: la cuota tiene que estar **Activa**, haber empezado ya y no haber terminado, y la ficha estar en **Activo**, con una cuenta en **Usuario vinculado**.
-- **No se puede borrar la cuota**: tiene pagos cobrados, que se perderían con ella. Bórralos antes en la pestaña **Pagos**; hace falta el permiso **Gestionar los pagos de los socios**. Si solo quieres que la cuota deje de contar, cancélala.
+- **No se puede borrar la cuota**: tiene pagos cobrados, que se perderían con ella. Bórralos antes en la pestaña **Pagos**. Hace falta el permiso **Gestionar los pagos de los socios**. Si solo quieres que la cuota deje de contar, cancélala.
 - **La cuota ha cambiado**: otra persona la ha cambiado mientras tenías la ventana abierta, y no se ha guardado nada para no deshacer lo suyo. Copia lo que necesites, cierra la ventana y vuelve a abrirla.

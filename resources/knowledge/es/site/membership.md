@@ -18,16 +18,16 @@ Tu cuenta de {{site_name}} está vinculada a una ficha de socio. La ficha y las 
 
 En Ajustes de la cuenta, la pestaña **Socio** reúne lo que la asociación tiene sobre ti:
 
-- tu número de socio, tu tipo de socio, el estado de tu ficha y tu fecha de alta;
-- tu **Membresía**: la que está en vigor o, si no hay ninguna, la más reciente (por ejemplo, una renovación que todavía no ha empezado), con su estado y sus fechas;
-- las **Cuotas pendientes**: lo que te queda por pagar, con su importe y su fecha de vencimiento. Las que ya pasaron esa fecha llevan la marca **Atrasada**, y cuántas son sale junto al nombre de la pestaña. Si no debes nada, pone que estás al día;
+- tu número de socio, tu tipo de socio, el estado de tu ficha y tu fecha de alta.
+- tu **Membresía**: la que está en vigor o, si no hay ninguna, la más reciente (por ejemplo, una renovación que todavía no ha empezado), con su estado y sus fechas.
+- las **Cuotas pendientes**: lo que te queda por pagar, con su importe y su fecha de vencimiento. Las que ya pasaron esa fecha llevan la marca **Atrasada**, y cuántas son sale junto al nombre de la pestaña. Si no debes nada, pone que estás al día.
 - el **Último pago** que consta, con su importe y su fecha.
 
-La pestaña solo enseña los datos. Para corregir algo o saber cómo pagar, usa el enlace **Contactar con la asociación**, al final de la pestaña. Solo la ves si tu cuenta está vinculada a una ficha de socio; los avisos de la asociación sobre tu cuota, en el correo y en la campana, te traen aquí.
+La pestaña solo enseña los datos. Para corregir algo o saber cómo pagar, usa el enlace **Contactar con la asociación**, al final de la pestaña. Solo la ves si tu cuenta está vinculada a una ficha de socio, y los avisos de la asociación sobre tu cuota, en el correo y en la campana, te traen aquí.
 
 ## Tu ficha
 
-La ficha guarda tus datos como socio: nombre y apellidos, email, teléfono, dirección, fecha de nacimiento, fecha de alta y tipo de socio (regular, estudiante, senior, honorario o fundador). También tiene un **número de socio** con la forma «2026-0001»: el año del alta y un número de orden.
+La ficha guarda tus datos como socio: nombre y apellidos, email, teléfono, dirección, fecha de nacimiento, fecha de alta y tipo de socio (regular, estudiante, senior, honorario o fundador). También tiene un **número de socio** con la forma "2026-0001": el año del alta y un número de orden.
 
 La ficha no es tu cuenta. Cambiar tu nombre o tu email en Ajustes de la cuenta no cambia tu ficha, y al revés.
 

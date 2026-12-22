@@ -18,13 +18,13 @@ El módulo de socios lleva el registro de las personas asociadas a {{site_name}}
 
 | Pieza | Qué es |
 |---|---|
-| **Socio** | La ficha de una persona asociada: datos personales y de contacto, tipo de socio, estado y fecha de alta. Al crearla recibe un **Número de socio** con la forma «2026-0001». Puede estar vinculada a una cuenta de la web con **Usuario vinculado**. |
+| **Socio** | La ficha de una persona asociada: datos personales y de contacto, tipo de socio, estado y fecha de alta. Al crearla recibe un **Número de socio** con la forma "2026-0001". Puede estar vinculada a una cuenta de la web con **Usuario vinculado**. |
 | **Cuota** | Un periodo de pertenencia de un socio, con fecha de inicio, fecha de fin y estado. Para renovar, se crea la cuota del periodo siguiente. Se gestionan dentro de la ficha, en la pestaña **Cuotas**. |
 | **Tarifa** | El importe que corresponde a un tipo de socio y un tipo de periodo, con sus fechas de validez. |
 
 ## Tipos de socio
 
-**Regular**, **Estudiante**, **Senior**, **Honorario** y **Fundador**. Algunos tipos pueden ser **permanentes**: con la ficha activa, cuentan como socios sin necesitar cuota y no reciben avisos de caducidad ni de impago. Por defecto solo lo es **Honorario**; se cambia en la configuración del módulo.
+**Regular**, **Estudiante**, **Senior**, **Honorario** y **Fundador**. Algunos tipos pueden ser **permanentes**: con la ficha activa, cuentan como socios sin necesitar cuota y no reciben avisos de caducidad ni de impago. Por defecto solo lo es **Honorario**. Se cambia en la configuración del módulo.
 
 ## Estados de la ficha
 
@@ -59,7 +59,7 @@ Ninguno de estos permisos se concede solo, tampoco al rol de edición: se dan a 
 | **Crear socio** | Dar de alta socios |
 | **Editar socio** | Cambiar fichas y gestionar sus cuotas |
 | **Eliminar socio** | Borrar socios |
-| **Importar socios** | Dar de alta socios en bloque desde un `.csv` o `.xlsx`, con su cuota actual, y vincularlos por email con sus cuentas. Se usa desde la lista, así que también necesita **Ver listado de socios**. Cómo se hace está en **Importar socios**, dentro de la guía «Dar de alta y editar socios» |
+| **Importar socios** | Dar de alta socios en bloque desde un `.csv` o `.xlsx`, con su cuota actual, y vincularlos por email con sus cuentas. Se usa desde la lista, así que también necesita **Ver listado de socios**. Cómo se hace está en **Importar socios**, dentro de la guía "Dar de alta y editar socios" |
 | **Ver listado de tarifas** y **Ver tarifa** | Ver las tarifas |
 | **Crear tarifa**, **Editar tarifa** y **Eliminar tarifa** | Cambiar las tarifas |
 | **Ver los pagos de los socios** | Ver la pestaña **Pagos** de cada socio |
@@ -68,7 +68,7 @@ Ninguno de estos permisos se concede solo, tampoco al rol de edición: se dan a 
 
 ## Dónde está cada cosa
 
-- En el menú lateral, el grupo **Asociación** tiene **Socios**; **Tarifas** aparece debajo de **Socios**. Los ajustes están en **Sistema** → **Configuración** → **Socios**.
+- En el menú lateral, el grupo **Asociación** tiene **Socios**, y **Tarifas** aparece debajo de **Socios**. Los ajustes están en **Sistema** → **Configuración** → **Socios**.
 - Dentro de un socio, las pestañas **Datos del socio**, **Cuotas** y **Pagos**.
 - En el escritorio, los resúmenes **Total de socios**, **Socios activos**, **Con cuota activa** y **Pagos pendientes**, y las tablas **Cuotas próximas a expirar** y **Cuotas vencidas sin pagar**.
 
