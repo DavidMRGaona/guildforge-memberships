@@ -47,7 +47,7 @@ El pago pasa a **Pagado** y deja de contar en **Pagos pendientes**.
 ## Corregir o borrar un pago
 
 - **Corregir**: abre el menú **⋯** de su fila, pulsa **Editar**, cambia lo que necesites y pulsa **Guardar cambios**. Si quitas **Ya está pagado**, el pago vuelve a estar pendiente.
-- **Borrar**: abre el menú **⋯** de su fila, pulsa **Borrar**, marca la casilla que confirma que no se puede deshacer y confirma. El pago desaparece del historial del socio.
+- **Borrar**: abre el menú **⋯** de su fila, pulsa **Borrar**, comprueba en la ventana qué pago es y cómo está, marca la casilla que confirma que no se puede deshacer y confirma. El pago desaparece del historial del socio. Si ya estaba cobrado, la ventana lo dice: al borrarlo se anula el cobro.
 
 La tabla oculta el **Método de pago** y la **Referencia de transacción**: muéstralos con el botón de columnas, encima de la tabla.
 
@@ -57,6 +57,9 @@ Registrar un cobro no activa la cuota: si la cuota está **Pendiente**, actíval
 
 - **El importe no se rellena solo**: no hay ninguna tarifa **Por defecto** para el tipo de socio y el tipo de periodo de esa cuota. Escríbelo a mano o crea la tarifa.
 - **La moneda no se acepta**: escribe un código de tres letras, por ejemplo «EUR». Si se ha rellenado sola con otra cosa, corrige también la **Moneda** de la tarifa **Por defecto**.
+- **El pago ha cambiado**: otra persona lo ha cambiado o cobrado mientras tenías la ventana abierta, y no se ha guardado nada para no deshacer lo suyo. Lo que has escrito sigue ahí: cópialo si lo necesitas, cierra la ventana y vuelve a abrirla.
+- **Este pago ya está cobrado**: otra persona ha registrado el cobro antes que tú.
+- **No se ha registrado el pago**: su moneda no es un código de tres letras. Pulsa **Editar**, corrígela y vuelve a registrarlo.
 - **No ves la pestaña Pagos**: te falta el permiso **Ver los pagos de los socios**.
 - **No ves Nuevo pago ni Registrar pago**: te falta el permiso **Gestionar los pagos de los socios**.
 

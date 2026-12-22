@@ -47,6 +47,10 @@ final readonly class MembershipModelObserver
      * Whatever deletes it (the row action, a bulk one, the service): the database would take its paid
      * fees with it. A member deleted for good takes their memberships in the database, without this.
      *
+     * A payment recorded at the same time is only kept out inside a transaction, which holds the locks
+     * of the check until the membership is gone (MembershipService::delete() opens one). Without one it
+     * may be recorded between the check and the deletion, and go with it.
+     *
      * @throws MembershipHasPaymentsException
      */
     public function deleting(MembershipModel $membership): void

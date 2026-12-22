@@ -21,17 +21,28 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Modules\Memberships\Application\Services\MembershipServiceInterface;
 use Modules\Memberships\Domain\Enums\MembershipPeriodType;
 use Modules\Memberships\Domain\Enums\MembershipStatus;
+use Modules\Memberships\Domain\Exceptions\ChangedMeanwhileException;
 use Modules\Memberships\Domain\Exceptions\MembershipHasPaymentsException;
+use Modules\Memberships\Domain\Exceptions\MembershipNotFoundException;
+use Modules\Memberships\Filament\Concerns\RefusesStaleDialogs;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipModel;
 use Modules\Memberships\Infrastructure\Services\MembershipSettingsReader;
 
 class MembershipsRelationManager extends RelationManager
 {
+    use RefusesStaleDialogs;
+
     protected static string $relationship = 'memberships';
+
+    protected function refusalTexts(): string
+    {
+        return 'memberships::memberships.relation_managers.memberships.refused';
+    }
 
     /**
      * The memberships and payments of a deleted member can be read, not changed.
@@ -197,14 +208,32 @@ class MembershipsRelationManager extends RelationManager
                 ActionGroup::make([
                     RowDetailsAction::make(),
                     EditAction::make()
-                        ->modalHeading(__('memberships::memberships.pages.edit_membership')),
+                        ->modalHeading(__('memberships::memberships.pages.edit_membership'))
+                        ->beforeFormFilled($this->rememberWhatIsRead(...))
+                        ->using(function (MembershipModel $record, array $data, EditAction $action): void {
+                            try {
+                                $this->updateMembership($record, $data);
+                            } catch (MembershipNotFoundException) {
+                                $this->tell('gone');
+                                $action->cancel();
+                            } catch (ChangedMeanwhileException) {
+                                $this->tell('changed');
+                                // The dialog stays open with what was written
+                                $action->halt();
+                            }
+                        }),
                     // Its unpaid fees go with it; one that is paid stops it (memberships#119)
                     DeleteAction::make()
-                        ->using(function (MembershipModel $record, MembershipServiceInterface $memberships): bool {
+                        // It has no form to fill, so the hook is the one of its dialog opening
+                        ->mountUsing($this->rememberWhatIsRead(...))
+                        ->using(function (MembershipModel $record, MembershipServiceInterface $memberships, DeleteAction $action): bool {
                             try {
-                                $memberships->delete($record->id);
+                                $memberships->delete($record->id, $this->read);
                             } catch (MembershipHasPaymentsException) {
                                 return false;
+                            } catch (ChangedMeanwhileException) {
+                                $this->tell('changed_not_deleted');
+                                $action->cancel();
                             }
 
                             return true;
@@ -215,5 +244,24 @@ class MembershipsRelationManager extends RelationManager
                             ->persistent()),
                 ]),
             ]);
+    }
+
+    /**
+     * Never over what somebody else changed since the form was opened: it would bring back a cancelled
+     * membership, or the years the concept of its payments names.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function updateMembership(MembershipModel $record, array $data): void
+    {
+        DB::transaction(function () use ($record, $data): void {
+            MembershipModel::lockUnchanged($record->id, (string) $this->read);
+
+            if (! MembershipModel::query()->whereKey($record->id)->exists()) {
+                throw MembershipNotFoundException::notFoundById($record->id);
+            }
+
+            $record->refresh()->update($data);
+        });
     }
 }

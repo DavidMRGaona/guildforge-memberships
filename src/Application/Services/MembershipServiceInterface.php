@@ -6,6 +6,7 @@ namespace Modules\Memberships\Application\Services;
 
 use Modules\Memberships\Application\DTOs\CreateMembershipDTO;
 use Modules\Memberships\Application\DTOs\MembershipDTO;
+use Modules\Memberships\Domain\Exceptions\ChangedMeanwhileException;
 use Modules\Memberships\Domain\Exceptions\MembershipHasPaymentsException;
 
 interface MembershipServiceInterface
@@ -37,7 +38,10 @@ interface MembershipServiceInterface
     /**
      * Deletes the membership with its unpaid fees.
      *
+     * @param  string|null  $read  fingerprint of the membership shown to whoever deletes it, when a dialog was open
+     *
      * @throws MembershipHasPaymentsException when any of its fees is marked as paid
+     * @throws ChangedMeanwhileException when it is no longer as it was read
      */
-    public function delete(string $id): void;
+    public function delete(string $id, ?string $read = null): void;
 }

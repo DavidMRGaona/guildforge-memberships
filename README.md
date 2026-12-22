@@ -33,6 +33,7 @@ Módulo para GuildForge que gestiona los socios de la asociación, sus cuotas (p
   - El nombre del socio solo lo ve quien tiene `members.view_any`, con el enlace a su ficha si además puede abrirla (`members.update`); los demás ven «Cuota de socio». Nunca email, teléfono ni dirección.
   - Los pagos de un socio borrado siguen siendo cobros. Si la ficha se elimina del todo, sus pagos se van con ella sin avisar de una anulación: el dinero se cobró.
   - Una cuota con algún pago cobrado no se puede borrar: antes se borran sus pagos, y cada uno avisa.
+  - Un diálogo del panel no guarda ni borra nada si otra persona ha cambiado el pago o la cuota desde que se abrió, y lo dice (`TellsWhetherItChanged`, `RefusesStaleDialogs`). Los de registrar y borrar un pago enseñan cuál es y cómo está al abrirse, porque la tabla de detrás puede ser más antigua. Borrar un pago que el diálogo ya enseña como cobrado sí anula el cobro.
 - **Zonas horarias**: los instantes (alta, pagos, activación) se guardan en la zona de almacenamiento del sitio (UTC cuando el sitio lo usa) y se muestran en la zona de visualización (por defecto Europe/Madrid); las fechas de las cuotas, las tarifas y los vencimientos son días naturales de la zona de visualización, y la cuota de un socio dura hasta el final de su último día allí.
 
 ## Requisitos

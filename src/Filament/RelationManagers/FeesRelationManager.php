@@ -27,11 +27,16 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Number;
+use Livewire\Attributes\Locked;
 use Modules\Memberships\Application\DTOs\RecordPaymentDTO;
 use Modules\Memberships\Application\Services\MembershipFeeServiceInterface;
 use Modules\Memberships\Domain\Enums\PaymentMethod;
+use Modules\Memberships\Domain\Exceptions\ChangedMeanwhileException;
 use Modules\Memberships\Domain\Exceptions\MembershipFeeNotFoundException;
+use Modules\Memberships\Domain\Exceptions\PaymentNotRecordedException;
 use Modules\Memberships\Domain\ValueObjects\Money;
+use Modules\Memberships\Filament\Concerns\RefusesStaleDialogs;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\FeeStructureModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipFeeModel;
@@ -45,6 +50,8 @@ use Modules\Memberships\Infrastructure\Services\CalendarDate;
  */
 class FeesRelationManager extends RelationManager
 {
+    use RefusesStaleDialogs;
+
     protected static string $relationship = 'fees';
 
     private const string PAID = 'paid';
@@ -52,6 +59,15 @@ class FeesRelationManager extends RelationManager
     private const string PENDING = 'pending';
 
     private const string OVERDUE = 'overdue';
+
+    /** The fee as the open dialog found it: what whoever charges or deletes it decides on */
+    #[Locked]
+    public ?string $shown = null;
+
+    protected function refusalTexts(): string
+    {
+        return 'memberships::memberships.relation_managers.fees.refused';
+    }
 
     /**
      * The memberships and payments of a deleted member can be read, not changed.
@@ -203,17 +219,27 @@ class FeesRelationManager extends RelationManager
                     ->button()
                     ->labeledFrom('md')
                     ->color('success')
-                    ->visible(fn (MembershipFeeModel $record): bool => $record->paid_at === null && ! $this->isReadOnly())
+                    // Its open dialog stays when somebody else records the payment, to say so
+                    ->visible(fn (MembershipFeeModel $record): bool => ($record->paid_at === null || $this->isRecordingPaymentOf($record)) && ! $this->isReadOnly())
                     ->authorize('update')
                     ->modalHeading(__('memberships::memberships.relation_managers.fees.record_payment'))
                     ->schema($this->paymentFields())
-                    ->action(function (MembershipFeeModel $record, array $data, MembershipFeeServiceInterface $fees): void {
+                    ->modalDescription(fn (): ?string => $this->shown)
+                    ->beforeFormFilled($this->rememberWhatIsShown(...))
+                    ->action(function (MembershipFeeModel $record, array $data, MembershipFeeServiceInterface $fees, Action $action): void {
                         try {
-                            $fees->recordPayment($this->paymentFrom($record->id, $data));
+                            $fees->recordPayment($this->paymentFrom($record->id, $data), $this->read);
                         } catch (MembershipFeeNotFoundException) {
-                            $this->tellItIsGone();
+                            $this->tell('gone');
 
                             return;
+                        } catch (PaymentNotRecordedException $refused) {
+                            $this->tell($refused->reason);
+                            // The dialog stays open with what was written
+                            $action->halt();
+                        } catch (ChangedMeanwhileException) {
+                            $this->tell('changed');
+                            $action->halt();
                         }
 
                         Notification::make()
@@ -226,6 +252,7 @@ class FeesRelationManager extends RelationManager
                     RowDetailsAction::make(),
                     EditAction::make()
                         ->modalHeading(__('memberships::memberships.relation_managers.fees.edit'))
+                        ->beforeFormFilled($this->rememberWhatIsRead(...))
                         ->mutateRecordDataUsing(fn (array $data, MembershipFeeModel $record): array => [
                             ...$data,
                             'is_paid' => $record->paid_at !== null,
@@ -235,15 +262,32 @@ class FeesRelationManager extends RelationManager
                             try {
                                 $this->updateFee($record, $data);
                             } catch (MembershipFeeNotFoundException) {
-                                $this->tellItIsGone();
+                                $this->tell('gone');
                                 $action->cancel();
+                            } catch (ChangedMeanwhileException) {
+                                $this->tell('changed');
+                                // The dialog stays open with what was written
+                                $action->halt();
                             }
                         }),
 
                     // Irreversible: confirmed twice, the second time with a box that says so
                     DeleteAction::make()
-                        ->using(function (MembershipFeeModel $record, MembershipFeeServiceInterface $fees): bool {
-                            $fees->delete($record->id);
+                        ->modalDescription(fn (): ?string => $this->shown)
+                        ->beforeFormFilled(function (MembershipFeeModel $record): void {
+                            $this->rememberWhatIsShown($record);
+
+                            if ($record->paid_at !== null) {
+                                $this->shown .= '. '.__('memberships::memberships.relation_managers.fees.shown.delete_paid');
+                            }
+                        })
+                        ->using(function (MembershipFeeModel $record, MembershipFeeServiceInterface $fees, DeleteAction $action): bool {
+                            try {
+                                $fees->delete($record->id, $this->read);
+                            } catch (ChangedMeanwhileException) {
+                                $this->tell('changed_not_deleted');
+                                $action->cancel();
+                            }
 
                             return true;
                         })
@@ -364,10 +408,12 @@ class FeesRelationManager extends RelationManager
     {
         $isPaid = (bool) ($data['is_paid'] ?? false);
 
-        // Locked and read again: the payment is compared with what is stored now, and never saved on
-        // a fee that goes meanwhile with its membership
+        // Locked and read again: never saved over what somebody else changed since the form was opened,
+        // nor on a fee that goes meanwhile with its membership
         DB::transaction(function () use ($record, $data, $isPaid): void {
-            if (MembershipFeeModel::query()->whereKey($record->id)->lockForUpdate()->first(['id']) === null) {
+            MembershipFeeModel::lockUnchanged($record->id, (string) $this->read);
+
+            if (! MembershipFeeModel::query()->whereKey($record->id)->exists()) {
                 throw MembershipFeeNotFoundException::notFoundById($record->id);
             }
 
@@ -385,15 +431,36 @@ class FeesRelationManager extends RelationManager
         });
     }
 
-    /** Somebody deleted the fee, or its membership with it, while its form was open: nothing was saved */
-    private function tellItIsGone(): void
+    /**
+     * The table may be older than the dialog, so the dialog says which fee it is and how it is now:
+     * «30,00 € · Año natural 2027 · Pagado el 15/01/2027».
+     */
+    private function rememberWhatIsShown(MembershipFeeModel $record): void
     {
-        Notification::make()
-            ->title(__('memberships::memberships.relation_managers.fees.gone_title'))
-            ->body(__('memberships::memberships.relation_managers.fees.gone_body'))
-            ->danger()
-            ->persistent()
-            ->send();
+        $this->rememberWhatIsRead($record);
+        $this->shown = $this->describe($record);
+    }
+
+    private function describe(MembershipFeeModel $fee): string
+    {
+        $amount = preg_match('/\A[A-Za-z]{3}\z/', $fee->currency) === 1
+            ? (string) Number::currency((float) $fee->amount, $fee->currency, app()->getLocale())
+            : Number::format((float) $fee->amount, precision: 2, locale: app()->getLocale()).' '.$fee->currency;
+        $status = $this->paymentStatus($fee);
+        $day = $fee->paid_at === null ? $fee->due_date : app(TimezoneServiceInterface::class)->toDisplay($fee->paid_at);
+
+        return implode(' · ', [
+            $amount,
+            $fee->membership->period_type->label().' '.$this->years($fee->membership),
+            __('memberships::memberships.relation_managers.fees.shown.'.$status, ['day' => $day->format('d/m/Y')]),
+        ]);
+    }
+
+    private function isRecordingPaymentOf(MembershipFeeModel $fee): bool
+    {
+        $mounted = $this->mountedActions[0] ?? [];
+
+        return ($mounted['name'] ?? null) === 'recordPayment' && ($mounted['context']['recordKey'] ?? null) === $fee->id;
     }
 
     /**
@@ -425,10 +492,15 @@ class FeesRelationManager extends RelationManager
      */
     private function shortMembershipLabel(MembershipModel $membership): string
     {
+        return $membership->period_type->label().' · '.$this->years($membership);
+    }
+
+    private function years(MembershipModel $membership): string
+    {
         $start = $membership->start_date->format('Y');
         $end = $membership->end_date->format('Y');
 
-        return $membership->period_type->label().' · '.($start === $end ? $start : $start.'–'.$end);
+        return $start === $end ? $start : $start.'–'.$end;
     }
 
     private function membershipLabel(MembershipModel $membership): string

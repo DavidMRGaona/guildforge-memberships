@@ -11,10 +11,12 @@ use Modules\Memberships\Application\DTOs\RecordPaymentDTO;
 use Modules\Memberships\Application\Services\MembershipFeeServiceInterface;
 use Modules\Memberships\Domain\Entities\MembershipFee;
 use Modules\Memberships\Domain\Enums\PaymentMethod;
+use Modules\Memberships\Domain\Exceptions\PaymentNotRecordedException;
 use Modules\Memberships\Domain\Repositories\MembershipFeeRepositoryInterface;
 use Modules\Memberships\Domain\ValueObjects\MembershipFeeId;
 use Modules\Memberships\Domain\ValueObjects\MembershipId;
 use Modules\Memberships\Domain\ValueObjects\Money;
+use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipFeeModel;
 
 final readonly class MembershipFeeService implements MembershipFeeServiceInterface
 {
@@ -42,7 +44,7 @@ final readonly class MembershipFeeService implements MembershipFeeServiceInterfa
         return MembershipFeeDTO::fromEntity($fee);
     }
 
-    public function recordPayment(RecordPaymentDTO $dto): MembershipFeeDTO
+    public function recordPayment(RecordPaymentDTO $dto, ?string $read = null): MembershipFeeDTO
     {
         $paidAt = $dto->paidAt !== null
             ? CalendarDate::instant($dto->paidAt)
@@ -51,8 +53,21 @@ final readonly class MembershipFeeService implements MembershipFeeServiceInterfa
         $paymentMethod = PaymentMethod::from($dto->paymentMethod);
 
         // Locked: a payment is never saved on a fee that goes meanwhile with its membership
-        $fee = DB::transaction(function () use ($dto, $paymentMethod, $paidAt): MembershipFee {
+        $fee = DB::transaction(function () use ($dto, $paymentMethod, $paidAt, $read): MembershipFee {
             $fee = $this->feeRepository->findForUpdate(MembershipFeeId::fromString($dto->feeId));
+
+            if ($fee->isPaid()) {
+                throw PaymentNotRecordedException::alreadyPaid($dto->feeId);
+            }
+
+            if (preg_match('/\A[A-Za-z]{3}\z/', $fee->amount->currency) !== 1) {
+                throw PaymentNotRecordedException::wrongCurrency($dto->feeId);
+            }
+
+            if ($read !== null) {
+                MembershipFeeModel::lockUnchanged($dto->feeId, $read);
+            }
+
             $fee->recordPayment(
                 paymentMethod: $paymentMethod,
                 transactionReference: $dto->transactionReference,
@@ -119,8 +134,14 @@ final readonly class MembershipFeeService implements MembershipFeeServiceInterfa
         );
     }
 
-    public function delete(string $id): void
+    public function delete(string $id, ?string $read = null): void
     {
-        $this->feeRepository->delete(MembershipFeeId::fromString($id));
+        DB::transaction(function () use ($id, $read): void {
+            if ($read !== null) {
+                MembershipFeeModel::lockUnchanged($id, $read);
+            }
+
+            $this->feeRepository->delete(MembershipFeeId::fromString($id));
+        });
     }
 }
