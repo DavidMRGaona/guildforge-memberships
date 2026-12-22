@@ -54,7 +54,7 @@ Crea la cuota del periodo siguiente, con la **Fecha de inicio** del día despué
 ## Cancelar o borrar una cuota
 
 - **Cancelar**: edita la cuota y cambia el **Estado** a **Cancelada**. La cuota queda en el historial del socio.
-- **Borrar**: abre el menú **⋯** de su fila, pulsa **Borrar** y confirma. La cuota desaparece. No se puede deshacer.
+- **Borrar**: abre el menú **⋯** de su fila, pulsa **Borrar** y confirma. La cuota desaparece, con sus pagos sin cobrar. No se puede deshacer. Si tiene algún pago cobrado, no se borra.
 
 En los dos casos, si era la cuota activa, se revisa el rol de socio de la cuenta vinculada. Poner una cuota en **Expirada** a mano tiene el mismo efecto que su caducidad: puede enviar el correo de cuota expirada.
 
@@ -66,3 +66,4 @@ Cuando el módulo avisa a un socio de que su cuota está a punto de expirar, lo 
 
 - **La fecha de fin no se rellena**: elige primero el **Tipo de periodo** y la **Fecha de inicio**; se calcula al cambiar cualquiera de los dos.
 - **El socio no recibe el rol {{association_role}}**: la cuota tiene que estar **Activa** y la ficha en **Activo**, con una cuenta en **Usuario vinculado**.
+- **No se puede borrar la cuota**: tiene pagos cobrados, que se perderían con ella. Bórralos antes en la pestaña **Pagos**; hace falta el permiso **Gestionar los pagos de los socios**. Si solo quieres que la cuota deje de contar, cancélala.

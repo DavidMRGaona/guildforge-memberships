@@ -12,6 +12,7 @@ use Modules\Memberships\Domain\ValueObjects\MembershipFeeId;
 use Modules\Memberships\Domain\ValueObjects\MembershipId;
 use Modules\Memberships\Domain\ValueObjects\Money;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipFeeModel;
+use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipModel;
 use Modules\Memberships\Infrastructure\Services\CalendarDate;
 
 final readonly class EloquentMembershipFeeRepository implements MembershipFeeRepositoryInterface
@@ -87,9 +88,22 @@ final readonly class EloquentMembershipFeeRepository implements MembershipFeeRep
             ->all();
     }
 
+    public function hasPaidFees(MembershipId $membershipId): bool
+    {
+        // The membership too: a new fee needs its row, so none is added meanwhile
+        MembershipModel::query()->whereKey($membershipId->value)->lockForUpdate()->first(['id']);
+
+        return MembershipFeeModel::query()
+            ->where('membership_id', $membershipId->value)
+            ->lockForUpdate()
+            ->get(['id', 'paid_at'])
+            ->contains(fn (MembershipFeeModel $fee): bool => $fee->paid_at !== null);
+    }
+
     public function delete(MembershipFeeId $id): void
     {
-        MembershipFeeModel::query()->where('id', $id->value)->delete();
+        // Through the model, so MembershipFeeModelObserver sees the deletion
+        MembershipFeeModel::query()->find($id->value)?->delete();
     }
 
     /**

@@ -52,6 +52,12 @@ interface MembershipFeeRepositoryInterface
     public function getUnpaidFees(): array;
 
     /**
+     * Whether any fee of the membership is marked as paid. Locks the membership and its fees, so
+     * inside a transaction none is added or paid between the answer and what is done with it.
+     */
+    public function hasPaidFees(MembershipId $membershipId): bool;
+
+    /**
      * Delete a membership fee by ID.
      */
     public function delete(MembershipFeeId $id): void;

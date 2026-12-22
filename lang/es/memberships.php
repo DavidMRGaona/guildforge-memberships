@@ -320,6 +320,8 @@ return [
             'title' => 'Cuotas',
             'activated_at' => 'Activada',
             'empty_state_description' => 'Cree una cuota para empezar.',
+            'has_payments_title' => 'No se puede borrar la cuota',
+            'has_payments_body' => 'Tiene pagos cobrados, y se borrarían con ella. Bórralos antes en la pestaña Pagos.',
         ],
         'fees' => [
             'title' => 'Pagos',
@@ -386,6 +388,17 @@ return [
     'activity' => [
         'year_label' => 'Años como socio',
         'year_title' => 'Socio en :year',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Payment source (core's payment sources contract)
+    |--------------------------------------------------------------------------
+    */
+    'payment_source' => [
+        'label' => 'Cuotas de socios',
+        'concept' => 'Cuota :years',
+        'neutral_title' => 'Cuota de socio',
     ],
 
     /*

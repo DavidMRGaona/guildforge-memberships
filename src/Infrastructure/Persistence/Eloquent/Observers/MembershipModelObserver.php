@@ -13,6 +13,7 @@ use Modules\Memberships\Domain\Events\MembershipDeactivated;
 use Modules\Memberships\Domain\Events\MembershipExpired;
 use Modules\Memberships\Infrastructure\Activity\ActivityDays;
 use Modules\Memberships\Infrastructure\Activity\AnnouncesMemberYears;
+use Modules\Memberships\Infrastructure\Payments\AnnouncesFeePayments;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipModel;
 use Modules\Memberships\Infrastructure\Services\CalendarDate;
 use Modules\Memberships\Infrastructure\Services\MemberRoleSynchronizer;
@@ -25,6 +26,8 @@ use Modules\Memberships\Infrastructure\Services\MemberRoleSynchronizer;
  * The role is re-evaluated from the database after every write, for the previous and
  * the current member, so a stale in-memory copy cannot leave a role behind. The events
  * describe the change as this copy saw it.
+ *
+ * It also announces the payments of a period whose years move (core#1024): they are in their concept.
  */
 final readonly class MembershipModelObserver
 {
@@ -32,6 +35,7 @@ final readonly class MembershipModelObserver
         private Dispatcher $events,
         private MemberRoleSynchronizer $roles,
         private AnnouncesMemberYears $years,
+        private AnnouncesFeePayments $payments,
     ) {}
 
     public function created(MembershipModel $membership): void
@@ -51,6 +55,10 @@ final readonly class MembershipModelObserver
         $this->syncMembers($previousMemberId, $membership->member_id);
         $this->dispatchStatusEvents($membership, $previousMemberId);
         $this->announceChangedYears($membership, $previousMemberId);
+
+        if ($membership->wasChanged(['start_date', 'end_date'])) {
+            $this->payments->periodMoved($membership);
+        }
     }
 
     public function deleted(MembershipModel $membership): void

@@ -320,6 +320,8 @@ return [
             'title' => 'Memberships',
             'activated_at' => 'Activated',
             'empty_state_description' => 'Create a membership to get started.',
+            'has_payments_title' => 'The membership cannot be deleted',
+            'has_payments_body' => 'It has paid fees, which would be deleted with it. Delete them first in the Payments tab.',
         ],
         'fees' => [
             'title' => 'Payments',
@@ -384,6 +386,17 @@ return [
     'activity' => [
         'year_label' => 'Years as a member',
         'year_title' => 'Member in :year',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Payment source (core's payment sources contract)
+    |--------------------------------------------------------------------------
+    */
+    'payment_source' => [
+        'label' => 'Member fees',
+        'concept' => 'Fee :years',
+        'neutral_title' => 'Member fee',
     ],
 
     /*

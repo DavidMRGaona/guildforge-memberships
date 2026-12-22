@@ -6,6 +6,7 @@ namespace Modules\Memberships\Application\Services;
 
 use Modules\Memberships\Application\DTOs\CreateMembershipDTO;
 use Modules\Memberships\Application\DTOs\MembershipDTO;
+use Modules\Memberships\Domain\Exceptions\MembershipHasPaymentsException;
 
 interface MembershipServiceInterface
 {
@@ -33,5 +34,10 @@ interface MembershipServiceInterface
      */
     public function getExpiringMemberships(int $daysFromNow = 30): array;
 
+    /**
+     * Deletes the membership with its unpaid fees.
+     *
+     * @throws MembershipHasPaymentsException when any of its fees is marked as paid
+     */
     public function delete(string $id): void;
 }
