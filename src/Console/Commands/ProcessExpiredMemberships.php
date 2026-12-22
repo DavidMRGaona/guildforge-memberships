@@ -21,11 +21,13 @@ use Modules\Memberships\Domain\ValueObjects\MembershipFeeId;
 use Modules\Memberships\Domain\ValueObjects\MembershipId;
 use Modules\Memberships\Infrastructure\Services\CalendarDate;
 use Modules\Memberships\Infrastructure\Services\MembershipSettingsReader;
+use Throwable;
 
 /**
  * The daily pass over what is due. Each list is read at once and gone through one by one, so every
  * record is read again with its row locked before anything is decided or saved (memberships#123):
- * what somebody changed meanwhile, a payment taken in the panel for one, is never written over.
+ * what somebody changed meanwhile, a payment taken in the panel for one, is never written over. One
+ * that fails is reported and undone alone: the rest go on, and the command says so at the end.
  */
 final class ProcessExpiredMemberships extends Command
 {
@@ -43,6 +45,8 @@ final class ProcessExpiredMemberships extends Command
      */
     protected $description = 'Process expired memberships and send notifications';
 
+    private int $failed = 0;
+
     public function __construct(
         private readonly MembershipRepositoryInterface $membershipRepository,
         private readonly MembershipFeeRepositoryInterface $membershipFeeRepository,
@@ -57,6 +61,7 @@ final class ProcessExpiredMemberships extends Command
      */
     public function handle(): int
     {
+        $this->failed = 0;
         $this->components->info('Processing expired memberships...');
 
         $expiredCount = $this->processExpiredMemberships();
@@ -71,7 +76,18 @@ final class ProcessExpiredMemberships extends Command
             "Overdue fee events dispatched: {$overdueCount}",
         ]);
 
-        return self::SUCCESS;
+        return $this->outcome();
+    }
+
+    private function outcome(): int
+    {
+        if ($this->failed === 0) {
+            return self::SUCCESS;
+        }
+
+        $this->components->error("Records that failed and are tried again tomorrow: {$this->failed}");
+
+        return self::FAILURE;
     }
 
     /**
@@ -178,7 +194,7 @@ final class ProcessExpiredMemberships extends Command
      */
     private function chase(MembershipFeeId $id): bool
     {
-        return DB::transaction(function () use ($id): bool {
+        return $this->alone(function () use ($id): bool {
             try {
                 $fee = $this->membershipFeeRepository->findForUpdate($id);
             } catch (MembershipFeeNotFoundException) {
@@ -201,13 +217,30 @@ final class ProcessExpiredMemberships extends Command
      */
     private function withMembership(MembershipId $id, Closure $process): bool
     {
-        return DB::transaction(function () use ($id, $process): bool {
+        return $this->alone(function () use ($id, $process): bool {
             try {
                 return $process($this->membershipRepository->findForUpdate($id));
             } catch (MembershipNotFoundException) {
                 return false;
             }
         });
+    }
+
+    /**
+     * One record, in a transaction of its own.
+     *
+     * @param  Closure(): bool  $process
+     */
+    private function alone(Closure $process): bool
+    {
+        try {
+            return DB::transaction($process);
+        } catch (Throwable $exception) {
+            report($exception);
+            $this->failed++;
+
+            return false;
+        }
     }
 
     /**

@@ -7,7 +7,10 @@ namespace Modules\Memberships\Tests\Integration\Console;
 use App\Domain\Payments\PaymentNotice;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Notification;
 use Modules\Memberships\Console\Commands\ProcessExpiredMemberships;
 use Modules\Memberships\Domain\Enums\MembershipStatus;
 use Modules\Memberships\Domain\Events\FeePaymentOverdue;
@@ -16,7 +19,9 @@ use Modules\Memberships\Domain\Events\MembershipExpiring;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipFeeModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipModel;
+use Modules\Memberships\Notifications\PaymentOverdueNotification;
 use Modules\Memberships\Tests\Support\CreatesMemberFees;
+use RuntimeException;
 use Tests\Support\Modules\ModuleTestCase;
 use Tests\Support\Payments\FakesPaymentEvents;
 
@@ -139,6 +144,52 @@ final class ChangesDuringProcessExpiredTest extends ModuleTestCase
         return $member;
     }
 
+    public function test_each_record_is_read_with_its_row_locked(): void
+    {
+        $this->createFee($this->createPeriod($this->numberedMember()), paidAt: null);
+        $this->createPeriod($this->numberedMember(), '2026-01-01', '2026-12-31');
+        DB::enableQueryLog();
+
+        $this->processExpired();
+
+        $locked = array_column(array_filter(DB::getQueryLog(), static fn (array $entry): bool => str_ends_with($entry['query'], 'for update')), 'query');
+        $this->assertNotEmpty(preg_grep('/from "memberships_fees"/', $locked));
+        $this->assertNotEmpty(preg_grep('/from "memberships_memberships"/', $locked));
+    }
+
+    public function test_a_record_that_fails_is_undone_alone_and_the_rest_go_on(): void
+    {
+        Exceptions::fake();
+        $period = $this->createPeriod($this->numberedMember());
+        $this->createFee($period, paidAt: null);
+        $this->createFee($period, paidAt: null);
+        $failed = null;
+        Event::listen(FeePaymentOverdue::class, static function (FeePaymentOverdue $event) use (&$failed): void {
+            if ($failed === null) {
+                $failed = $event->feeId;
+
+                throw new RuntimeException('The notice cannot be prepared');
+            }
+        });
+
+        $this->processExpired(exitCode: 1);
+
+        $this->assertNull(MembershipFeeModel::query()->findOrFail($failed)->notes);
+        $this->assertSame('[OVERDUE_NOTIFIED:2027-02]', MembershipFeeModel::query()->where('id', '!=', $failed)->sole()->notes);
+        Exceptions::assertReported(RuntimeException::class);
+    }
+
+    public function test_the_notices_wait_until_the_change_is_saved(): void
+    {
+        config()->set('modules.settings.memberships.send_overdue_email', true);
+        Notification::fake();
+        $this->createFee($this->createPeriod($this->numberedMember()), paidAt: null);
+
+        $this->processExpired();
+
+        Notification::assertSentOnDemand(PaymentOverdueNotification::class, static fn (PaymentOverdueNotification $notice): bool => $notice->afterCommit === true);
+    }
+
     /**
      * @param  list<MembershipModel>  $periods
      * @param  array<string, string>  $changes
@@ -152,10 +203,10 @@ final class ChangesDuringProcessExpiredTest extends ModuleTestCase
         }
     }
 
-    private function processExpired(): void
+    private function processExpired(int $exitCode = 0): void
     {
         $this->app->make(Kernel::class)->registerCommand($this->app->make(ProcessExpiredMemberships::class));
 
-        $this->assertSame(0, $this->app->make(Kernel::class)->call('memberships:process-expired'));
+        $this->assertSame($exitCode, $this->app->make(Kernel::class)->call('memberships:process-expired'));
     }
 }
