@@ -26,7 +26,7 @@ use Tests\Support\Modules\ModuleTestCase;
 
 /**
  * The association member role ("socio" by default, chosen in the core site settings) is
- * held by the users linked to an active member with an active membership or of a permanent
+ * held by the users linked to an active member with a membership in force or of a permanent
  * type. "member", the role of every registered user, is never touched.
  */
 final class MemberRoleSyncTest extends ModuleTestCase
@@ -122,9 +122,10 @@ final class MemberRoleSyncTest extends ModuleTestCase
 
     public function test_expiring_the_last_membership_revokes_the_association_role_only(): void
     {
-        $this->membership('active', now()->subYear()->startOfYear(), now()->subYear()->endOfYear());
+        $this->membership('active');
         $this->assertTrue($this->authorization()->hasRole($this->user, 'socio'));
 
+        $this->travelTo(now()->addYear()->startOfYear()->addDay());
         $this->assertSame(0, $this->app->make(Kernel::class)->call('memberships:process-expired'));
 
         $this->assertFalse($this->authorization()->hasRole($this->user, 'socio'));
@@ -534,7 +535,7 @@ final class MemberRoleSyncTest extends ModuleTestCase
     public function test_moving_a_membership_keeps_the_role_of_a_member_with_another_active_one(): void
     {
         $this->membership('active', now()->startOfYear(), now()->endOfYear());
-        $moved = $this->membership('active', now()->addYear()->startOfYear(), now()->addYear()->endOfYear());
+        $moved = $this->membership('active', now()->subMonth(), now()->addMonth());
         $otherUser = UserModel::factory()->create();
         $otherMember = $this->linkedMember($otherUser);
 

@@ -642,6 +642,7 @@ final class MemberImportServiceTest extends ModuleTestCase
         $this->associationRoleHolder('a@example.test');
         $this->associationRoleHolder('b@example.test');
         $permanent = $this->associationRoleHolder('c@example.test');
+        $this->associationRoleHolder('d@example.test');
         $auditRows = DB::table('role_audit_log')->count();
         Notification::fake();
 
@@ -649,9 +650,11 @@ final class MemberImportServiceTest extends ModuleTestCase
             $this->row(['Email' => 'a@example.test']),
             $this->row(['Email' => 'b@example.test', 'Inicio del periodo' => '01/01/2025', 'Fin del periodo' => '31/12/2025']),
             $this->row(['Email' => 'c@example.test', 'Tipo de socio' => 'Honorario']),
+            // Its period has not begun yet
+            $this->row(['Email' => 'd@example.test', 'Inicio del periodo' => '01/01/2027', 'Fin del periodo' => '31/12/2027']),
         ], linkByEmail: true);
 
-        foreach ([0, 1] as $index) {
+        foreach ([0, 1, 3] as $index) {
             $row = $result->report->rows[$index];
             $this->assertSame(MemberImportRowStatus::New, $row->status);
             $this->assertNull($row->linkedUserId);
@@ -661,6 +664,7 @@ final class MemberImportServiceTest extends ModuleTestCase
 
         $this->assertNull(MemberModel::query()->where('email', 'a@example.test')->sole()->user_id);
         $this->assertNull(MemberModel::query()->where('email', 'b@example.test')->sole()->user_id);
+        $this->assertNull(MemberModel::query()->where('email', 'd@example.test')->sole()->user_id);
         $this->assertSame($permanent->id, MemberModel::query()->where('email', 'c@example.test')->sole()->user_id);
         $this->assertSame($auditRows, DB::table('role_audit_log')->count());
         Notification::assertNothingSent();

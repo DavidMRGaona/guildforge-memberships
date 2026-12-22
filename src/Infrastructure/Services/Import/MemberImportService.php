@@ -285,16 +285,19 @@ final readonly class MemberImportService implements MemberImportServiceInterface
         return ! Member::qualifiesForAssociationRole(
             MemberStatus::Active,
             $row->memberType,
-            $this->periodWillBeActive($row),
+            $this->periodWillBeInForce($row),
             $this->settings->permanentMemberTypes(),
         );
     }
 
-    /** Whether the row's period is created active: it has not ended yet. */
-    private function periodWillBeActive(ParsedMemberImportRow $row): bool
+    /** Whether the row's period gives the role today: it has begun and not ended (memberships#120). */
+    private function periodWillBeInForce(ParsedMemberImportRow $row): bool
     {
+        $today = CalendarDate::today()->format('Y-m-d');
+
         return $row->createsPeriod()
-            && $row->periodEnd->format('Y-m-d') >= CalendarDate::today()->format('Y-m-d');
+            && $row->periodStart->format('Y-m-d') <= $today
+            && $row->periodEnd->format('Y-m-d') >= $today;
     }
 
     /**

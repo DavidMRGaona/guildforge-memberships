@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Memberships\Infrastructure\Persistence\Eloquent\Models;
 
 use App\Infrastructure\Persistence\Eloquent\Concerns\StoresInstantsInStorageTimezone;
+use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -124,6 +125,20 @@ final class MembershipModel extends Model
     public function fees(): HasMany
     {
         return $this->hasMany(MembershipFeeModel::class, 'membership_id');
+    }
+
+    /**
+     * In force on a day of the display zone: active, and between its first and last days, both included.
+     * What makes somebody a member, for the association role and for the member count alike.
+     *
+     * @param  Builder<MembershipModel>  $query
+     */
+    public function scopeInForceOn(Builder $query, DateTimeInterface $day): void
+    {
+        $query
+            ->where('status', MembershipStatus::Active->value)
+            ->whereDate('start_date', '<=', $day->format('Y-m-d'))
+            ->whereDate('end_date', '>=', $day->format('Y-m-d'));
     }
 
     /**

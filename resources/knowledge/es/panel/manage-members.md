@@ -110,7 +110,7 @@ La importación no envía correos de bienvenida ni de cuotas: solo el aviso de d
 - **No encuentras la cuenta en Usuario vinculado**: busca por el nombre de la cuenta, no por el email. La persona tiene que haberse registrado antes.
 - **Importar no se puede pulsar**: la vista previa dice por qué. Corrige en el fichero las filas con errores, deja una sola cabecera por columna o divide un fichero de más de 1000 filas, y vuelve a subirlo.
 - **«Hay otra importación en marcha»**: alguien está importando a la vez. Espera un momento y vuelve a subir el fichero.
-- **La cuenta no recibe el rol {{association_role}}**: comprueba que la ficha está en **Activo**, que tiene una cuota **Activa** (o es de un tipo permanente) y que la asignación automática está activada en la configuración del módulo.
+- **La cuenta no recibe el rol {{association_role}}**: comprueba que la ficha está en **Activo**, que tiene una cuota **Activa** en vigor (o es de un tipo permanente) y que la asignación automática está activada en la configuración del módulo.
 
 [[action:filament.admin.resources.members.create|Dar de alta un socio|if=memberships:members.create]]
 [[action:filament.admin.resources.members.index|Ver los socios|if=memberships:members.view_any]]

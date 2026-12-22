@@ -28,7 +28,9 @@ El rol {{association_role}} es el que distingue en la web a quien es de la asoci
 La cuenta vinculada a un socio tiene el rol {{association_role}} si alguna de sus fichas cumple a la vez:
 
 - la ficha está en **Activo**, y
-- el socio tiene una cuota **Activa** o es de un tipo permanente.
+- el socio tiene una cuota **Activa** en vigor hoy o es de un tipo permanente.
+
+Una cuota está en vigor desde su fecha de inicio hasta su fecha de fin, las dos incluidas. Si activas una antes de que empiece, el rol llega la noche en que empieza. Es la misma regla con la que se cuenta cuántos socios hay.
 
 Una cuenta con varias fichas conserva el rol mientras una de ellas cumpla. Los socios sin **Usuario vinculado** no reciben ningún rol.
 
@@ -37,6 +39,7 @@ Una cuenta con varias fichas conserva el rol mientras una de ellas cumpla. Los s
 El módulo vuelve a comprobarlo y da o quita el rol en cuanto cambia algo que lo afecta, desde el panel o cada noche:
 
 - Una cuota se crea, cambia de estado (también al expirar sola), se borra o pasa a otro socio.
+- Llega el día de inicio de una cuota que ya estaba activa.
 - La ficha cambia de estado o de tipo, se crea o se borra.
 - La ficha cambia de **Usuario vinculado**: se revisan la cuenta anterior y la nueva.
 
@@ -55,6 +58,6 @@ El cambio de rol vale al momento.
 ## Si algo no sale bien
 
 - **Nadie recibe el rol**: comprueba que **Asignar rol automáticamente** está activado y que el **Rol de socio** de la configuración del sitio existe. Si no se puede usar, el módulo no cambia ningún rol.
-- **Una cuenta no recibe el rol**: comprueba que su ficha está en **Activo**, que está vinculada a esa cuenta y que tiene una cuota **Activa** (una **Pendiente** no cuenta).
+- **Una cuenta no recibe el rol**: comprueba que su ficha está en **Activo**, que está vinculada a esa cuenta y que tiene una cuota **Activa** en vigor (una **Pendiente**, o una que aún no ha empezado, no cuenta).
 
 [[action:filament.admin.configuracion.pages.membership-settings|Abrir la configuración de socios]]

@@ -46,7 +46,7 @@ El módulo de socios lleva el registro de las personas asociadas a {{site_name}}
 
 ## El rol de socio
 
-El rol {{association_role}} es el que distingue en la web a quien es de la asociación. Se elige en la configuración del sitio. Si en la configuración del módulo está activado **Asignar rol automáticamente**, el módulo lo da y lo quita solo: la cuenta vinculada lo tiene mientras su ficha está **Activo** y tiene una cuota **Activa** o es de un tipo permanente. La guía del rol de socio lo explica en detalle.
+El rol {{association_role}} es el que distingue en la web a quien es de la asociación. Se elige en la configuración del sitio. Si en la configuración del módulo está activado **Asignar rol automáticamente**, el módulo lo da y lo quita solo: la cuenta vinculada lo tiene mientras su ficha está **Activo** y tiene una cuota **Activa** en vigor hoy o es de un tipo permanente. La guía del rol de socio lo explica en detalle.
 
 ## Quién hace qué
 

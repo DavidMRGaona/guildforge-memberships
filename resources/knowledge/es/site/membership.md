@@ -53,9 +53,9 @@ Cada cuota cubre un periodo, con una fecha de inicio y una fecha de fin. En la p
 El rol {{association_role}} es el que distingue en la web a quien es de la asociación. Si la asociación ha activado la asignación automática, tu cuenta lo tiene mientras se cumplan las dos cosas:
 
 - tu ficha está en estado **Activo**, y
-- tienes una cuota **Activa**, o eres de un tipo de socio que no necesita cuota (por defecto, los honorarios).
+- tienes una cuota **Activa** que ya ha empezado, o eres de un tipo de socio que no necesita cuota (por defecto, los honorarios).
 
-En cuanto deja de cumplirse, por ejemplo porque tu cuota expira o tu ficha pasa a **Suspendido**, el rol se retira solo. Vuelve en cuanto la asociación activa tu nueva cuota. Si la asociación no usa la asignación automática, el rol lo da a mano quien gestiona los roles.
+En cuanto deja de cumplirse, por ejemplo porque tu cuota expira o tu ficha pasa a **Suspendido**, el rol se retira solo. Vuelve cuando la asociación activa tu nueva cuota o, si empieza más adelante, el día en que empieza. Si la asociación no usa la asignación automática, el rol lo da a mano quien gestiona los roles.
 
 ## Renovar tu cuota
 
@@ -65,6 +65,6 @@ La cuota no se renueva desde la web: ponte en contacto con la asociación. En la
 
 - **Tus datos de socio no están al día**: cambiarlos en Ajustes de la cuenta no los cambia en la ficha. Pídeselo a la asociación.
 - **Has pagado y la pestaña Socio sigue mostrando la cuota pendiente**: la asociación aún no ha anotado el pago. Avísala.
-- **Has pagado y no tienes el rol {{association_role}}**: tu nueva cuota puede seguir **Pendiente**. Avisa a la asociación para que la active.
+- **Has pagado y no tienes el rol {{association_role}}**: tu nueva cuota puede no haber empezado todavía (mira su fecha de inicio) o seguir **Pendiente**. En ese caso, avisa a la asociación para que la active.
 
 [[action:about|Contactar con la asociación]]

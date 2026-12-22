@@ -20,6 +20,7 @@ use Modules\Memberships\Domain\Repositories\MembershipRepositoryInterface;
 use Modules\Memberships\Domain\ValueObjects\MembershipFeeId;
 use Modules\Memberships\Domain\ValueObjects\MembershipId;
 use Modules\Memberships\Infrastructure\Services\CalendarDate;
+use Modules\Memberships\Infrastructure\Services\MemberRoleSynchronizer;
 use Modules\Memberships\Infrastructure\Services\MembershipSettingsReader;
 use Throwable;
 
@@ -31,6 +32,8 @@ use Throwable;
  */
 final class ProcessExpiredMemberships extends Command
 {
+    private const int MISSED_DAYS = 7;
+
     /**
      * The name and signature of the console command.
      *
@@ -52,6 +55,7 @@ final class ProcessExpiredMemberships extends Command
         private readonly MembershipFeeRepositoryInterface $membershipFeeRepository,
         private readonly Dispatcher $eventDispatcher,
         private readonly MembershipSettingsReader $settings,
+        private readonly MemberRoleSynchronizer $roles,
     ) {
         parent::__construct();
     }
@@ -65,6 +69,7 @@ final class ProcessExpiredMemberships extends Command
         $this->components->info('Processing expired memberships...');
 
         $expiredCount = $this->processExpiredMemberships();
+        $this->giveRolesOfStartedMemberships();
         $expiringCount = $this->processExpiringMemberships();
         $overdueCount = $this->processOverdueFees();
 
@@ -119,6 +124,23 @@ final class ProcessExpiredMemberships extends Command
         });
 
         return $count ?? 0;
+    }
+
+    /**
+     * Memberships activated ahead give the association role on their first day. A few days back, so a
+     * night the scheduler missed is made up.
+     */
+    private function giveRolesOfStartedMemberships(): void
+    {
+        $this->components->task('Giving the role of memberships that begin', function (): void {
+            foreach ($this->roles->accountsStartedSince(CalendarDate::today()->modify('-'.self::MISSED_DAYS.' days')) as $userId) {
+                $this->alone(function () use ($userId): bool {
+                    $this->roles->grantIfQualified($userId);
+
+                    return true;
+                });
+            }
+        });
     }
 
     /**

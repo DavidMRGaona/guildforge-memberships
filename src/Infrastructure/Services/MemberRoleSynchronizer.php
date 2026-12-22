@@ -8,12 +8,13 @@ use App\Application\Authorization\Services\AssociationMembershipServiceInterface
 use App\Application\Authorization\Services\AuthorizationServiceInterface;
 use App\Infrastructure\Persistence\Eloquent\Models\RoleModel;
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
+use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Log;
 use Modules\Memberships\Application\DTOs\RoleSyncSummaryDTO;
 use Modules\Memberships\Domain\Entities\Member;
-use Modules\Memberships\Domain\Enums\MembershipStatus;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
+use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipModel;
 
 /**
  * Keeps the association member role of a user (chosen in the core site settings, "socio"
@@ -44,6 +45,46 @@ final readonly class MemberRoleSynchronizer
 
         if (is_string($userId)) {
             $this->syncUser($userId);
+        }
+    }
+
+    /**
+     * Accounts an active membership began for since the given day: it was activated ahead, and nothing is
+     * written on its first day (memberships#120). None while roles are not assigned or the core role
+     * cannot be used.
+     *
+     * @return list<string>
+     */
+    public function accountsStartedSince(DateTimeInterface $day): array
+    {
+        if (! $this->settings->roleAssignmentEnabled() || $this->usableRoleName() === null) {
+            return [];
+        }
+
+        $today = CalendarDate::today();
+
+        /** @var list<string> */
+        return MemberModel::query()
+            ->whereNotNull('user_id')
+            ->whereHas('memberships', static fn (Builder $membership): Builder => $membership
+                ->inForceOn($today)
+                ->whereDate('start_date', '>=', $day->format('Y-m-d')))
+            ->distinct()
+            ->orderBy('user_id')
+            ->pluck('user_id')
+            ->all();
+    }
+
+    /**
+     * Give the role to an account that qualifies and lacks it, and never take it away: one given by hand
+     * stays until a record changes.
+     */
+    public function grantIfQualified(string $userId): void
+    {
+        $roleName = $this->settings->roleAssignmentEnabled() ? $this->usableRoleName() : null;
+
+        if ($roleName !== null && $this->qualifies($userId)) {
+            $this->apply($userId, $roleName, dryRun: false);
         }
     }
 
@@ -139,17 +180,21 @@ final readonly class MemberRoleSynchronizer
     private function qualifies(string $userId): bool
     {
         $permanentTypes = $this->settings->permanentMemberTypes();
+        $today = CalendarDate::today();
 
         return MemberModel::query()
             ->where('user_id', $userId)
             ->withExists([
-                'memberships as has_active_membership' => fn (Builder $query): Builder => $query->where('status', MembershipStatus::Active->value),
+                'memberships as has_membership_in_force' => static function (Builder $query) use ($today): void {
+                    /** @var Builder<MembershipModel> $query */
+                    $query->inForceOn($today);
+                },
             ])
             ->get()
             ->contains(fn (MemberModel $member): bool => Member::qualifiesForAssociationRole(
                 $member->status,
                 $member->member_type,
-                (bool) $member->getAttribute('has_active_membership'),
+                (bool) $member->getAttribute('has_membership_in_force'),
                 $permanentTypes,
             ));
     }

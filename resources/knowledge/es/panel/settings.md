@@ -29,7 +29,7 @@ Cambiar estos campos no toca las cuotas que ya existen.
 
 ## Integración con roles
 
-**Asignar rol automáticamente**: viene desactivado. Activado, la cuenta vinculada a un socio tiene el rol {{association_role}} mientras su ficha está en **Activo** y tiene una cuota **Activa** o es de un tipo permanente, y lo pierde cuando deja de cumplirlo. La guía del rol de socio explica cuándo se revisa y qué hay que hacer al activarlo.
+**Asignar rol automáticamente**: viene desactivado. Activado, la cuenta vinculada a un socio tiene el rol {{association_role}} mientras su ficha está en **Activo** y tiene una cuota **Activa** en vigor o es de un tipo permanente, y lo pierde cuando deja de cumplirlo. La guía del rol de socio explica cuándo se revisa y qué hay que hacer al activarlo.
 
 ## Socios permanentes
 

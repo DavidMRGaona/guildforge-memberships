@@ -228,7 +228,7 @@ return [
             'academic_start_month' => 'Mes de inicio del año académico',
             'academic_start_month_help' => 'Solo aplica si el tipo de periodo es año académico',
             'enable_role_assignment' => 'Asignar rol automáticamente',
-            'enable_role_assignment_help' => 'Asigna el rol de socio (se elige en Configuración del sitio → Autenticación) al usuario vinculado mientras su ficha está activa y tiene una cuota activa o es de un tipo permanente, y se lo retira cuando deja de cumplirlo',
+            'enable_role_assignment_help' => 'Asigna el rol de socio (se elige en Configuración del sitio → Autenticación) al usuario vinculado mientras su ficha está activa y tiene una cuota activa en vigor o es de un tipo permanente, y se lo retira cuando deja de cumplirlo',
             'permanent_member_types' => 'Tipos de socio permanentes',
             'permanent_member_types_help' => 'Con la ficha activa, los socios de estos tipos tienen el rol de socio sin necesitar una cuota y no aparecen en los avisos de caducidad ni en las cuotas vencidas. Tras cambiar la lista, ejecuta memberships:sync-roles para actualizar los roles',
             'expiration_warning_days' => 'Días de aviso antes de expiración',

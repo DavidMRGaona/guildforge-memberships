@@ -10,7 +10,7 @@ Módulo para GuildForge que gestiona los socios de la asociación, sus cuotas (p
 - **Pagos**: lo que cada socio tiene que abonar por sus cuotas (importe y vencimiento) y su cobro (fecha, método y referencia). Pagado, pendiente o vencido desde el día siguiente al vencimiento.
 - **Tarifas**: importe por tipo de socio y tipo de periodo, con fechas de validez y una sola tarifa por defecto para cada combinación (marcar otra le quita la marca a la anterior). Proponen el importe de los pagos, sin prorrateo.
 - **Expiración diaria**: un comando programado marca las cuotas caducadas, avisa por correo de las que están a punto de caducar y detecta pagos vencidos.
-- **Rol de socio** (opcional): asigna el rol de socio del core al usuario vinculado mientras su ficha está activa y tiene una cuota activa o es de un tipo permanente.
+- **Rol de socio** (opcional): asigna el rol de socio del core al usuario vinculado mientras su ficha está activa y tiene una cuota activa en vigor o es de un tipo permanente.
 - **Socios permanentes**: los tipos marcados (honorario por defecto) no necesitan cuota y quedan fuera de los avisos de caducidad y de las cuotas vencidas.
 - **Widgets del dashboard**: estadísticas de socios, cuotas próximas a expirar y cuotas vencidas sin pagar.
 - **Pestaña «Socio» de Ajustes de la cuenta**: la cuenta vinculada a una ficha ve su número de socio, tipo, estado y fecha de alta, la membresía en vigor (o la más reciente), las cuotas sin pagar con su vencimiento (las atrasadas marcadas y contadas en la pestaña) y el último pago. Solo lectura; las cuentas sin ficha no ven la pestaña.
@@ -107,8 +107,9 @@ Métodos de pago: efectivo (`cash`), transferencia (`bank_transfer`), tarjeta (`
 El módulo programa `memberships:process-expired` cada día a medianoche. El comando:
 
 1. Marca como expiradas las cuotas activas cuya fecha de fin ya ha pasado, también las de los socios permanentes (su rol no depende de ellas).
-2. Envía un correo al socio (al usuario vinculado o, si no tiene, al email del socio) cuando a una cuota activa le quedan `expiration_warning_days` días o menos. El aviso se envía una sola vez por cuota y fecha de caducidad (aunque la ventana cruce el 1 de enero) y queda anotado en sus notas como `[EXPIRING_NOTIFIED:AAAA-MM-DD]`, con la fecha de caducidad; al renovar, la nueva fecha vuelve a avisar. Las marcas antiguas por año se siguen respetando. Los socios permanentes no reciben este aviso.
-3. Dispara `FeePaymentOverdue` una vez al mes por cada pago vencido sin pagar (anotado como `[OVERDUE_NOTIFIED:AAAA-MM]`), salvo los de socios permanentes. Con `send_overdue_email` activado, el socio recibe un recordatorio con el importe y los días de retraso; no se envía a socios que no estén activos ni por cuotas canceladas.
+2. Con `enable_role_assignment`, da el rol de socio a las cuentas cuya cuota ya activa empieza ese día (o en los siete anteriores, por si se perdió alguna noche). Nunca lo retira.
+3. Envía un correo al socio (al usuario vinculado o, si no tiene, al email del socio) cuando a una cuota activa le quedan `expiration_warning_days` días o menos. El aviso se envía una sola vez por cuota y fecha de caducidad (aunque la ventana cruce el 1 de enero) y queda anotado en sus notas como `[EXPIRING_NOTIFIED:AAAA-MM-DD]`, con la fecha de caducidad; al renovar, la nueva fecha vuelve a avisar. Las marcas antiguas por año se siguen respetando. Los socios permanentes no reciben este aviso.
+4. Dispara `FeePaymentOverdue` una vez al mes por cada pago vencido sin pagar (anotado como `[OVERDUE_NOTIFIED:AAAA-MM]`), salvo los de socios permanentes. Con `send_overdue_email` activado, el socio recibe un recordatorio con el importe y los días de retraso; no se envía a socios que no estén activos ni por cuotas canceladas.
 
 Para lanzarlo a mano:
 
@@ -121,11 +122,12 @@ El rol de socio no se configura en el módulo: es el que se elige en el core, en
 Con `enable_role_assignment` activado, el usuario vinculado a un socio tiene el rol de socio si alguna de sus fichas (sin borrar) cumple a la vez:
 
 - la ficha está activa (inactivo, suspendido y expulsado no dan el rol), y
-- el socio tiene una cuota activa o es de un tipo permanente (`permanent_member_types`).
+- el socio tiene una cuota activa en vigor hoy (de su fecha de inicio a la de fin, incluidas) o es de un tipo permanente (`permanent_member_types`).
 
 El módulo vuelve a comprobarlo en la base de datos y asigna o retira el rol en cuanto cambia algo que lo afecta, desde el panel o desde los servicios del módulo:
 
 - Una cuota se crea, cambia de estado (activa, expirada por el comando diario o a mano, cancelada, pendiente), se borra o pasa a otro socio.
+- Llega el primer día de una cuota que ya estaba activa: lo revisa el comando diario, que también recupera hasta siete noches perdidas.
 - La ficha cambia de estado o de tipo, se crea, se borra (también definitivamente) o se restaura. Suspender o expulsar retira el rol aunque haya una cuota activa; reactivar la ficha lo devuelve si cumple lo demás.
 - La ficha cambia de usuario vinculado o se desvincula: se revisan el usuario anterior y el nuevo.
 
