@@ -13,6 +13,7 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
@@ -20,9 +21,12 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
+use Modules\Memberships\Application\Services\MembershipServiceInterface;
 use Modules\Memberships\Domain\Enums\MembershipPeriodType;
 use Modules\Memberships\Domain\Enums\MembershipStatus;
+use Modules\Memberships\Domain\Exceptions\MembershipHasPaymentsException;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
+use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipModel;
 use Modules\Memberships\Infrastructure\Services\MembershipSettingsReader;
 
 class MembershipsRelationManager extends RelationManager
@@ -194,7 +198,21 @@ class MembershipsRelationManager extends RelationManager
                     RowDetailsAction::make(),
                     EditAction::make()
                         ->modalHeading(__('memberships::memberships.pages.edit_membership')),
-                    DeleteAction::make(),
+                    // Its unpaid fees go with it; one that is paid stops it (memberships#119)
+                    DeleteAction::make()
+                        ->using(function (MembershipModel $record, MembershipServiceInterface $memberships): bool {
+                            try {
+                                $memberships->delete($record->id);
+                            } catch (MembershipHasPaymentsException) {
+                                return false;
+                            }
+
+                            return true;
+                        })
+                        ->failureNotification(fn (Notification $notification): Notification => $notification
+                            ->title(__('memberships::memberships.relation_managers.memberships.has_payments_title'))
+                            ->body(__('memberships::memberships.relation_managers.memberships.has_payments_body'))
+                            ->persistent()),
                 ]),
             ]);
     }

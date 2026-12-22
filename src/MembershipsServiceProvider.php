@@ -11,6 +11,7 @@ use App\Application\Mail\DTOs\MailCategoryDTO;
 use App\Application\Modules\DTOs\NavigationItemDTO;
 use App\Application\Modules\DTOs\PermissionDTO;
 use App\Application\Modules\DTOs\SlotRegistrationDTO;
+use App\Application\Payments\Contracts\PaymentSourceInterface;
 use App\Domain\Profiles\Events\ProfileMembershipDisplayChanged;
 use App\Filament\Support\PanelNavigationGroup;
 use App\Modules\ModuleServiceProvider;
@@ -52,12 +53,14 @@ use Modules\Memberships\Infrastructure\Activity\MemberYearActivitySource;
 use Modules\Memberships\Infrastructure\Association\MembershipFeeScheduleProvider;
 use Modules\Memberships\Infrastructure\Association\MembersRegisterCount;
 use Modules\Memberships\Infrastructure\Knowledge\HasMemberRecordCapability;
+use Modules\Memberships\Infrastructure\Payments\FeePaymentSource;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\FeeStructureModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipFeeModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Observers\FeeStructureModelObserver;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Observers\MemberModelObserver;
+use Modules\Memberships\Infrastructure\Persistence\Eloquent\Observers\MembershipFeeModelObserver;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Observers\MembershipModelObserver;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Repositories\EloquentFeeStructureRepository;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Repositories\EloquentMemberRepository;
@@ -134,6 +137,7 @@ final class MembershipsServiceProvider extends ModuleServiceProvider
         $this->shareProfileMembership();
 
         MembershipModel::observe(MembershipModelObserver::class);
+        MembershipFeeModel::observe(MembershipFeeModelObserver::class);
         MemberModel::observe(MemberModelObserver::class);
         FeeStructureModel::observe(FeeStructureModelObserver::class);
     }
@@ -559,6 +563,16 @@ final class MembershipsServiceProvider extends ModuleServiceProvider
     public function registerAssociationMemberCountProvider(): string
     {
         return MembersRegisterCount::class;
+    }
+
+    /**
+     * The paid fees as payments, for the treasury and any other module (core#1024).
+     *
+     * @return array<class-string<PaymentSourceInterface>>
+     */
+    public function registerPaymentSources(): array
+    {
+        return [FeePaymentSource::class];
     }
 
     /**

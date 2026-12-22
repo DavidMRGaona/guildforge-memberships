@@ -116,13 +116,11 @@ final readonly class MemberImportService implements MemberImportServiceInterface
         try {
             return DB::transaction(function () use ($rows, $options): MemberImportResultDTO {
                 // Checked again inside the transaction: numbers are planned from what it sees
-                ['report' => $report, 'planned' => $planned] = $this->analyse($rows, $options);
+                ['report' => $report, 'planned' => $planned, 'currencies' => $currencies] = $this->analyse($rows, $options);
 
                 if (! $report->canImport()) {
                     return new MemberImportResultDTO(imported: false, report: $report);
                 }
-
-                $currencies = $this->currencies($planned);
 
                 foreach ($planned as $plan) {
                     $this->create($plan['row'], $plan['number'], $plan['account'], $currencies);
@@ -141,12 +139,12 @@ final readonly class MemberImportService implements MemberImportServiceInterface
 
     /**
      * @param  array<int, MemberImportRowDTO>  $rows
-     * @return array{report: MemberImportPreviewDTO, planned: list<array{row: ParsedMemberImportRow, number: MemberNumber, account: LinkableAccountDTO|null}>}
+     * @return array{report: MemberImportPreviewDTO, planned: list<array{row: ParsedMemberImportRow, number: MemberNumber, account: LinkableAccountDTO|null}>, currencies: array<string, string>} the currencies by currencyKey()
      */
     private function analyse(array $rows, MemberImportOptionsDTO $options): array
     {
         if (count($rows) > self::MAX_ROWS) {
-            return ['report' => new MemberImportPreviewDTO(rows: [], rowLimitExceeded: true), 'planned' => []];
+            return ['report' => new MemberImportPreviewDTO(rows: [], rowLimitExceeded: true), 'planned' => [], 'currencies' => []];
         }
 
         // Results are matched to rows by position
@@ -191,10 +189,25 @@ final readonly class MemberImportService implements MemberImportServiceInterface
         $planner = new MemberNumberPlanner($this->numbers, $reserved);
         /** @var array<int, MemberNumber> $numbers */
         $numbers = [];
+        /** @var array<string, string> $currencies */
+        $currencies = [];
 
         foreach ($parsed as $index => $row) {
             if ($statuses[$index]['status'] !== MemberImportRowStatus::New) {
                 continue;
+            }
+
+            if ($row->createsPeriod() && $row->createsFee()) {
+                $key = $this->currencyKey($row->memberType, $row->periodType);
+                $currencies[$key] ??= $this->currencyOf($row->memberType, $row->periodType);
+
+                // A tariff saved before its form checked it: the fee would be no payment for anybody
+                if (preg_match('/\A[A-Z]{3}\z/', $currencies[$key]) !== 1) {
+                    $errors[$index][MemberImportColumn::FeeAmount->value][] = (string) __('memberships::memberships.import.errors.fee_currency');
+                    $statuses[$index]['status'] = MemberImportRowStatus::Invalid;
+
+                    continue;
+                }
             }
 
             $year = (int) $row->joinedAt->format('Y');
@@ -253,6 +266,7 @@ final readonly class MemberImportService implements MemberImportServiceInterface
                 repeatedColumns: $headers->repeated,
             ),
             'planned' => $planned,
+            'currencies' => $currencies,
         ];
     }
 
@@ -480,30 +494,14 @@ final readonly class MemberImportService implements MemberImportServiceInterface
     }
 
     /**
-     * The currency of each member type and period type the fees use: the one of their default
-     * fee structure, as the panel proposes it, or euros without one. Read once per pair.
-     *
-     * @param  list<array{row: ParsedMemberImportRow, number: MemberNumber, account: LinkableAccountDTO|null}>  $planned
-     * @return array<string, string> by currencyKey()
+     * The currency of the fees of a member type and period type: the one of their default fee
+     * structure, as the panel proposes it, or euros without one.
      */
-    private function currencies(array $planned): array
+    private function currencyOf(MemberType $memberType, MembershipPeriodType $periodType): string
     {
-        $currencies = [];
+        $currency = $this->feeStructures->getDefaultStructure($memberType, $periodType)?->amount->currency;
 
-        foreach ($planned as ['row' => $row]) {
-            if (! $row->createsPeriod() || ! $row->createsFee()) {
-                continue;
-            }
-
-            $key = $this->currencyKey($row->memberType, $row->periodType);
-
-            if (! isset($currencies[$key])) {
-                $currency = $this->feeStructures->getDefaultStructure($row->memberType, $row->periodType)?->amount->currency;
-                $currencies[$key] = is_string($currency) && trim($currency) !== '' ? strtoupper(trim($currency)) : self::DEFAULT_CURRENCY;
-            }
-        }
-
-        return $currencies;
+        return is_string($currency) && trim($currency) !== '' ? strtoupper(trim($currency)) : self::DEFAULT_CURRENCY;
     }
 
     private function currencyKey(MemberType $memberType, MembershipPeriodType $periodType): string

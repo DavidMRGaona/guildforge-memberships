@@ -30,6 +30,14 @@ interface MembershipFeeRepositoryInterface
     public function findOrFail(MembershipFeeId $id): MembershipFee;
 
     /**
+     * The fee as it is now, locked until the transaction ends: nobody pays, changes or deletes it, nor
+     * its membership, before what is done with it is saved.
+     *
+     * @throws MembershipFeeNotFoundException
+     */
+    public function findForUpdate(MembershipFeeId $id): MembershipFee;
+
+    /**
      * Find all fees for a membership.
      *
      * @return array<MembershipFee>
@@ -50,6 +58,12 @@ interface MembershipFeeRepositoryInterface
      * @return array<MembershipFee>
      */
     public function getUnpaidFees(): array;
+
+    /**
+     * Whether any fee of the membership is marked as paid. Locks the membership and its fees, so
+     * inside a transaction none is added or paid between the answer and what is done with it.
+     */
+    public function hasPaidFees(MembershipId $membershipId): bool;
 
     /**
      * Delete a membership fee by ID.

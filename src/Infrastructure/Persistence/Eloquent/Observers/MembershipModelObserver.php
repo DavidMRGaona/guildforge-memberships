@@ -11,8 +11,12 @@ use Modules\Memberships\Domain\Enums\MembershipStatus;
 use Modules\Memberships\Domain\Events\MembershipActivated;
 use Modules\Memberships\Domain\Events\MembershipDeactivated;
 use Modules\Memberships\Domain\Events\MembershipExpired;
+use Modules\Memberships\Domain\Exceptions\MembershipHasPaymentsException;
+use Modules\Memberships\Domain\Repositories\MembershipFeeRepositoryInterface;
+use Modules\Memberships\Domain\ValueObjects\MembershipId;
 use Modules\Memberships\Infrastructure\Activity\ActivityDays;
 use Modules\Memberships\Infrastructure\Activity\AnnouncesMemberYears;
+use Modules\Memberships\Infrastructure\Payments\AnnouncesFeePayments;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipModel;
 use Modules\Memberships\Infrastructure\Services\CalendarDate;
 use Modules\Memberships\Infrastructure\Services\MemberRoleSynchronizer;
@@ -25,6 +29,9 @@ use Modules\Memberships\Infrastructure\Services\MemberRoleSynchronizer;
  * The role is re-evaluated from the database after every write, for the previous and
  * the current member, so a stale in-memory copy cannot leave a role behind. The events
  * describe the change as this copy saw it.
+ *
+ * It refuses to delete a membership with paid fees (memberships#119) and announces the payments of
+ * a period whose years move (core#1024): they are in their concept.
  */
 final readonly class MembershipModelObserver
 {
@@ -32,7 +39,22 @@ final readonly class MembershipModelObserver
         private Dispatcher $events,
         private MemberRoleSynchronizer $roles,
         private AnnouncesMemberYears $years,
+        private AnnouncesFeePayments $payments,
+        private MembershipFeeRepositoryInterface $fees,
     ) {}
+
+    /**
+     * Whatever deletes it (the row action, a bulk one, the service): the database would take its paid
+     * fees with it. A member deleted for good takes their memberships in the database, without this.
+     *
+     * @throws MembershipHasPaymentsException
+     */
+    public function deleting(MembershipModel $membership): void
+    {
+        if ($this->fees->hasPaidFees(MembershipId::fromString($membership->id))) {
+            throw MembershipHasPaymentsException::forMembership($membership->id);
+        }
+    }
 
     public function created(MembershipModel $membership): void
     {
@@ -51,6 +73,10 @@ final readonly class MembershipModelObserver
         $this->syncMembers($previousMemberId, $membership->member_id);
         $this->dispatchStatusEvents($membership, $previousMemberId);
         $this->announceChangedYears($membership, $previousMemberId);
+
+        if ($membership->wasChanged(['start_date', 'end_date'])) {
+            $this->payments->periodMoved($membership);
+        }
     }
 
     public function deleted(MembershipModel $membership): void

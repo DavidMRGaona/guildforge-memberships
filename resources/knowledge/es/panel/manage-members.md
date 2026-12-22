@@ -84,7 +84,7 @@ Si ya tienes a los socios en una hoja de cálculo, puedes darlos de alta de una 
 ### Valores admitidos
 
 - **Fechas**: `31/12/2025` o `2025-12-31`. El alta y el nacimiento no pueden ser futuros.
-- **Importe**: `25`, `25,00` o `25.00`, sin signo negativo.
+- **Importe**: `25`, `25,00` o `25.00`, sin signo negativo. Se guarda en la moneda de la tarifa **Por defecto** de ese tipo de socio y periodo, o en euros si no hay ninguna. Si esa moneda no es un código de tres letras, la fila da error: corrígela en **Tarifas**.
 - **Tipo de socio**, **Tipo de periodo** y **Forma de pago**: el nombre que ves en el panel, por ejemplo «Regular», «Año natural» o «Transferencia bancaria».
 - **Número de socio**: con el formato `AAAA-NNNN`. Si lo dejas vacío, se genera con el año de la fecha de alta, como al crear un socio a mano.
 - **Periodo**: si das el inicio y el fin sin tipo, se elige el tipo con el que encajan. Si falta el inicio o el fin, se deduce del tipo.

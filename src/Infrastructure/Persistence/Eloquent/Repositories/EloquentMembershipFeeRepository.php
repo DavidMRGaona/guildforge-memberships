@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Memberships\Infrastructure\Persistence\Eloquent\Repositories;
 
+use Illuminate\Support\Facades\DB;
 use Modules\Memberships\Domain\Entities\MembershipFee;
 use Modules\Memberships\Domain\Enums\MemberType;
 use Modules\Memberships\Domain\Exceptions\MembershipFeeNotFoundException;
@@ -12,6 +13,7 @@ use Modules\Memberships\Domain\ValueObjects\MembershipFeeId;
 use Modules\Memberships\Domain\ValueObjects\MembershipId;
 use Modules\Memberships\Domain\ValueObjects\Money;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipFeeModel;
+use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipModel;
 use Modules\Memberships\Infrastructure\Services\CalendarDate;
 
 final readonly class EloquentMembershipFeeRepository implements MembershipFeeRepositoryInterface
@@ -44,6 +46,15 @@ final readonly class EloquentMembershipFeeRepository implements MembershipFeeRep
         }
 
         return $fee;
+    }
+
+    public function findForUpdate(MembershipFeeId $id): MembershipFee
+    {
+        $model = MembershipFeeModel::query()->whereKey($id->value)->lockForUpdate()->first();
+
+        return $model instanceof MembershipFeeModel
+            ? $this->toEntity($model)
+            : throw MembershipFeeNotFoundException::notFoundById($id->value);
     }
 
     /**
@@ -87,9 +98,23 @@ final readonly class EloquentMembershipFeeRepository implements MembershipFeeRep
             ->all();
     }
 
+    public function hasPaidFees(MembershipId $membershipId): bool
+    {
+        // The membership too: a new fee needs its row, so none is added meanwhile
+        MembershipModel::query()->whereKey($membershipId->value)->lockForUpdate()->first(['id']);
+
+        return MembershipFeeModel::query()
+            ->where('membership_id', $membershipId->value)
+            ->lockForUpdate()
+            ->get(['id', 'paid_at'])
+            ->contains(fn (MembershipFeeModel $fee): bool => $fee->paid_at !== null);
+    }
+
     public function delete(MembershipFeeId $id): void
     {
-        MembershipFeeModel::query()->where('id', $id->value)->delete();
+        // Through the model, so MembershipFeeModelObserver sees the deletion,
+        // and locked, so it is announced as it was when it went
+        DB::transaction(static fn (): ?bool => MembershipFeeModel::query()->whereKey($id->value)->lockForUpdate()->first()?->delete());
     }
 
     /**

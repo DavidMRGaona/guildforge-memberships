@@ -320,6 +320,8 @@ return [
             'title' => 'Cuotas',
             'activated_at' => 'Activada',
             'empty_state_description' => 'Cree una cuota para empezar.',
+            'has_payments_title' => 'No se puede borrar la cuota',
+            'has_payments_body' => 'Tiene pagos cobrados, y se borrarían con ella. Bórralos antes en la pestaña Pagos.',
         ],
         'fees' => [
             'title' => 'Pagos',
@@ -327,6 +329,8 @@ return [
             'edit' => 'Editar pago',
             'record_payment' => 'Registrar pago',
             'payment_recorded' => 'Pago registrado',
+            'gone_title' => 'El pago ya no existe',
+            'gone_body' => 'Alguien lo ha borrado mientras tanto, o ha borrado su cuota. No se ha guardado nada.',
             'empty_state_description' => 'Añada un pago para empezar.',
             'delete_confirmation_check' => 'Entiendo que el pago se borrará y que no se puede deshacer.',
             'columns' => [
@@ -386,6 +390,17 @@ return [
     'activity' => [
         'year_label' => 'Años como socio',
         'year_title' => 'Socio en :year',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Payment source (core's payment sources contract)
+    |--------------------------------------------------------------------------
+    */
+    'payment_source' => [
+        'label' => 'Cuotas de socios',
+        'concept' => 'Cuota :years',
+        'neutral_title' => 'Cuota de socio',
     ],
 
     /*
@@ -506,6 +521,7 @@ return [
             'period_end_before_start' => 'El fin del periodo no puede ser anterior a su inicio.',
             'period_end_required' => 'Indica el fin del periodo: no se puede deducir de su inicio.',
             'paid_at_required' => 'Indica la fecha de pago para guardar la forma de pago o la referencia.',
+            'fee_currency' => 'La tarifa por defecto de este tipo de socio y periodo tiene una moneda no válida. Corrígela en Tarifas.',
         ],
     ],
 ];

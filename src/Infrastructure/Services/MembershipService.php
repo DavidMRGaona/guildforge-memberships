@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Memberships\Infrastructure\Services;
 
+use Illuminate\Support\Facades\DB;
 use Modules\Memberships\Application\DTOs\CreateMembershipDTO;
 use Modules\Memberships\Application\DTOs\MembershipDTO;
 use Modules\Memberships\Application\Services\MembershipServiceInterface;
@@ -127,6 +128,9 @@ final readonly class MembershipService implements MembershipServiceInterface
 
     public function delete(string $id): void
     {
-        $this->membershipRepository->delete(MembershipId::fromString($id));
+        $membershipId = MembershipId::fromString($id);
+
+        // The observer refuses it with paid fees; the transaction keeps its locks until it is gone
+        DB::transaction(fn () => $this->membershipRepository->delete($membershipId));
     }
 }

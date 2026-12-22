@@ -56,6 +56,7 @@ Registrar un cobro no activa la cuota: si la cuota está **Pendiente**, actíval
 ## Si algo no sale bien
 
 - **El importe no se rellena solo**: no hay ninguna tarifa **Por defecto** para el tipo de socio y el tipo de periodo de esa cuota. Escríbelo a mano o crea la tarifa.
+- **La moneda no se acepta**: escribe un código de tres letras, por ejemplo «EUR». Si se ha rellenado sola con otra cosa, corrige también la **Moneda** de la tarifa **Por defecto**.
 - **No ves la pestaña Pagos**: te falta el permiso **Ver los pagos de los socios**.
 - **No ves Nuevo pago ni Registrar pago**: te falta el permiso **Gestionar los pagos de los socios**.
 

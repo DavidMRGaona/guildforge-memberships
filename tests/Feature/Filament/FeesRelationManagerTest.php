@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Memberships\Tests\Feature\Filament;
 
 use Filament\Actions\Testing\TestAction;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -16,6 +17,7 @@ use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\FeeStructureM
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipFeeModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipModel;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Authorization\CreatesUsersWithPermissions;
 use Tests\Support\Modules\InteractsWithModulePanel;
 use Tests\Support\Modules\ModuleTestCase;
@@ -120,6 +122,96 @@ final class FeesRelationManagerTest extends ModuleTestCase
                 'is_paid' => false,
             ])
             ->assertHasFormErrors(['amount']);
+
+        $this->assertSame(0, MembershipFeeModel::query()->count());
+    }
+
+    /** The payment would read as paid here and never reach whoever keeps the book */
+    #[DataProvider('currenciesThatAreNone')]
+    public function test_a_currency_that_is_not_three_letters_is_refused(string $currency): void
+    {
+        $stored = $this->fee($this->membership);
+
+        $this->tab()
+            ->callAction(TestAction::make('create')->table(), data: [
+                'membership_id' => $this->membership->id,
+                'amount' => '30',
+                'currency' => $currency,
+                'due_date' => '2026-02-01',
+                'is_paid' => false,
+            ])
+            ->assertHasFormErrors(['currency']);
+        $this->tab()
+            ->callAction(TestAction::make('edit')->table($stored), data: ['currency' => $currency])
+            ->assertHasFormErrors(['currency']);
+
+        $this->assertSame('EUR', MembershipFeeModel::query()->sole()->currency);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function currenciesThatAreNone(): iterable
+    {
+        yield 'symbol' => ['€'];
+        yield 'two letters' => ['EU'];
+        yield 'with a digit' => ['E1R'];
+        yield 'with a space' => ['E R'];
+    }
+
+    public function test_a_currency_in_lower_case_is_saved_in_capitals(): void
+    {
+        $this->tab()
+            ->callAction(TestAction::make('create')->table(), data: [
+                'membership_id' => $this->membership->id,
+                'amount' => '30',
+                'currency' => 'eur',
+                'due_date' => '2026-02-01',
+                'is_paid' => false,
+            ])
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('EUR', MembershipFeeModel::query()->sole()->currency);
+    }
+
+    /** A tariff saved before its form checked the currency: the proposal is shown and stopped, not saved */
+    public function test_a_wrong_currency_proposed_by_a_tariff_is_refused(): void
+    {
+        $this->defaultFeeStructure('student', 'calendar_year', 25);
+        FeeStructureModel::query()->sole()->forceFill(['currency' => '€'])->save();
+
+        $this->tab()
+            ->mountAction(TestAction::make('create')->table())
+            ->fillForm(['membership_id' => $this->membership->id])
+            ->assertSchemaStateSet(['currency' => '€'])
+            ->fillForm(['due_date' => '2026-02-01'])
+            ->callMountedAction()
+            ->assertHasFormErrors(['currency']);
+
+        $this->assertSame(0, MembershipFeeModel::query()->count());
+    }
+
+    public function test_recording_a_payment_on_a_fee_deleted_meanwhile_says_so(): void
+    {
+        $fee = $this->fee($this->membership);
+        $this->deleteBeforeTheChange($fee);
+
+        $this->tab()
+            ->callAction(TestAction::make('recordPayment')->table($fee), data: ['paid_on' => '2026-02-03', 'payment_method' => 'cash'])
+            ->assertNotified('El pago ya no existe')
+            ->assertNotNotified('Pago registrado');
+
+        $this->assertSame(0, MembershipFeeModel::query()->count());
+    }
+
+    public function test_editing_a_fee_deleted_meanwhile_says_so(): void
+    {
+        $fee = $this->fee($this->membership);
+        $this->deleteBeforeTheChange($fee);
+
+        $this->tab()
+            ->callAction(TestAction::make('edit')->table($fee), data: ['amount' => '40'])
+            ->assertNotified('El pago ya no existe');
 
         $this->assertSame(0, MembershipFeeModel::query()->count());
     }
@@ -294,6 +386,19 @@ final class FeesRelationManagerTest extends ModuleTestCase
             'paid_at' => $paidAt,
             'payment_method' => $paidAt === null ? null : PaymentMethod::Cash,
         ]);
+    }
+
+    /** Somebody else deletes it once the form is sent, right before the change locks it */
+    private function deleteBeforeTheChange(MembershipFeeModel $fee): void
+    {
+        $gone = false;
+
+        DB::connection()->beforeStartingTransaction(static function () use ($fee, &$gone): void {
+            if (! $gone) {
+                $gone = true;
+                DB::table('memberships_fees')->where('id', $fee->id)->delete();
+            }
+        });
     }
 
     private function defaultFeeStructure(string $memberType, string $periodType, int $amount): void

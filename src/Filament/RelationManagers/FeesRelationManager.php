@@ -26,9 +26,11 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Modules\Memberships\Application\DTOs\RecordPaymentDTO;
 use Modules\Memberships\Application\Services\MembershipFeeServiceInterface;
 use Modules\Memberships\Domain\Enums\PaymentMethod;
+use Modules\Memberships\Domain\Exceptions\MembershipFeeNotFoundException;
 use Modules\Memberships\Domain\ValueObjects\Money;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\FeeStructureModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
@@ -102,7 +104,12 @@ class FeesRelationManager extends RelationManager
                     ->label(__('memberships::memberships.fields.currency'))
                     ->default('EUR')
                     ->required()
-                    ->maxLength(3),
+                    ->maxLength(3)
+                    // An ISO 4217 code, as in the tariffs: with any other the fee reads as paid here and
+                    // is no payment for whoever keeps the book
+                    ->rules(['regex:/\A[A-Za-z]{3}\z/'])
+                    ->validationMessages(['regex' => __('memberships::memberships.fields.currency_invalid')])
+                    ->helperText(__('memberships::memberships.fields.currency_help')),
 
                 DatePicker::make('due_date')
                     ->label(__('memberships::memberships.fields.due_date'))
@@ -201,7 +208,13 @@ class FeesRelationManager extends RelationManager
                     ->modalHeading(__('memberships::memberships.relation_managers.fees.record_payment'))
                     ->schema($this->paymentFields())
                     ->action(function (MembershipFeeModel $record, array $data, MembershipFeeServiceInterface $fees): void {
-                        $fees->recordPayment($this->paymentFrom($record->id, $data));
+                        try {
+                            $fees->recordPayment($this->paymentFrom($record->id, $data));
+                        } catch (MembershipFeeNotFoundException) {
+                            $this->tellItIsGone();
+
+                            return;
+                        }
 
                         Notification::make()
                             ->title(__('memberships::memberships.relation_managers.fees.payment_recorded'))
@@ -218,10 +231,22 @@ class FeesRelationManager extends RelationManager
                             'is_paid' => $record->paid_at !== null,
                             'paid_on' => $record->paid_at === null ? null : app(TimezoneServiceInterface::class)->toDisplay($record->paid_at)->format('Y-m-d'),
                         ])
-                        ->using(fn (MembershipFeeModel $record, array $data): MembershipFeeModel => $this->updateFee($record, $data)),
+                        ->using(function (MembershipFeeModel $record, array $data, EditAction $action): void {
+                            try {
+                                $this->updateFee($record, $data);
+                            } catch (MembershipFeeNotFoundException) {
+                                $this->tellItIsGone();
+                                $action->cancel();
+                            }
+                        }),
 
                     // Irreversible: confirmed twice, the second time with a box that says so
                     DeleteAction::make()
+                        ->using(function (MembershipFeeModel $record, MembershipFeeServiceInterface $fees): bool {
+                            $fees->delete($record->id);
+
+                            return true;
+                        })
                         ->schema([
                             Checkbox::make('confirmation')
                                 ->label(__('memberships::memberships.relation_managers.fees.delete_confirmation_check'))
@@ -312,40 +337,63 @@ class FeesRelationManager extends RelationManager
     private function createFee(array $data, MembershipFeeServiceInterface $fees): MembershipFeeModel
     {
         $currency = strtoupper((string) $data['currency']);
-        $fee = $fees->createFee(
-            membershipId: (string) $data['membership_id'],
-            amountCents: Money::fromAmount((string) $data['amount'], $currency)->toCents(),
-            currency: $currency,
-            dueDate: (string) $data['due_date'],
-            notes: $this->optionalText($data['notes'] ?? null),
-        );
+        // Both or none: with the fee saved alone, its membership could go before the payment is
+        $feeId = DB::transaction(function () use ($data, $fees, $currency): string {
+            $fee = $fees->createFee(
+                membershipId: (string) $data['membership_id'],
+                amountCents: Money::fromAmount((string) $data['amount'], $currency)->toCents(),
+                currency: $currency,
+                dueDate: (string) $data['due_date'],
+                notes: $this->optionalText($data['notes'] ?? null),
+            );
 
-        if ((bool) ($data['is_paid'] ?? false)) {
-            $fees->recordPayment($this->paymentFrom($fee->id, $data));
-        }
+            if ((bool) ($data['is_paid'] ?? false)) {
+                $fees->recordPayment($this->paymentFrom($fee->id, $data));
+            }
 
-        return MembershipFeeModel::query()->findOrFail($fee->id);
+            return $fee->id;
+        });
+
+        return MembershipFeeModel::query()->findOrFail($feeId);
     }
 
     /**
      * @param  array<string, mixed>  $data
      */
-    private function updateFee(MembershipFeeModel $record, array $data): MembershipFeeModel
+    private function updateFee(MembershipFeeModel $record, array $data): void
     {
         $isPaid = (bool) ($data['is_paid'] ?? false);
 
-        $record->fill([
-            'membership_id' => $data['membership_id'],
-            'amount' => $data['amount'],
-            'currency' => strtoupper((string) $data['currency']),
-            'due_date' => $data['due_date'],
-            'notes' => $this->optionalText($data['notes'] ?? null),
-            'paid_at' => $isPaid ? CalendarDate::parse((string) $data['paid_on']) : null,
-            'payment_method' => $isPaid ? $data['payment_method'] : null,
-            'transaction_reference' => $isPaid ? $this->optionalText($data['transaction_reference'] ?? null) : null,
-        ])->save();
+        // Locked and read again: the payment is compared with what is stored now, and never saved on
+        // a fee that goes meanwhile with its membership
+        DB::transaction(function () use ($record, $data, $isPaid): void {
+            if (MembershipFeeModel::query()->whereKey($record->id)->lockForUpdate()->first(['id']) === null) {
+                throw MembershipFeeNotFoundException::notFoundById($record->id);
+            }
 
-        return $record;
+            $record->refresh();
+            $record->fill([
+                'membership_id' => $data['membership_id'],
+                'amount' => $data['amount'],
+                'currency' => strtoupper((string) $data['currency']),
+                'due_date' => $data['due_date'],
+                'notes' => $this->optionalText($data['notes'] ?? null),
+                'paid_at' => $isPaid ? CalendarDate::parse((string) $data['paid_on']) : null,
+                'payment_method' => $isPaid ? $data['payment_method'] : null,
+                'transaction_reference' => $isPaid ? $this->optionalText($data['transaction_reference'] ?? null) : null,
+            ])->save();
+        });
+    }
+
+    /** Somebody deleted the fee, or its membership with it, while its form was open: nothing was saved */
+    private function tellItIsGone(): void
+    {
+        Notification::make()
+            ->title(__('memberships::memberships.relation_managers.fees.gone_title'))
+            ->body(__('memberships::memberships.relation_managers.fees.gone_body'))
+            ->danger()
+            ->persistent()
+            ->send();
     }
 
     /**

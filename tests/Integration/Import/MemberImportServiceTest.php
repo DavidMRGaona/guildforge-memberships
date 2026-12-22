@@ -6,6 +6,7 @@ namespace Modules\Memberships\Tests\Integration\Import;
 
 use App\Application\Authorization\Services\AuthorizationServiceInterface;
 use App\Application\Services\TimezoneServiceInterface;
+use App\Domain\Payments\PaymentNotice;
 use App\Infrastructure\Persistence\Eloquent\Models\RoleModel;
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
 use Carbon\CarbonImmutable;
@@ -35,6 +36,7 @@ use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipMod
 use Modules\Memberships\Infrastructure\Services\Import\MemberImportService;
 use RuntimeException;
 use Tests\Support\Modules\ModuleTestCase;
+use Tests\Support\Payments\FakesPaymentEvents;
 
 /**
  * What the import decides for each row and what it creates. "Today" is 15 June 2026 in the
@@ -42,6 +44,8 @@ use Tests\Support\Modules\ModuleTestCase;
  */
 final class MemberImportServiceTest extends ModuleTestCase
 {
+    use FakesPaymentEvents;
+
     protected ?string $moduleName = 'memberships';
 
     protected bool $autoEnableModule = true;
@@ -386,6 +390,46 @@ final class MemberImportServiceTest extends ModuleTestCase
 
         $this->assertSame('USD', $this->feeOf('a@example.test')->currency);
         $this->assertSame('EUR', $this->feeOf('b@example.test')->currency);
+    }
+
+    /** A tariff saved before its form checked the currency: its fees would be no payment for anybody */
+    public function test_a_fee_whose_tariff_has_a_wrong_currency_stops_the_import(): void
+    {
+        FeeStructureModel::create([
+            'id' => (string) Str::uuid(),
+            'member_type' => 'student',
+            'period_type' => 'calendar_year',
+            'amount' => 15,
+            'currency' => '€',
+            'valid_from' => '2026-01-01',
+            'is_default' => true,
+        ]);
+        $student = $this->row(['Email' => 'a@example.test', 'Tipo de socio' => 'Estudiante', 'Tipo de periodo' => 'Año natural', 'Importe' => '15']);
+
+        $report = $this->preview([$student, $this->row(['Email' => 'b@example.test', 'Tipo de periodo' => 'Año natural', 'Importe' => '25'])]);
+
+        $this->assertSame([MemberImportRowStatus::Invalid, MemberImportRowStatus::New], array_column($report->rows, 'status'));
+        $this->assertSame(
+            ['fee_amount' => ['La tarifa por defecto de este tipo de socio y periodo tiene una moneda no válida. Corrígela en Tarifas.']],
+            $report->rows[0]->errors,
+        );
+        $this->assertFalse($this->import([$student])->imported);
+
+        // Without a fee the tariff does not matter
+        $this->assertSame(MemberImportRowStatus::New, $this->preview([$this->row(['Email' => 'c@example.test', 'Tipo de socio' => 'Estudiante', 'Tipo de periodo' => 'Año natural'])])->rows[0]->status);
+    }
+
+    public function test_a_paid_fee_is_announced_as_a_payment_and_a_pending_one_is_not(): void
+    {
+        $this->fakePaymentEvents();
+
+        $this->import([
+            $this->row(['Email' => 'a@example.test', 'Tipo de periodo' => 'Año natural', 'Importe' => '15', 'Pagada el' => '2026-02-01', 'Forma de pago' => 'Efectivo']),
+            $this->row(['Email' => 'b@example.test', 'Tipo de periodo' => 'Año natural', 'Importe' => '25']),
+        ]);
+
+        $this->assertPaymentAnnounced('memberships.fee', $this->feeOf('a@example.test')->id, PaymentNotice::Recorded);
+        $this->assertPaymentNotAnnounced('memberships.fee', $this->feeOf('b@example.test')->id);
     }
 
     // All or nothing
