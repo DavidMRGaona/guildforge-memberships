@@ -47,6 +47,15 @@ final readonly class EloquentMembershipRepository implements MembershipRepositor
         return $membership;
     }
 
+    public function findForUpdate(MembershipId $id): Membership
+    {
+        $model = MembershipModel::query()->whereKey($id->value)->lockForUpdate()->first();
+
+        return $model instanceof MembershipModel
+            ? $this->toEntity($model)
+            : throw MembershipNotFoundException::notFoundById($id->value);
+    }
+
     /**
      * @return array<Membership>
      */

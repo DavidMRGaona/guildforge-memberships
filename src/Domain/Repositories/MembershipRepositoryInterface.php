@@ -31,6 +31,14 @@ interface MembershipRepositoryInterface
     public function findOrFail(MembershipId $id): Membership;
 
     /**
+     * The membership as it is now, locked until the transaction ends: nobody changes or deletes it
+     * before what is done with it is saved.
+     *
+     * @throws MembershipNotFoundException
+     */
+    public function findForUpdate(MembershipId $id): Membership;
+
+    /**
      * Find all memberships for a member.
      *
      * @return array<Membership>
