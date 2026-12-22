@@ -62,6 +62,7 @@ return [
         'user_id' => 'Linked user',
         'user_id_help' => 'System user linked to this member',
         'notes' => 'Notes',
+        'notes_help' => 'The person can read these notes if they ask for a copy of their data.',
         'joined_at' => 'Joined date',
         'status_help' => 'With "Inactive" or "Expelled" the person is no longer a member and their record is blocked: it leaves the lists and only whoever has the permission sees it.',
         'left_on' => 'Leaving date',
@@ -331,9 +332,16 @@ return [
         ],
     ],
 
+    'leaving' => [
+        'heading' => 'Mark this member as gone',
+        'description' => 'The record will be blocked: whoever lacks the "View blocked records" permission will no longer see it, and its retention period begins. When it ends, the record is anonymized. Reactivating it before brings it back with its history.',
+        'confirm' => 'Mark as gone',
+        'delete_description' => 'The record will be blocked: whoever lacks the "View blocked records" permission will no longer see it, and its retention period begins. When it ends, the record is anonymized. Restoring it before brings it back with its history.',
+    ],
+
     'blocked_exists' => [
-        'title' => 'This person already has a record as a former member',
-        'body' => 'There is a blocked record with this email or this account, and no other was created. Ask whoever can see blocked records to reactivate it: they will be back with their number and history.',
+        'title' => 'There is already a record with those details',
+        'body' => 'Ask whoever manages leavers to look at it.',
     ],
 
     'anonymous' => [
@@ -363,8 +371,8 @@ return [
             'fee' => 'Fee due on :due',
         ],
         'unpaid' => 'Unpaid',
-        'blocked' => 'Yes. It is kept until the legal period ends.',
-        'blocked_until' => 'Yes. It is kept until :day and then anonymized.',
+        'blocked' => 'Yes, because you are no longer a member (art. 32 of Organic Law 3/2018). It is kept until the legal period ends.',
+        'blocked_until' => 'Yes, because you are no longer a member (art. 32 of Organic Law 3/2018). It is kept until :day and then anonymized.',
         'retained' => [
             'member' => 'You are still a member, and the association must keep the register of its members (Organic Law 1/2002, art. 14) and its accounts. Closing the web account does not end the membership. The date is the one that would apply if you left the association today.',
             'former' => 'The association must keep the register of its members (Organic Law 1/2002, art. 14) and its accounts. Your record stays blocked and is anonymized when the period ends.',

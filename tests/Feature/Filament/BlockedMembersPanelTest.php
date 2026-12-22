@@ -187,6 +187,9 @@ final class BlockedMembersPanelTest extends ModuleTestCase
             ->fillForm(['status' => 'inactive', 'left_on' => now()->subDays(10)->toDateString()])
             ->assertFormFieldHidden('retention_over')
             ->call('save')
+            ->assertActionMounted('confirmLeaving')
+            ->tap(fn () => $this->assertFalse($this->stored($stays)->isBlocked(), 'Nothing is saved before confirming'))
+            ->callMountedAction()
             ->assertHasNoFormErrors();
 
         $this->assertSame(now()->subDays(10)->toDateString(), $this->stored($stays)->left_on?->toDateString());
@@ -216,7 +219,7 @@ final class BlockedMembersPanelTest extends ModuleTestCase
             ->assertHasFormErrors(['retention_over']);
         $this->assertFalse($this->stored($stays)->isBlocked());
 
-        $page->fillForm(['retention_over' => true])->call('save')->assertHasNoFormErrors();
+        $page->fillForm(['retention_over' => true])->call('save')->callMountedAction()->assertHasNoFormErrors();
         $this->assertTrue($this->stored($stays)->isBlocked());
     }
 

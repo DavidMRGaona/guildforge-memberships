@@ -233,6 +233,7 @@ class MemberResource extends BaseResource
 
                         Textarea::make('notes')
                             ->label(__('memberships::memberships.fields.notes'))
+                            ->helperText(__('memberships::memberships.fields.notes_help'))
                             ->rows(3)
                             ->columnSpanFull(),
                     ])
@@ -372,6 +373,7 @@ class MemberResource extends BaseResource
                             : null)
                         ->icon(fn (MemberModel $record): ?string => $record->isBlocked() ? 'heroicon-m-eye' : null),
                     DeleteAction::make()
+                        ->modalDescription(__('memberships::memberships.leaving.delete_description'))
                         ->hidden(fn (MemberModel $record): bool => $record->isBlocked()),
                     RestoreAction::make(),
                     ReactivateMemberAction::make(),
@@ -379,7 +381,8 @@ class MemberResource extends BaseResource
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()
+                        ->modalDescription(__('memberships::memberships.leaving.delete_description')),
                     RestoreBulkAction::make()
                         ->hidden(fn (ListMembers $livewire): bool => blank($livewire->getTableFilterState(self::BLOCKED_FILTER)['value'] ?? null)),
                 ]),

@@ -9,10 +9,12 @@ use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Modules\Memberships\Domain\Repositories\MemberRepositoryInterface;
+use Modules\Memberships\Filament\Concerns\ConfirmsLeaving;
 use Modules\Memberships\Filament\Resources\MemberResource;
 
 class CreateMember extends CreateRecord
 {
+    use ConfirmsLeaving;
     use HasKnowledgeGuideAction;
 
     protected static string $resource = MemberResource::class;
@@ -52,6 +54,11 @@ class CreateMember extends CreateRecord
             ->send();
 
         $this->halt();
+    }
+
+    protected function saveConfirmed(): void
+    {
+        $this->create();
     }
 
     protected function getRedirectUrl(): string

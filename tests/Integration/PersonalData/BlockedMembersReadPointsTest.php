@@ -204,12 +204,14 @@ final class BlockedMembersReadPointsTest extends ModuleTestCase
         $ended = $this->periodOf($member, '2025-01-01', '2025-12-31');
         $this->periodOf($member);
         $member->update(['status' => 'inactive']);
+        $this->forgetLeavingDay($member, '2026-03-04 10:00:00');
         Notification::fake();
         $this->app->make(Kernel::class)->registerCommand($this->app->make(ProcessExpiredMemberships::class));
 
         $this->assertSame(0, $this->app->make(Kernel::class)->call('memberships:process-expired'));
 
         Notification::assertNothingSent();
+        $this->assertSame('2026-03-04', $this->stored($member)->leftOn()?->format('Y-m-d'), 'Nor does it start the retention period again');
         $this->assertSame(MembershipStatus::Expired, MembershipModel::query()->withBlocked()->findOrFail($ended->id)->status);
         $this->assertStringNotContainsString('OVERDUE_NOTIFIED:2026-12', (string) MembershipFeeModel::query()->withBlocked()->where('membership_id', $ended->id)->value('notes'));
     }
@@ -222,6 +224,8 @@ final class BlockedMembersReadPointsTest extends ModuleTestCase
         $member->update(['status' => 'inactive']);
 
         $this->assertSame($next, $this->app->make(MemberNumberGeneratorInterface::class)->generate()->value);
+        $this->stored($member)->forceFill(['anonymized_at' => now()])->saveQuietly();
+        $this->assertSame($next, $this->app->make(MemberNumberGeneratorInterface::class)->generate()->value, 'Nor once anonymized');
         $this->assertSame([], $this->app->make(LinkableAccountFinderInterface::class)->findByEmails(['cuenta@example.test']));
 
         $preview = $this->app->make(MemberImportServiceInterface::class)->preview(

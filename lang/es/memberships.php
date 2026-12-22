@@ -62,6 +62,7 @@ return [
         'user_id' => 'Usuario vinculado',
         'user_id_help' => 'Usuario del sistema vinculado a este socio',
         'notes' => 'Notas',
+        'notes_help' => 'La persona puede leer estas notas si pide una copia de sus datos.',
         'joined_at' => 'Fecha de alta',
         'status_help' => 'Con "Inactivo" o "Expulsado" la persona deja de ser socia y su ficha se bloquea: sale de las listas y solo la ve quien tiene permiso.',
         'left_on' => 'Fecha de baja',
@@ -331,9 +332,16 @@ return [
         ],
     ],
 
+    'leaving' => [
+        'heading' => 'Dar de baja a este socio',
+        'description' => 'La ficha se bloqueará: dejará de verse para quien no tenga el permiso "Ver fichas bloqueadas" y empezará a contar su plazo de conservación. Al terminar, se anonimiza. Reactivarla antes la recupera con su historial.',
+        'confirm' => 'Dar de baja',
+        'delete_description' => 'La ficha se bloqueará: dejará de verse para quien no tenga el permiso "Ver fichas bloqueadas" y empezará a contar su plazo de conservación. Al terminar, se anonimiza. Restaurarla antes la recupera con su historial.',
+    ],
+
     'blocked_exists' => [
-        'title' => 'Esta persona ya tiene una ficha de baja',
-        'body' => 'Hay una ficha bloqueada con este email o esta cuenta y no se ha creado otra. Pide que la reactive a quien pueda ver las fichas bloqueadas: volverá con su número y su historial.',
+        'title' => 'Ya existe una ficha con esos datos',
+        'body' => 'Pide a quien gestione las bajas que la revise.',
     ],
 
     'anonymous' => [
@@ -363,8 +371,8 @@ return [
             'fee' => 'Cuota con vencimiento el :due',
         ],
         'unpaid' => 'Sin pagar',
-        'blocked' => 'Sí. Se conserva hasta que termine el plazo legal.',
-        'blocked_until' => 'Sí. Se conserva hasta el :day y después se anonimiza.',
+        'blocked' => 'Sí, porque ya no eres socio (art. 32 de la Ley Orgánica 3/2018). Se conserva hasta que termine el plazo legal.',
+        'blocked_until' => 'Sí, porque ya no eres socio (art. 32 de la Ley Orgánica 3/2018). Se conserva hasta el :day y después se anonimiza.',
         'retained' => [
             'member' => 'Sigues siendo socio y la asociación debe llevar la relación de sus socios (Ley Orgánica 1/2002, art. 14) y sus cuentas. Cerrar la cuenta de la web no es la baja como socio. La fecha es la que correspondería si dejaras la asociación hoy.',
             'former' => 'La asociación debe conservar la relación de sus socios (Ley Orgánica 1/2002, art. 14) y sus cuentas. Tu ficha queda bloqueada y se anonimiza al terminar el plazo.',

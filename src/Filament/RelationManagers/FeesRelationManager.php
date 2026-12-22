@@ -147,6 +147,7 @@ class FeesRelationManager extends RelationManager
 
                 Textarea::make('notes')
                     ->label(__('memberships::memberships.fields.notes'))
+                    ->helperText(__('memberships::memberships.fields.notes_help'))
                     ->rows(3)
                     ->columnSpanFull(),
             ])

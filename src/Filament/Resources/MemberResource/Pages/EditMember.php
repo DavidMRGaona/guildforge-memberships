@@ -11,6 +11,7 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\RestoreAction;
 use Filament\Resources\Pages\EditRecord;
 use Modules\Memberships\Filament\Actions\ReactivateMemberAction;
+use Modules\Memberships\Filament\Concerns\ConfirmsLeaving;
 use Modules\Memberships\Filament\Concerns\RefusesStaleRecord;
 use Modules\Memberships\Filament\RelationManagers\FeesRelationManager;
 use Modules\Memberships\Filament\RelationManagers\MembershipsRelationManager;
@@ -19,6 +20,7 @@ use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 
 class EditMember extends EditRecord
 {
+    use ConfirmsLeaving;
     use HasKnowledgeGuideAction;
     use RefusesStaleRecord;
 
@@ -43,6 +45,7 @@ class EditMember extends EditRecord
     {
         return array_filter([
             DeleteAction::make()
+                ->modalDescription(__('memberships::memberships.leaving.delete_description'))
                 ->hidden(fn (): bool => $this->isBlocked()),
             RestoreAction::make(),
             ReactivateMemberAction::make(),
@@ -56,6 +59,11 @@ class EditMember extends EditRecord
     protected function getFormActions(): array
     {
         return $this->isBlocked() ? [] : parent::getFormActions();
+    }
+
+    protected function saveConfirmed(): void
+    {
+        $this->save();
     }
 
     protected function refusalTexts(): string
