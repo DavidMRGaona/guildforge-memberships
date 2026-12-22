@@ -10,6 +10,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Modules\Memberships\Application\Services\MemberNumberGeneratorInterface;
 use Modules\Memberships\Domain\Enums\MembershipPeriodType;
 use Modules\Memberships\Domain\Enums\MembershipStatus;
 use Modules\Memberships\Domain\Enums\MemberStatus;
@@ -19,6 +20,7 @@ use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\FeeStructureM
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipFeeModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipModel;
+use Modules\Memberships\Infrastructure\Services\MemberRoleSynchronizer;
 
 final class DevelopmentSeeder extends Seeder
 {
@@ -93,15 +95,22 @@ final class DevelopmentSeeder extends Seeder
 
         $mary = $this->member($people['mary'], MemberType::Honorary, 'Socia honoraria: permanente, sin cuota.');
         $this->membership($mary, MembershipPeriodType::CalendarYear, $yearStart, $yearEnd, MembershipStatus::Active);
+
+        // Nor do the observers run then, which give the association role (when the module is set to)
+        foreach ($people as $user) {
+            app(MemberRoleSynchronizer::class)->syncUser($user->id);
+        }
     }
 
     private function member(UserModel $user, MemberType $type, string $notes): MemberModel
     {
         [$firstName, $lastName] = explode(' ', $user->name, 2);
 
+        // The number is given here: the core's seeders silence the model event that gives it
         return MemberModel::firstOrCreate(
             ['email' => $user->email],
-            [
+            static fn (): array => [
+                'member_number' => app(MemberNumberGeneratorInterface::class)->generate()->value,
                 'first_name' => $firstName,
                 'last_name' => $lastName,
                 'member_type' => $type->value,
