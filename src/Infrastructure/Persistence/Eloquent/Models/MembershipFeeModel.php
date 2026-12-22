@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 use Modules\Memberships\Domain\Enums\MemberType;
 use Modules\Memberships\Domain\Enums\PaymentMethod;
+use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\Concerns\TellsWhetherItChanged;
 
 /**
  * @property string $id
@@ -31,6 +32,7 @@ final class MembershipFeeModel extends Model
 {
     use HasUuids;
     use StoresInstantsInStorageTimezone;
+    use TellsWhetherItChanged;
 
     protected $table = 'memberships_fees';
 

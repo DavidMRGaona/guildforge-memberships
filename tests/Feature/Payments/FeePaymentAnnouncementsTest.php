@@ -448,10 +448,15 @@ final class FeePaymentAnnouncementsTest extends ModuleTestCase
 
         $fee = $this->createFee($this->period, paidAt: null);
         $deleted = $this->createFee($this->period, paidAt: null);
+        $deletedInPanel = $this->createFee($this->period, paidAt: null);
 
         $this->assertSame(['memberships_fees'], $this->tablesLockedBy(fn () => $this->fees()->recordPayment(new RecordPaymentDTO($fee->id, 'cash', paidAt: '2027-01-15'))));
         $this->assertContains('memberships_fees', $this->tablesLockedBy(fn () => $this->edit($fee, ['is_paid' => false])));
         $this->assertSame(['memberships_fees'], $this->tablesLockedBy(fn () => $this->fees()->delete($deleted->id)));
+        // The panel deletes through the service, not the copy it shows
+        $this->assertContains('memberships_fees', $this->tablesLockedBy(fn () => $this->feesTab()
+            ->callAction(TestAction::make('delete')->table($deletedInPanel), data: ['confirmation' => true])));
+        $this->assertFalse(MembershipFeeModel::query()->whereKey($deletedInPanel->id)->exists());
         $this->assertSame(
             ['memberships_memberships', 'memberships_fees'],
             $this->tablesLockedBy(fn () => $this->app->make(MembershipServiceInterface::class)->delete($this->period->id)),

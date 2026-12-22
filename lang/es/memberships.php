@@ -322,6 +322,16 @@ return [
             'empty_state_description' => 'Cree una cuota para empezar.',
             'has_payments_title' => 'No se puede borrar la cuota',
             'has_payments_body' => 'Tiene pagos cobrados, y se borrarían con ella. Bórralos antes en la pestaña Pagos.',
+            'refused' => [
+                'gone' => [
+                    'title' => 'La cuota ya no existe',
+                    'body' => 'Alguien la ha borrado mientras tanto. No se ha guardado nada.',
+                ],
+                'changed' => [
+                    'title' => 'La cuota ha cambiado',
+                    'body' => 'Alguien la ha cambiado mientras tenías la ventana abierta y no se ha guardado nada. Cierra la ventana y vuelve a abrirla para ver cómo está.',
+                ],
+            ],
         ],
         'fees' => [
             'title' => 'Pagos',
@@ -329,8 +339,28 @@ return [
             'edit' => 'Editar pago',
             'record_payment' => 'Registrar pago',
             'payment_recorded' => 'Pago registrado',
-            'gone_title' => 'El pago ya no existe',
-            'gone_body' => 'Alguien lo ha borrado mientras tanto, o ha borrado su cuota. No se ha guardado nada.',
+            'refused' => [
+                'gone' => [
+                    'title' => 'El pago ya no existe',
+                    'body' => 'Alguien lo ha borrado mientras tanto, o ha borrado su cuota. No se ha guardado nada.',
+                ],
+                'changed' => [
+                    'title' => 'El pago ha cambiado',
+                    'body' => 'Alguien lo ha cambiado mientras tenías la ventana abierta y no se ha guardado nada. Ciérrala y vuelve a abrirla para ver cómo está.',
+                ],
+                'changed_not_deleted' => [
+                    'title' => 'El pago ha cambiado',
+                    'body' => 'Alguien lo ha cambiado mientras tenías la ventana abierta y no se ha borrado. Mira cómo está antes de borrarlo.',
+                ],
+                'already_paid' => [
+                    'title' => 'Este pago ya está cobrado',
+                    'body' => 'Alguien ha registrado el cobro mientras tenías la ventana abierta. No se ha guardado nada.',
+                ],
+                'wrong_currency' => [
+                    'title' => 'No se ha registrado el pago',
+                    'body' => 'Su moneda no es un código de tres letras. Corrígela en Editar y vuelve a registrar el pago.',
+                ],
+            ],
             'empty_state_description' => 'Añada un pago para empezar.',
             'delete_confirmation_check' => 'Entiendo que el pago se borrará y que no se puede deshacer.',
             'columns' => [

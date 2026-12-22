@@ -27,10 +27,13 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\Locked;
 use Modules\Memberships\Application\DTOs\RecordPaymentDTO;
 use Modules\Memberships\Application\Services\MembershipFeeServiceInterface;
 use Modules\Memberships\Domain\Enums\PaymentMethod;
+use Modules\Memberships\Domain\Exceptions\ChangedMeanwhileException;
 use Modules\Memberships\Domain\Exceptions\MembershipFeeNotFoundException;
+use Modules\Memberships\Domain\Exceptions\PaymentNotRecordedException;
 use Modules\Memberships\Domain\ValueObjects\Money;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\FeeStructureModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
@@ -52,6 +55,10 @@ class FeesRelationManager extends RelationManager
     private const string PENDING = 'pending';
 
     private const string OVERDUE = 'overdue';
+
+    /** Fingerprint of the record the open dialog shows, to refuse saving over what somebody else did */
+    #[Locked]
+    public ?string $read = null;
 
     /**
      * The memberships and payments of a deleted member can be read, not changed.
@@ -203,17 +210,26 @@ class FeesRelationManager extends RelationManager
                     ->button()
                     ->labeledFrom('md')
                     ->color('success')
-                    ->visible(fn (MembershipFeeModel $record): bool => $record->paid_at === null && ! $this->isReadOnly())
+                    // Its open dialog stays when somebody else records the payment, to say so
+                    ->visible(fn (MembershipFeeModel $record): bool => ($record->paid_at === null || $this->isRecordingPaymentOf($record)) && ! $this->isReadOnly())
                     ->authorize('update')
                     ->modalHeading(__('memberships::memberships.relation_managers.fees.record_payment'))
                     ->schema($this->paymentFields())
-                    ->action(function (MembershipFeeModel $record, array $data, MembershipFeeServiceInterface $fees): void {
+                    ->beforeFormFilled($this->rememberWhatIsRead(...))
+                    ->action(function (MembershipFeeModel $record, array $data, MembershipFeeServiceInterface $fees, Action $action): void {
                         try {
-                            $fees->recordPayment($this->paymentFrom($record->id, $data));
+                            $fees->recordPayment($this->paymentFrom($record->id, $data), $this->read);
                         } catch (MembershipFeeNotFoundException) {
-                            $this->tellItIsGone();
+                            $this->tell('gone');
 
                             return;
+                        } catch (PaymentNotRecordedException $refused) {
+                            $this->tell($refused->reason);
+                            // The dialog stays open with what was written
+                            $action->halt();
+                        } catch (ChangedMeanwhileException) {
+                            $this->tell('changed');
+                            $action->halt();
                         }
 
                         Notification::make()
@@ -226,6 +242,7 @@ class FeesRelationManager extends RelationManager
                     RowDetailsAction::make(),
                     EditAction::make()
                         ->modalHeading(__('memberships::memberships.relation_managers.fees.edit'))
+                        ->beforeFormFilled($this->rememberWhatIsRead(...))
                         ->mutateRecordDataUsing(fn (array $data, MembershipFeeModel $record): array => [
                             ...$data,
                             'is_paid' => $record->paid_at !== null,
@@ -235,15 +252,25 @@ class FeesRelationManager extends RelationManager
                             try {
                                 $this->updateFee($record, $data);
                             } catch (MembershipFeeNotFoundException) {
-                                $this->tellItIsGone();
+                                $this->tell('gone');
                                 $action->cancel();
+                            } catch (ChangedMeanwhileException) {
+                                $this->tell('changed');
+                                // The dialog stays open with what was written
+                                $action->halt();
                             }
                         }),
 
                     // Irreversible: confirmed twice, the second time with a box that says so
                     DeleteAction::make()
-                        ->using(function (MembershipFeeModel $record, MembershipFeeServiceInterface $fees): bool {
-                            $fees->delete($record->id);
+                        ->beforeFormFilled($this->rememberWhatIsRead(...))
+                        ->using(function (MembershipFeeModel $record, MembershipFeeServiceInterface $fees, DeleteAction $action): bool {
+                            try {
+                                $fees->delete($record->id, $this->read);
+                            } catch (ChangedMeanwhileException) {
+                                $this->tell('changed_not_deleted');
+                                $action->cancel();
+                            }
 
                             return true;
                         })
@@ -364,10 +391,12 @@ class FeesRelationManager extends RelationManager
     {
         $isPaid = (bool) ($data['is_paid'] ?? false);
 
-        // Locked and read again: the payment is compared with what is stored now, and never saved on
-        // a fee that goes meanwhile with its membership
+        // Locked and read again: never saved over what somebody else changed since the form was opened,
+        // nor on a fee that goes meanwhile with its membership
         DB::transaction(function () use ($record, $data, $isPaid): void {
-            if (MembershipFeeModel::query()->whereKey($record->id)->lockForUpdate()->first(['id']) === null) {
+            MembershipFeeModel::lockUnchanged($record->id, (string) $this->read);
+
+            if (! MembershipFeeModel::query()->whereKey($record->id)->exists()) {
                 throw MembershipFeeNotFoundException::notFoundById($record->id);
             }
 
@@ -385,12 +414,24 @@ class FeesRelationManager extends RelationManager
         });
     }
 
-    /** Somebody deleted the fee, or its membership with it, while its form was open: nothing was saved */
-    private function tellItIsGone(): void
+    private function rememberWhatIsRead(MembershipFeeModel $record): void
+    {
+        $this->read = $record->fingerprint();
+    }
+
+    private function isRecordingPaymentOf(MembershipFeeModel $fee): bool
+    {
+        $mounted = $this->mountedActions[0] ?? [];
+
+        return ($mounted['name'] ?? null) === 'recordPayment' && ($mounted['context']['recordKey'] ?? null) === $fee->id;
+    }
+
+    /** Why nothing was saved */
+    private function tell(string $reason): void
     {
         Notification::make()
-            ->title(__('memberships::memberships.relation_managers.fees.gone_title'))
-            ->body(__('memberships::memberships.relation_managers.fees.gone_body'))
+            ->title(__("memberships::memberships.relation_managers.fees.refused.{$reason}.title"))
+            ->body(__("memberships::memberships.relation_managers.fees.refused.{$reason}.body"))
             ->danger()
             ->persistent()
             ->send();
