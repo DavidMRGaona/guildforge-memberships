@@ -4,18 +4,31 @@ declare(strict_types=1);
 
 namespace Modules\Memberships\Console\Commands;
 
+use Closure;
 use DateTimeImmutable;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Support\Facades\DB;
 use Modules\Memberships\Domain\Entities\Membership;
 use Modules\Memberships\Domain\Entities\MembershipFee;
 use Modules\Memberships\Domain\Events\FeePaymentOverdue;
 use Modules\Memberships\Domain\Events\MembershipExpiring;
+use Modules\Memberships\Domain\Exceptions\MembershipFeeNotFoundException;
+use Modules\Memberships\Domain\Exceptions\MembershipNotFoundException;
 use Modules\Memberships\Domain\Repositories\MembershipFeeRepositoryInterface;
 use Modules\Memberships\Domain\Repositories\MembershipRepositoryInterface;
+use Modules\Memberships\Domain\ValueObjects\MembershipFeeId;
+use Modules\Memberships\Domain\ValueObjects\MembershipId;
 use Modules\Memberships\Infrastructure\Services\CalendarDate;
 use Modules\Memberships\Infrastructure\Services\MembershipSettingsReader;
+use Throwable;
 
+/**
+ * The daily pass over what is due. Each list is read at once and gone through one by one, so every
+ * record is read again with its row locked before anything is decided or saved (memberships#123):
+ * what somebody changed meanwhile, a payment taken in the panel for one, is never written over. One
+ * that fails is reported and undone alone: the rest go on, and the command says so at the end.
+ */
 final class ProcessExpiredMemberships extends Command
 {
     /**
@@ -32,6 +45,8 @@ final class ProcessExpiredMemberships extends Command
      */
     protected $description = 'Process expired memberships and send notifications';
 
+    private int $failed = 0;
+
     public function __construct(
         private readonly MembershipRepositoryInterface $membershipRepository,
         private readonly MembershipFeeRepositoryInterface $membershipFeeRepository,
@@ -46,6 +61,7 @@ final class ProcessExpiredMemberships extends Command
      */
     public function handle(): int
     {
+        $this->failed = 0;
         $this->components->info('Processing expired memberships...');
 
         $expiredCount = $this->processExpiredMemberships();
@@ -60,7 +76,18 @@ final class ProcessExpiredMemberships extends Command
             "Overdue fee events dispatched: {$overdueCount}",
         ]);
 
-        return self::SUCCESS;
+        return $this->outcome();
+    }
+
+    private function outcome(): int
+    {
+        if ($this->failed === 0) {
+            return self::SUCCESS;
+        }
+
+        $this->components->error("Records that failed and are tried again tomorrow: {$this->failed}");
+
+        return self::FAILURE;
     }
 
     /**
@@ -77,11 +104,17 @@ final class ProcessExpiredMemberships extends Command
 
             // Permanent members' memberships expire too: their role does not depend on them
             foreach ($memberships as $membership) {
-                // Mark as expired: MembershipModelObserver dispatches MembershipExpired
-                $membership->expire();
-                $this->membershipRepository->save($membership);
+                $count += (int) $this->withMembership($membership->id, function (Membership $current) use ($today): bool {
+                    if (! $current->isActive() || $current->endDate >= $today) {
+                        return false;
+                    }
 
-                $count++;
+                    // Mark as expired: MembershipModelObserver dispatches MembershipExpired
+                    $current->expire();
+                    $this->membershipRepository->save($current);
+
+                    return true;
+                });
             }
         });
 
@@ -104,24 +137,28 @@ final class ProcessExpiredMemberships extends Command
                 $this->settings->permanentMemberTypes(),
             );
 
+            $lastDay = $today->modify("+{$warningDays} days");
+
             foreach ($expiringMemberships as $membership) {
-                // Check if we've already notified (check notes field for notification marker)
+                // Most were warned already: no need to lock those
                 if ($this->hasBeenNotified($membership, $warningDays)) {
                     continue;
                 }
 
-                // Calculate days until expiration
-                $daysUntilExpiration = $this->calculateDaysUntilExpiration($membership->endDate, $today);
+                $count += (int) $this->withMembership($membership->id, function (Membership $current) use ($warningDays, $today, $lastDay): bool {
+                    if (! $current->isActive() || $current->endDate < $today || $current->endDate > $lastDay || $this->hasBeenNotified($current, $warningDays)) {
+                        return false;
+                    }
 
-                // Dispatch expiring event
-                $this->eventDispatcher->dispatch(
-                    MembershipExpiring::create($membership, $daysUntilExpiration)
-                );
+                    $this->eventDispatcher->dispatch(
+                        MembershipExpiring::create($current, $this->calculateDaysUntilExpiration($current->endDate, $today))
+                    );
 
-                // Mark as notified by updating notes
-                $this->markAsNotified($membership);
+                    // Mark as notified by updating notes
+                    $this->markAsNotified($current);
 
-                $count++;
+                    return true;
+                });
             }
         });
 
@@ -140,22 +177,70 @@ final class ProcessExpiredMemberships extends Command
             $overdueFees = $this->membershipFeeRepository->getOverdueFees($this->settings->permanentMemberTypes());
 
             foreach ($overdueFees as $fee) {
-                // Check if we've already dispatched an overdue event for this fee
+                // Most were chased already this month: no need to lock those
                 if ($this->hasOverdueEventDispatched($fee)) {
                     continue;
                 }
 
-                // Dispatch overdue event
-                $this->eventDispatcher->dispatch(FeePaymentOverdue::create($fee));
-
-                // Mark as notified
-                $this->markFeeOverdueNotified($fee);
-
-                $count++;
+                $count += (int) $this->chase($fee->id);
             }
         });
 
         return $count ?? 0;
+    }
+
+    /**
+     * Raise the overdue event of a fee and mark it, unless it was paid, moved or deleted meanwhile.
+     */
+    private function chase(MembershipFeeId $id): bool
+    {
+        return $this->alone(function () use ($id): bool {
+            try {
+                $fee = $this->membershipFeeRepository->findForUpdate($id);
+            } catch (MembershipFeeNotFoundException) {
+                return false;
+            }
+
+            if (! $fee->isOverdue(CalendarDate::today()) || $this->hasOverdueEventDispatched($fee)) {
+                return false;
+            }
+
+            $this->eventDispatcher->dispatch(FeePaymentOverdue::create($fee));
+            $this->markFeeOverdueNotified($fee);
+
+            return true;
+        });
+    }
+
+    /**
+     * @param  Closure(Membership): bool  $process  gets the membership as it is now, its row locked
+     */
+    private function withMembership(MembershipId $id, Closure $process): bool
+    {
+        return $this->alone(function () use ($id, $process): bool {
+            try {
+                return $process($this->membershipRepository->findForUpdate($id));
+            } catch (MembershipNotFoundException) {
+                return false;
+            }
+        });
+    }
+
+    /**
+     * One record, in a transaction of its own.
+     *
+     * @param  Closure(): bool  $process
+     */
+    private function alone(Closure $process): bool
+    {
+        try {
+            return DB::transaction($process);
+        } catch (Throwable $exception) {
+            report($exception);
+            $this->failed++;
+
+            return false;
+        }
     }
 
     /**
