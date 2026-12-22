@@ -37,6 +37,7 @@ return [
     'pages' => [
         'create_member' => 'Create member',
         'edit_member' => 'Edit member',
+        'blocked_member' => 'Blocked record',
         'create_membership' => 'Create membership',
         'edit_membership' => 'Edit membership',
         'create_fee_structure' => 'Create fee structure',
@@ -143,6 +144,8 @@ return [
     */
     'status' => [
         'indefinite' => 'Indefinite',
+        'deleted' => 'Deleted',
+        'anonymized' => 'Anonymized',
     ],
 
     /*

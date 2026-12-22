@@ -280,13 +280,16 @@ class MemberResource extends BaseResource
             ->columns([
                 TextColumn::make('member_number')
                     ->label(__('memberships::memberships.fields.member_number'))
+                    ->wrapHeader()
                     ->searchable()
                     ->sortable()
                     ->visibleFrom('sm'),
 
                 TextColumn::make('full_name')
                     ->label(__('memberships::memberships.fields.full_name'))
+                    ->wrapHeader()
                     ->searchable(['first_name', 'last_name'])
+                    ->wrap()
                     ->sortable(query: fn ($query, $direction) => $query->orderBy('first_name', $direction)
                         ->orderBy('last_name', $direction)),
 
@@ -299,6 +302,7 @@ class MemberResource extends BaseResource
 
                 TextColumn::make('member_type')
                     ->label(__('memberships::memberships.fields.member_type'))
+                    ->wrapHeader()
                     ->badge()
                     ->formatStateUsing(fn (MemberType $state): string => $state->label())
                     ->color(fn (MemberType $state): string => $state->color())
@@ -307,8 +311,13 @@ class MemberResource extends BaseResource
                 TextColumn::make('status')
                     ->label(__('memberships::memberships.fields.status'))
                     ->badge()
-                    ->formatStateUsing(fn (MemberStatus $state): string => $state->label())
-                    ->color(fn (MemberStatus $state): string => $state->color()),
+                    // A deleted record keeps its status, which would read as if it were in force
+                    ->formatStateUsing(fn (MemberStatus $state, MemberModel $record): string => match (true) {
+                        $record->anonymized_at !== null => __('memberships::memberships.status.anonymized'),
+                        $record->trashed() => __('memberships::memberships.status.deleted'),
+                        default => $state->label(),
+                    })
+                    ->color(fn (MemberStatus $state, MemberModel $record): string => $record->trashed() || $record->anonymized_at !== null ? 'gray' : $state->color()),
 
                 TextColumn::make('joined_at')
                     ->label(__('memberships::memberships.fields.joined_at'))

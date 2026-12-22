@@ -28,7 +28,9 @@ class EditMember extends EditRecord
 
     public function getTitle(): string
     {
-        return __('memberships::memberships.pages.edit_member');
+        return $this->isBlocked()
+            ? __('memberships::memberships.pages.blocked_member')
+            : __('memberships::memberships.pages.edit_member');
     }
 
     public function hasCombinedRelationManagerTabsWithContent(): bool

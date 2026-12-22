@@ -37,6 +37,7 @@ return [
     'pages' => [
         'create_member' => 'Crear socio',
         'edit_member' => 'Editar socio',
+        'blocked_member' => 'Ficha bloqueada',
         'create_membership' => 'Crear cuota',
         'edit_membership' => 'Editar cuota',
         'create_fee_structure' => 'Crear tarifa',
@@ -143,6 +144,8 @@ return [
     */
     'status' => [
         'indefinite' => 'Indefinida',
+        'deleted' => 'Borrado',
+        'anonymized' => 'Anonimizado',
     ],
 
     /*

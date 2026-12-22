@@ -107,6 +107,19 @@ final class BlockedMembersPanelTest extends ModuleTestCase
             ->assertCanSeeTableRecords([$stays, $left]);
     }
 
+    public function test_a_deleted_or_anonymized_record_never_reads_as_an_active_one(): void
+    {
+        [$stays, $left] = $this->oneStaysAndOneLeft();
+        $stays->delete();
+        $this->stored($left)->forceFill(['anonymized_at' => now()])->saveQuietly();
+        $this->actingAsPanelAdmin();
+
+        Livewire::test(ListMembers::class)
+            ->filterTable('blocked', true)
+            ->assertTableColumnFormattedStateSet('status', 'Borrado', $this->stored($stays))
+            ->assertTableColumnFormattedStateSet('status', 'Anonimizado', $this->stored($left));
+    }
+
     public function test_the_panel_search_never_finds_them(): void
     {
         $this->oneStaysAndOneLeft();
@@ -139,6 +152,7 @@ final class BlockedMembersPanelTest extends ModuleTestCase
 
         Livewire::test(EditMember::class, ['record' => $left->getRouteKey()])
             ->assertOk()
+            ->assertSee('Ficha bloqueada')
             ->assertActionVisible('reactivate')
             ->assertActionHidden('delete')
             ->assertActionHidden('restore')
