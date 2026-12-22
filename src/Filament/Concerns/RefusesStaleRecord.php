@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Memberships\Filament\Concerns;
 
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Database\Eloquent\Model;
 use Livewire\Attributes\Locked;
 use LogicException;
 use Modules\Memberships\Domain\Exceptions\ChangedMeanwhileException;
@@ -52,6 +53,20 @@ trait RefusesStaleRecord
         }
 
         $record->refresh();
+    }
+
+    /**
+     * What this page has just written is what it knows now: a second click is nobody else's change.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    protected function handleRecordUpdate(Model $record, array $data): Model
+    {
+        $record = parent::handleRecordUpdate($record, $data);
+        // Read again: the model keeps what was written as PHP gave it, not as the database stores it
+        $this->read = $this->editedRecord()->fresh()?->fingerprint();
+
+        return $record;
     }
 
     private function editedRecord(): FeeStructureModel|MemberModel

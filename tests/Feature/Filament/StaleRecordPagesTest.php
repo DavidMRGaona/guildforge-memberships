@@ -157,6 +157,37 @@ final class StaleRecordPagesTest extends ModuleTestCase
         $this->assertSame(MemberType::Student, $this->member->member_type);
     }
 
+    /** The button works until the list opens: a second click is nobody else's change */
+    public function test_saving_twice_is_not_somebody_elses_change(): void
+    {
+        $this->memberPage()
+            ->fillForm(['phone' => '600999999', 'birth_date' => '1990-05-04'])->call('save')
+            ->fillForm(['notes' => 'Llamar por la tarde'])->call('save')
+            ->assertHasNoFormErrors()
+            ->assertNotNotified('La ficha ha cambiado');
+        $this->member->refresh();
+        $this->assertSame('600999999', $this->member->phone);
+        $this->assertSame('Llamar por la tarde', $this->member->notes);
+
+        $structure = $this->feeStructure();
+        $this->feeStructurePage($structure)
+            ->fillForm(['amount' => '31'])->call('save')
+            ->fillForm(['description' => 'Curso completo'])->call('save')
+            ->assertNotNotified('La tarifa ha cambiado');
+        $this->assertSame('31.00', $structure->refresh()->amount);
+        $this->assertSame('Curso completo', $structure->description);
+    }
+
+    public function test_what_somebody_else_changes_after_a_save_is_not_undone_either(): void
+    {
+        $page = $this->memberPage()->fillForm(['phone' => '600999999'])->call('save');
+        $this->somebodyChangesTheMember(['status' => 'inactive']);
+
+        $page->call('save')->assertNotified('La ficha ha cambiado');
+
+        $this->assertSame(MemberStatus::Inactive, $this->member->refresh()->status);
+    }
+
     /** They are other records: the page says nothing about them */
     public function test_a_period_changed_in_the_other_tab_does_not_stop_the_page(): void
     {
