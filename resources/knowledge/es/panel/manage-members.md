@@ -52,7 +52,7 @@ Cambiar el **Estado** o el **Tipo de socio** también revisa el rol de socio: **
 Una persona deja de ser socia de tres maneras: su ficha pasa a **Inactivo**, pasa a **Expulsado** o se borra. En los tres casos la ficha se bloquea, como pide la ley. **Suspendido** no es una baja: la persona sigue siendo socia y su ficha sigue a la vista.
 
 1. Abre la ficha y, en **Estado**, elige **Inactivo** o **Expulsado**.
-2. En **Fecha de baja**, indica el día en que dejó la asociación. Si la dejas vacía, se guarda la de hoy.
+2. En **Fecha de baja**, indica el día en que dejó la asociación, que no puede ser anterior a su alta. Si la dejas vacía, se guarda la de hoy.
 3. Pulsa **Guardar cambios** y confirma con **Dar de baja**.
 
 Para borrarla, pulsa **Borrar** en el menú **⋯** de su fila o dentro de la ficha, y confirma. Desde la lista también puedes borrar varias a la vez.
@@ -62,7 +62,7 @@ Desde ese momento:
 - La ficha sale de la lista, del buscador, de los filtros, del escritorio y de los correos. Solo la ve quien tiene el permiso **Ver fichas bloqueadas**.
 - La cuenta vinculada pierde el rol {{association_role}}, salvo que otra ficha suya lo siga cumpliendo, y la pestaña **Socio** de sus ajustes.
 - Sus pagos siguen contando en las cuentas de la asociación, sin su nombre para quien no puede ver fichas bloqueadas.
-- Empieza a contar el plazo de conservación de los exsocios, que se elige en **Sistema**, **Configuración**, **Privacidad**.
+- Empieza a contar el plazo de conservación de los exsocios, que se elige en **Sistema**, **Configuración**, **Privacidad**. Mientras tenga una cuota activa o pendiente sin terminar, la ficha no se anonimiza.
 
 > [!WARNING]
 > Al terminar ese plazo, la ficha se anonimiza sola por la noche: queda como "Socio/a nº 2020-0001", sin nombre, contacto, fecha de nacimiento, dirección ni notas. Solo se conservan sus cuotas y sus importes. No se puede deshacer. Si indicas una fecha de baja tan antigua que el plazo ya ha terminado, el formulario te pide confirmarlo.
@@ -131,7 +131,7 @@ La importación no envía correos de bienvenida ni de cuotas: solo el aviso de d
 - **Importar no se puede pulsar**: la vista previa dice por qué. Corrige en el fichero las filas con errores, deja una sola cabecera por columna o divide un fichero de más de 1000 filas, y vuelve a subirlo.
 - **La ficha ha cambiado**: otra persona ha guardado cambios desde que la abriste, y no se ha guardado nada para no deshacer lo suyo. Lo que has escrito sigue ahí: cópialo si lo necesitas, recarga la página y vuelve a hacer tu cambio.
 - **La ficha está borrada**: otra persona ha borrado a ese socio mientras tenías su ficha abierta. Si ha sido un error, puedes restaurarlo.
-- **"Ya existe una ficha con esos datos"**: al crear un socio, su email o su cuenta ya están en una ficha que no ves. Pide a quien gestione las bajas que la revise, para no tener dos fichas de la misma persona.
+- **"Ya hay una ficha con este email o esta cuenta"**: no se ha guardado nada, para no tener dos fichas de la misma persona. Consulta con la administración. Quien puede ver las fichas bloqueadas puede continuar si es otra persona que comparte el email, por ejemplo de la misma familia.
 - **No encuentras a un socio que antes estaba**: puede que alguien lo haya dado de baja. Solo lo ve quien tiene **Ver fichas bloqueadas**.
 - **"Hay otra importación en marcha"**: alguien está importando a la vez. Espera un momento y vuelve a subir el fichero.
 - **La cuenta no recibe el rol {{association_role}}**: comprueba que la ficha está en **Activo**, que tiene una cuota **Activa** en vigor (o es de un tipo permanente) y que la asignación automática está activada en la configuración del módulo.

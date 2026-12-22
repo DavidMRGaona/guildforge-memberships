@@ -68,6 +68,7 @@ return [
         'status_help' => 'With "Inactive" or "Expelled" the person is no longer a member and their record is blocked: it leaves the lists and only whoever has the permission sees it.',
         'left_on' => 'Leaving date',
         'left_on_help' => 'If you leave it empty, today is saved. The retention period counts from it.',
+        'left_on_before_joining' => 'The leaving date cannot be before the joining date.',
         'retention_over' => 'I understand that the retention period of this record is already over: tonight it will be anonymized and its data cannot be recovered.',
         'blocked' => 'Blocked record',
         'created_at' => 'Created',
@@ -343,8 +344,11 @@ return [
     ],
 
     'blocked_exists' => [
-        'title' => 'There is already a record with those details',
-        'body' => 'Ask whoever manages leavers to look at it.',
+        'title' => 'There is already a record with this email or this account',
+        'body' => 'Check with the administration.',
+        'confirm_heading' => 'There is a blocked record with this email',
+        'confirm_description' => 'If it is the same person, cancel and reactivate their record: they will be back with their number and history. Go on only if it is somebody else who shares the email.',
+        'confirm' => 'It is somebody else',
     ],
 
     'anonymous' => [
@@ -374,9 +378,13 @@ return [
             'fee' => 'Fee due on :due',
         ],
         'unpaid' => 'Unpaid',
-        'blocked' => 'Yes, because you are no longer a member (art. 32 of Organic Law 3/2018). It is kept until the legal period ends.',
-        'blocked_until' => 'Yes, because you are no longer a member (art. 32 of Organic Law 3/2018). It is kept until :day and then anonymized.',
+        'blocked_reason' => 'Blocked because you are no longer a member (art. 32 of Organic Law 3/2018).',
+        'blocked_until' => 'It is kept until :day and then anonymized.',
+        'blocked_until_unknown' => 'It is kept until the legal period ends.',
+        'notice' => 'Notice',
+        'several' => 'There is more than one member record with this email, and there is no way to tell which one is yours. Ask the association for your copy.',
         'retained' => [
+            'several' => 'There is more than one member record with this email, and there is no way to tell which one is yours, so none was changed. Ask the association.',
             'member' => 'You are still a member, and the association must keep the register of its members (Organic Law 1/2002, art. 14) and its accounts. Closing the web account does not end the membership. The date is the one that would apply if you left the association today.',
             'former' => 'The association must keep the register of its members (Organic Law 1/2002, art. 14) and its accounts. Your record stays blocked and is anonymized when the period ends.',
         ],

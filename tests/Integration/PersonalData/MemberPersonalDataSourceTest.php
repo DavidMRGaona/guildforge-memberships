@@ -4,15 +4,20 @@ declare(strict_types=1);
 
 namespace Modules\Memberships\Tests\Integration\PersonalData;
 
+use App\Application\Activity\Services\ActivityPublisherInterface;
+use App\Application\Authorization\Services\AuthorizationServiceInterface;
 use App\Application\PersonalData\Contracts\PersonalDataSourceInterface;
 use App\Application\PersonalData\DTOs\PersonalDataErasureDTO;
 use App\Application\Privacy\Services\RetentionPolicyInterface;
+use App\Domain\Activity\Events\ActivityRecorded;
 use App\Domain\PersonalData\PersonalDataErasureOutcome;
 use App\Domain\PersonalData\ValueObjects\PersonalDataSubject;
 use App\Domain\Privacy\Enums\RetentionPeriodKey;
 use App\Domain\Privacy\Exceptions\RetentionPolicyUnavailableException;
+use App\Infrastructure\Persistence\Eloquent\Models\RoleModel;
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Modules\Memberships\Domain\Enums\MemberStatus;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipFeeModel;
@@ -162,7 +167,39 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
         $this->assertSame(now()->addYears(3)->toDateString(), $this->erase($this->subjectOf($user))->retainedUntil?->toDateString());
     }
 
-    /** Families share an address: the record linked to the other account is theirs */
+    /** Erasing writes the record, which must not begin its period again */
+    public function test_one_who_left_before_the_day_was_kept_keeps_counting_from_then(): void
+    {
+        [$user, $member] = $this->accountAndRecord(['status' => 'inactive']);
+        $this->forgetLeavingDay($member, now()->subYears(2)->format('Y-m-d 10:00:00'));
+
+        $first = $this->erase($this->subjectOf($user));
+
+        $this->assertSame(now()->addYears(4)->toDateString(), $first->retainedUntil?->toDateString());
+        $this->assertSame(now()->subYears(2)->toDateString(), $this->stored($member)->left_on?->toDateString());
+        $this->assertNull($this->stored($member)->user_id);
+    }
+
+    public function test_one_who_left_before_the_day_was_kept_is_anonymized_when_its_period_is_over(): void
+    {
+        [$user, $member] = $this->accountAndRecord(['status' => 'inactive']);
+        $this->forgetLeavingDay($member, now()->subYears(7)->format('Y-m-d 10:00:00'));
+
+        $this->assertSame(PersonalDataErasureOutcome::Anonymized, $this->erase($this->subjectOf($user))->outcome);
+        $this->assertSame(now()->subYears(7)->toDateString(), $this->stored($member)->left_on?->toDateString());
+    }
+
+    public function test_a_blocked_record_with_a_membership_that_has_not_ended_is_kept_from_today(): void
+    {
+        [$user, $member] = $this->accountAndRecord(['status' => 'inactive', 'left_on' => '2010-01-01']);
+        $this->periodOf($member, now()->startOfYear()->toDateString(), now()->toDateString());
+
+        $kept = now()->addYears(6)->toDateString();
+        $this->assertSame($kept, $this->personalDataSource()->exportFor($this->subjectOf($user))->data['members'][0]['kept_until']);
+        $this->assertSame($kept, $this->erase($this->subjectOf($user))->retainedUntil?->toDateString());
+        $this->assertNull($this->stored($member)->anonymized_at);
+    }
+
     public function test_a_record_with_the_same_address_linked_to_another_account_is_left_alone(): void
     {
         $parent = UserModel::factory()->create(['email' => 'familia@example.test', 'email_verified_at' => now()]);
@@ -172,6 +209,64 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
         $this->assertTrue($this->personalDataSource()->exportFor($this->subjectOf($parent))->isEmpty());
         $this->assertSame(PersonalDataErasureOutcome::Erased, $this->erase($this->subjectOf($parent))->outcome);
         $this->assertFalse($this->personalDataSource()->exportFor($this->subjectOf($child))->isEmpty());
+    }
+
+    /** Families share an address: an account with its own record never takes the others */
+    public function test_an_account_with_a_record_never_takes_others_with_its_address(): void
+    {
+        [$user, $own] = $this->accountAndRecord(['first_name' => 'Marta', 'email' => 'cuenta@example.test']);
+        $child = $this->memberWith(['email' => 'cuenta@example.test']);
+
+        $export = $this->personalDataSource()->exportFor($this->subjectOf($user));
+        $this->assertCount(1, $export->data['members']);
+        $this->assertStringNotContainsString('Lucía', (string) json_encode([$export->data, $export->records], JSON_UNESCAPED_UNICODE));
+
+        $this->erase($this->subjectOf($user));
+
+        $this->assertTrue($this->stored($own)->isBlocked());
+        $this->assertFalse($this->stored($child)->isBlocked());
+    }
+
+    public function test_several_records_with_the_address_are_neither_handed_over_nor_touched(): void
+    {
+        $user = UserModel::factory()->create(['email' => 'familia@example.test', 'email_verified_at' => now()]);
+        $records = [$this->memberWith(['email' => 'familia@example.test']), $this->memberWith(['first_name' => 'Marta', 'email' => 'FAMILIA@example.test', 'status' => 'inactive', 'left_on' => '2010-01-01'])];
+        $before = array_map(fn (MemberModel $member): array => $this->stored($member)->getAttributes(), $records);
+
+        foreach ([$this->subjectOf($user), PersonalDataSubject::forEmail('familia@example.test')] as $subject) {
+            $export = $this->personalDataSource()->exportFor($subject);
+            $this->assertSame(['notice'], array_keys($export->data));
+            $this->assertStringContainsString('más de una ficha', $export->records[0]->fields['Aviso']);
+            $said = (string) json_encode([$export->data, $export->records], JSON_UNESCAPED_UNICODE);
+
+            foreach (['Lucía', 'Marta', 'Prado', $records[0]->member_number, '2010'] as $detail) {
+                $this->assertStringNotContainsString($detail, $said);
+            }
+
+            $erasure = $this->erase($subject);
+            $this->assertSame(PersonalDataErasureOutcome::RetainedByLaw, $erasure->outcome);
+            $this->assertSame(now()->addYears(6)->toDateString(), $erasure->retainedUntil?->toDateString());
+            $this->assertStringContainsString('más de una ficha', (string) $erasure->retentionReason);
+            $this->assertSame($before, array_map(fn (MemberModel $member): array => $this->stored($member)->getAttributes(), $records));
+        }
+    }
+
+    /** The account stays, with a role and years its record no longer gives */
+    public function test_blocking_the_record_of_an_account_that_stays_tells_the_role_and_the_years(): void
+    {
+        RoleModel::firstOrCreate(['name' => 'socio'], ['display_name' => 'Socio']);
+        config()->set('modules.settings.memberships.enable_role_assignment', true);
+        $account = UserModel::factory()->create();
+        $this->periodOf($this->memberWith(['user_id' => $account->id]), '2020-01-01', '2020-12-31', 'expired');
+        $this->app->make(AuthorizationServiceInterface::class)->assignRole($account, 'socio');
+        $events = Event::fake([ActivityRecorded::class]);
+        $this->app->forgetInstance(ActivityPublisherInterface::class);
+
+        $this->erase(PersonalDataSubject::forEmail('lucia@example.test'));
+
+        $this->assertFalse($account->roles()->where('name', 'socio')->exists());
+        $years = $events->dispatched(ActivityRecorded::class, static fn (ActivityRecorded $event): bool => $event->sourceType === 'memberships.year');
+        $this->assertSame([$account->id.':2020'], $years->map(static fn (array $event): string => $event[0]->subjectId)->unique()->values()->all());
     }
 
     public function test_an_unverified_address_finds_nothing(): void
@@ -197,6 +292,10 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
         $this->assertSame('Lucía paga en mano', $export->records[1]->fields['Notas']);
         $this->assertSame('30,00 EUR', $export->records[2]->fields['Importe']);
         $this->assertSame('Efectivo', $export->records[2]->fields['Método de pago']);
+        $data = $export->data['members'][0];
+        $this->assertTrue($data['blocked']);
+        $this->assertStringContainsString('ya no eres socio', $data['blocked_reason']);
+        $this->assertSame(now()->addYears(6)->toDateString(), $data['kept_until']);
         $json = (string) json_encode($export->data);
         $this->assertStringNotContainsString('NOTIFIED', $json);
         $this->assertStringNotContainsString($member->id, $json);
@@ -208,13 +307,16 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
         [$user] = $this->accountAndRecord(['status' => 'inactive']);
         $this->app->instance(RetentionPolicyInterface::class, FakeRetentionPolicy::failing());
 
-        $this->assertStringContainsString('plazo legal', $this->personalDataSource()->exportFor($this->subjectOf($user))->records[0]->fields['Ficha bloqueada']);
+        $export = $this->personalDataSource()->exportFor($this->subjectOf($user));
+        $this->assertStringContainsString('plazo legal', $export->records[0]->fields['Ficha bloqueada']);
+        $this->assertNull($export->data['members'][0]['kept_until']);
+        $this->assertNotNull($export->data['members'][0]['blocked_reason']);
     }
 
     public function test_the_memberships_and_payments_stay_when_the_record_is_anonymized(): void
     {
         [$user, $member] = $this->accountAndRecord(['status' => 'inactive', 'left_on' => '2010-01-01']);
-        $period = $this->periodOf($member, fee: ['paid_at' => '2026-02-01 10:00:00', 'transaction_reference' => 'Lucía Prado']);
+        $period = $this->periodOf($member, '2009-01-01', '2009-12-31', fee: ['paid_at' => '2026-02-01 10:00:00', 'transaction_reference' => 'Lucía Prado']);
 
         $this->erase($this->subjectOf($user));
 

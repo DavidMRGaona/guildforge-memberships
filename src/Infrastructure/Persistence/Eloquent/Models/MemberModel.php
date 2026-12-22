@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 use Modules\Memberships\Application\Services\MemberNumberGeneratorInterface;
+use Modules\Memberships\Domain\Enums\MembershipStatus;
 use Modules\Memberships\Domain\Enums\MemberStatus;
 use Modules\Memberships\Domain\Enums\MemberType;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\Concerns\HidesBlockedMembers;
@@ -146,8 +147,8 @@ final class MemberModel extends Model
     }
 
     /**
-     * The day the retention period counts from, null while it is not blocked. A record that left
-     * before the day was kept counts from the last time it was written: never too early.
+     * The day they left, from which the retention period counts; null while it is not blocked. The
+     * only answer to that question: what is shown, exported, saved and anonymized reads it from here.
      */
     public function leftOn(): ?DateTimeImmutable
     {
@@ -155,20 +156,40 @@ final class MemberModel extends Model
             return null;
         }
 
-        return $this->left_on !== null
-            ? CalendarDate::parse($this->left_on->toDateString())
-            : CalendarDate::of($this->deleted_at ?? $this->updated_at);
+        return $this->left_on !== null ? CalendarDate::parse($this->left_on->toDateString()) : $this->dayItHadLeft();
     }
 
-    /** Today, or for a record that had left already, the last day it was written */
+    /** With a membership, active or waiting, that has not ended: nobody anonymizes them meanwhile */
+    public function hasUnfinishedMembership(): bool
+    {
+        return $this->memberships()
+            ->whereIn('status', [MembershipStatus::Active->value, MembershipStatus::Pending->value])
+            ->whereDate('end_date', '>=', CalendarDate::today()->format('Y-m-d'))
+            ->exists();
+    }
+
+    /** What to save as the day they left: today, or for a record that had left already, that day */
     private function dayOfLeaving(): Carbon
     {
         $stored = $this->exists ? MemberStatus::tryFrom((string) $this->getRawOriginal('status')) : null;
         $hadLeft = ($stored?->hasLeft() ?? false) || ($this->exists && $this->getRawOriginal('deleted_at') !== null);
-        $written = $this->getOriginal('deleted_at') ?? $this->getOriginal('updated_at');
-        $day = $hadLeft && $written instanceof DateTimeInterface ? CalendarDate::of($written) : CalendarDate::today();
 
-        return Carbon::parse($day->format('Y-m-d'));
+        return Carbon::parse(($hadLeft ? $this->dayItHadLeft() : CalendarDate::today())->format('Y-m-d'));
+    }
+
+    /**
+     * The day a record left before that day was kept, never too early: the latest of when it was deleted
+     * or else last written, as stored, and of the end of its last membership that was not cancelled,
+     * which nobody writes on the record. Never a day to come.
+     */
+    private function dayItHadLeft(): DateTimeImmutable
+    {
+        $written = $this->getOriginal('deleted_at') ?? $this->getOriginal('updated_at');
+        $lastEnd = $this->memberships()->where('status', '!=', MembershipStatus::Cancelled->value)->max('end_date');
+        $today = CalendarDate::today();
+        $day = $written instanceof DateTimeInterface ? CalendarDate::of($written) : $today;
+
+        return min($today, is_string($lastEnd) ? max($day, CalendarDate::parse($lastEnd)) : $day);
     }
 
     /**

@@ -42,6 +42,8 @@ final class BlockedMembersPanelTest extends ModuleTestCase
 
     private const array GUARDIAN = [...self::SECRETARY, 'memberships:members.view_blocked'];
 
+    private const array NEW_MEMBER = ['first_name' => 'Lucía', 'last_name' => 'Prado', 'member_type' => 'regular', 'status' => 'active', 'joined_at' => '2026-01-10 10:00:00'];
+
     protected ?string $moduleName = 'memberships';
 
     protected bool $autoEnableModule = true;
@@ -233,7 +235,7 @@ final class BlockedMembersPanelTest extends ModuleTestCase
         [$stays] = $this->oneStaysAndOneLeft();
         $this->actingAsPanelAdmin();
         $page = Livewire::test(EditMember::class, ['record' => $stays->getRouteKey()])
-            ->fillForm(['status' => 'expelled', 'left_on' => '2001-01-01'])
+            ->fillForm(['joined_at' => '1999-01-01 10:00:00', 'status' => 'expelled', 'left_on' => '2001-01-01'])
             ->assertFormFieldVisible('retention_over')
             ->call('save')
             ->assertHasFormErrors(['retention_over']);
@@ -260,7 +262,7 @@ final class BlockedMembersPanelTest extends ModuleTestCase
         [, $left] = $this->oneStaysAndOneLeft();
         $left->update(['user_id' => $account->id]);
         $this->actingAs($this->viewerWith(self::SECRETARY));
-        $form = ['first_name' => 'Lucía', 'last_name' => 'Prado', 'member_type' => 'regular', 'status' => 'active', 'joined_at' => now()];
+        $form = [...self::NEW_MEMBER, 'joined_at' => now()];
 
         foreach ([['email' => 'LUCIA@example.test'], ['user_id' => $account->id]] as $same) {
             Livewire::test(CreateMember::class)
@@ -273,6 +275,127 @@ final class BlockedMembersPanelTest extends ModuleTestCase
 
         Livewire::test(CreateMember::class)->fillForm([...$form, 'email' => 'otra@example.test'])->call('create')->assertHasNoFormErrors();
         $this->assertSame(3, MemberModel::everyRecord()->count());
+    }
+
+    public function test_whoever_sees_blocked_records_may_say_it_is_somebody_else(): void
+    {
+        $this->oneStaysAndOneLeft();
+        $this->actingAs($this->viewerWith(self::GUARDIAN));
+
+        $page = Livewire::test(CreateMember::class)
+            ->fillForm([...self::NEW_MEMBER, 'email' => 'LUCIA@example.test'])
+            ->call('create')
+            ->assertActionMounted('confirmSomebodyElse');
+        $this->assertSame(2, MemberModel::everyRecord()->count());
+
+        $page->callMountedAction()->assertHasNoFormErrors();
+        $this->assertSame(3, MemberModel::everyRecord()->count());
+    }
+
+    public function test_saying_it_is_somebody_else_and_that_they_left_asks_both(): void
+    {
+        $this->oneStaysAndOneLeft();
+        $this->actingAs($this->viewerWith(self::GUARDIAN));
+
+        Livewire::test(CreateMember::class)
+            ->fillForm([...self::NEW_MEMBER, 'email' => 'lucia@example.test', 'status' => 'inactive', 'left_on' => now()->toDateString()])
+            ->call('create')
+            ->assertActionMounted('confirmSomebodyElse')
+            ->callMountedAction()
+            ->assertActionMounted('confirmLeaving')
+            ->callMountedAction();
+
+        $this->assertSame(3, MemberModel::everyRecord()->count());
+    }
+
+    public function test_editing_a_member_brings_no_second_record_either(): void
+    {
+        $account = UserModel::factory()->create();
+        [$stays, $left] = $this->oneStaysAndOneLeft();
+        $left->update(['user_id' => $account->id]);
+
+        $this->actingAs($this->viewerWith(self::SECRETARY));
+
+        foreach ([['email' => 'lucia@example.test'], ['user_id' => $account->id]] as $same) {
+            Livewire::test(EditMember::class, ['record' => $stays->getRouteKey()])
+                ->fillForm($same)
+                ->call('save')
+                ->assertNotified(__('memberships::memberships.blocked_exists.title'));
+        }
+
+        $this->assertSame(['ines@example.test', null], [$this->stored($stays)->email, $this->stored($stays)->user_id]);
+
+        $this->actingAs($this->viewerWith(self::GUARDIAN));
+        Livewire::test(EditMember::class, ['record' => $stays->getRouteKey()])
+            ->fillForm(['email' => 'lucia@example.test'])
+            ->call('save')
+            ->assertActionMounted('confirmSomebodyElse')
+            ->callMountedAction()
+            ->assertHasNoFormErrors();
+        $this->assertSame('lucia@example.test', $this->stored($stays)->email);
+
+        // Saved once, it is not asked about again
+        $this->actingAs($this->viewerWith(self::SECRETARY));
+        Livewire::test(EditMember::class, ['record' => $stays->getRouteKey()])
+            ->fillForm(['phone' => '600999999'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+        $this->assertSame('600999999', $this->stored($stays)->phone);
+    }
+
+    public function test_the_notice_never_says_the_other_one_left(): void
+    {
+        $said = mb_strtolower(__('memberships::memberships.blocked_exists.title').' '.__('memberships::memberships.blocked_exists.body'));
+
+        foreach (['baja', 'bloquead', 'inactiv', 'reactiv', 'exsoci'] as $hint) {
+            $this->assertStringNotContainsString($hint, $said);
+        }
+    }
+
+    public function test_nobody_leaves_before_joining(): void
+    {
+        [$stays] = $this->oneStaysAndOneLeft();
+        $this->actingAsPanelAdmin();
+        $page = Livewire::test(EditMember::class, ['record' => $stays->getRouteKey()]);
+        $page->fillForm(['joined_at' => '2026-03-10 10:00:00', 'status' => 'inactive', 'left_on' => '2026-03-09'])
+            ->call('save')
+            ->assertHasFormErrors(['left_on']);
+        $this->assertFalse($this->stored($stays)->isBlocked());
+
+        $page->fillForm(['left_on' => '2026-03-10'])->call('save')->assertActionMounted('confirmLeaving');
+    }
+
+    public function test_creating_another_after_confirming_still_creates_another(): void
+    {
+        $this->actingAsPanelAdmin();
+
+        Livewire::test(CreateMember::class)
+            ->fillForm([...self::NEW_MEMBER, 'status' => 'inactive'])
+            ->call('createAnother')
+            ->assertActionMounted('confirmLeaving')
+            ->callMountedAction()
+            ->assertNoRedirect()
+            ->assertSchemaStateSet(['first_name' => null, 'status' => 'active']);
+        $this->assertSame(1, MemberModel::everyRecord()->count());
+
+        Livewire::test(CreateMember::class)
+            ->fillForm([...self::NEW_MEMBER, 'status' => 'inactive'])
+            ->call('create')
+            ->callMountedAction()
+            ->assertRedirect(MemberResource::getUrl('index'));
+    }
+
+    public function test_a_record_without_the_day_shows_the_one_that_counts(): void
+    {
+        [, $left] = $this->oneStaysAndOneLeft();
+        $left->memberships()->update(['end_date' => '2024-05-20', 'status' => 'expired']);
+        $this->forgetLeavingDay($left, '2020-01-01 10:00:00');
+        $this->actingAsPanelAdmin();
+
+        Livewire::test(EditMember::class, ['record' => $left->getRouteKey()])->assertSchemaStateSet(['left_on' => '2024-05-20']);
+        Livewire::test(ListMembers::class)
+            ->filterTable('blocked', true)
+            ->assertTableColumnFormattedStateSet('left_on', '20/05/2024', $this->stored($left));
     }
 
     public function test_a_page_left_open_stops_working_once_the_record_is_blocked(): void

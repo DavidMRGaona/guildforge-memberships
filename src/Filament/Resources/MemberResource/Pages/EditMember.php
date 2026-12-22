@@ -11,7 +11,7 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\RestoreAction;
 use Filament\Resources\Pages\EditRecord;
 use Modules\Memberships\Filament\Actions\ReactivateMemberAction;
-use Modules\Memberships\Filament\Concerns\ConfirmsLeaving;
+use Modules\Memberships\Filament\Concerns\AsksBeforeSavingMember;
 use Modules\Memberships\Filament\Concerns\RefusesStaleRecord;
 use Modules\Memberships\Filament\RelationManagers\FeesRelationManager;
 use Modules\Memberships\Filament\RelationManagers\MembershipsRelationManager;
@@ -20,7 +20,7 @@ use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 
 class EditMember extends EditRecord
 {
-    use ConfirmsLeaving;
+    use AsksBeforeSavingMember;
     use HasKnowledgeGuideAction;
     use RefusesStaleRecord;
 
@@ -66,6 +66,20 @@ class EditMember extends EditRecord
     protected function saveConfirmed(): void
     {
         $this->save();
+    }
+
+    protected function storedEmail(): ?string
+    {
+        $member = $this->getRecord();
+
+        return $member instanceof MemberModel ? $member->email : null;
+    }
+
+    protected function storedUserId(): ?string
+    {
+        $member = $this->getRecord();
+
+        return $member instanceof MemberModel ? $member->user_id : null;
     }
 
     protected function refusalTexts(): string

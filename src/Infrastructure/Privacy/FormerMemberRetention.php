@@ -7,6 +7,7 @@ namespace Modules\Memberships\Infrastructure\Privacy;
 use App\Application\Privacy\Services\RetentionPolicyInterface;
 use App\Domain\Privacy\Exceptions\RetentionPolicyUnavailableException;
 use DateTimeImmutable;
+use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Services\CalendarDate;
 
 /**
@@ -34,6 +35,25 @@ final readonly class FormerMemberRetention
     public function isOver(DateTimeImmutable $leftOn): bool
     {
         return $this->endsOn($leftOn) <= CalendarDate::today();
+    }
+
+    /**
+     * The day this record is anonymized, or would be if they left today. While a membership has not ended
+     * it is not even beginning, whatever day the record says they left.
+     *
+     * @throws RetentionPolicyUnavailableException
+     */
+    public function endsForRecord(MemberModel $member): DateTimeImmutable
+    {
+        $leftOn = $member->hasUnfinishedMembership() ? null : $member->leftOn();
+
+        return $this->endsOn($leftOn ?? CalendarDate::today());
+    }
+
+    /** @throws RetentionPolicyUnavailableException */
+    public function isOverForRecord(MemberModel $member): bool
+    {
+        return $member->isBlocked() && $this->endsForRecord($member) <= CalendarDate::today();
     }
 
     /** For what warns of it: a period nobody can read may be over too */

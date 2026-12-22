@@ -98,6 +98,55 @@ final class AnonymizeFormerMembersTest extends ModuleTestCase
         $this->assertNotNull($this->stored($deleted)->anonymized_at);
     }
 
+    /** Creating or charging a membership does not write the record, so its last change may be much older */
+    public function test_one_who_left_without_a_day_counts_from_the_end_of_their_last_membership_when_later(): void
+    {
+        $over = $this->memberWith(['status' => 'inactive']);
+        $this->periodOf($over, '2020-01-01', '2020-12-22', 'expired');
+        $inside = $this->memberWith(['status' => 'inactive']);
+        $this->periodOf($inside, '2020-01-01', '2020-12-23', 'expired');
+        $cancelled = $this->memberWith(['status' => 'inactive']);
+        $this->periodOf($cancelled, '2025-01-01', '2025-12-31', 'cancelled');
+
+        foreach ([$over, $inside, $cancelled] as $member) {
+            $this->forgetLeavingDay($member, '2015-01-01 10:00:00');
+        }
+
+        $this->assertSame('2020-12-23', $this->stored($inside)->leftOn()?->format('Y-m-d'));
+
+        $this->runCommand(Command::SUCCESS);
+
+        $this->assertSame('2020-12-22', $this->stored($over)->left_on?->toDateString());
+        $this->assertNotNull($this->stored($over)->anonymized_at);
+        $this->assertNull($this->stored($inside)->anonymized_at);
+        $this->assertNotNull($this->stored($cancelled)->anonymized_at);
+    }
+
+    public function test_nobody_with_a_membership_that_has_not_ended_is_anonymized(): void
+    {
+        $kept = [];
+
+        foreach (['active', 'pending'] as $status) {
+            $kept[] = $dated = $this->memberWith(['status' => 'inactive', 'left_on' => '2010-01-01']);
+            $this->periodOf($dated, '2026-01-01', '2026-12-22', $status);
+            $kept[] = $undated = $this->memberWith(['status' => 'expelled']);
+            $this->periodOf($undated, '2026-01-01', '2027-12-31', $status);
+            $this->forgetLeavingDay($undated, '2010-01-01 10:00:00');
+            $this->assertSame('2026-12-22', $this->stored($undated)->leftOn()?->format('Y-m-d'), 'Never a day to come');
+        }
+
+        $ended = $this->memberWith(['status' => 'inactive', 'left_on' => '2010-01-01']);
+        $this->periodOf($ended, '2026-01-01', '2026-12-21');
+
+        $this->runCommand(Command::SUCCESS);
+
+        foreach ($kept as $member) {
+            $this->assertNull($this->stored($member)->anonymized_at);
+        }
+
+        $this->assertNotNull($this->stored($ended)->anonymized_at);
+    }
+
     public function test_the_site_chooses_the_period(): void
     {
         $member = $this->memberWith(['status' => 'inactive', 'left_on' => '2025-12-22']);
@@ -169,7 +218,7 @@ final class AnonymizeFormerMembersTest extends ModuleTestCase
     public function test_its_payments_still_count_and_the_record_never_comes_back(): void
     {
         $member = $this->memberWith(['status' => 'inactive', 'left_on' => '2010-01-01']);
-        $this->periodOf($member, fee: ['paid_at' => '2026-02-01 10:00:00', 'payment_method' => 'cash']);
+        $this->periodOf($member, '2009-01-01', '2009-12-31', fee: ['paid_at' => '2026-02-01 10:00:00', 'payment_method' => 'cash']);
         $fee = MembershipFeeModel::query()->withBlocked()->sole();
         $before = $this->app->make(FeePaymentSource::class)->payment($fee->id);
 

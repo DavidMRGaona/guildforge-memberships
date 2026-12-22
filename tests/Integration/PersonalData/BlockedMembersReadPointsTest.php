@@ -211,7 +211,7 @@ final class BlockedMembersReadPointsTest extends ModuleTestCase
         $this->assertSame(0, $this->app->make(Kernel::class)->call('memberships:process-expired'));
 
         Notification::assertNothingSent();
-        $this->assertSame('2026-03-04', $this->stored($member)->leftOn()?->format('Y-m-d'), 'Nor does it start the retention period again');
+        $this->assertStringStartsWith('2026-03-04', (string) $this->stored($member)->getRawOriginal('updated_at'), 'Nor writes on the record, whose period may count from its last change');
         $this->assertSame(MembershipStatus::Expired, MembershipModel::query()->withBlocked()->findOrFail($ended->id)->status);
         $this->assertStringNotContainsString('OVERDUE_NOTIFIED:2026-12', (string) MembershipFeeModel::query()->withBlocked()->where('membership_id', $ended->id)->value('notes'));
     }

@@ -52,9 +52,8 @@ final readonly class FormerMemberAnonymizer
     {
         return DB::transaction(function () use ($memberId, $retention): bool {
             $member = MemberModel::everyRecord()->whereKey($memberId)->lockForUpdate()->first();
-            $leftOn = $member?->leftOn();
 
-            if (! $member instanceof MemberModel || $leftOn === null || $member->anonymized_at !== null || ! $retention->isOver($leftOn)) {
+            if (! $member instanceof MemberModel || $member->anonymized_at !== null || ! $retention->isOverForRecord($member)) {
                 return false;
             }
 

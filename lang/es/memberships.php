@@ -68,6 +68,7 @@ return [
         'status_help' => 'Con "Inactivo" o "Expulsado" la persona deja de ser socia y su ficha se bloquea: sale de las listas y solo la ve quien tiene permiso.',
         'left_on' => 'Fecha de baja',
         'left_on_help' => 'Si la dejas vacía, se guarda la de hoy. Desde ella se cuenta el plazo de conservación.',
+        'left_on_before_joining' => 'La fecha de baja no puede ser anterior a la de alta.',
         'retention_over' => 'Entiendo que el plazo de conservación de esta baja ya ha terminado: esta noche la ficha se anonimizará y sus datos no se podrán recuperar.',
         'blocked' => 'Ficha bloqueada',
         'created_at' => 'Creado',
@@ -343,8 +344,11 @@ return [
     ],
 
     'blocked_exists' => [
-        'title' => 'Ya existe una ficha con esos datos',
-        'body' => 'Pide a quien gestione las bajas que la revise.',
+        'title' => 'Ya hay una ficha con este email o esta cuenta',
+        'body' => 'Consulta con la administración.',
+        'confirm_heading' => 'Hay una ficha bloqueada con este email',
+        'confirm_description' => 'Si es la misma persona, cancela y reactiva su ficha: volverá con su número y su historial. Continúa solo si es otra persona que comparte el email.',
+        'confirm' => 'Es otra persona',
     ],
 
     'anonymous' => [
@@ -374,9 +378,13 @@ return [
             'fee' => 'Cuota con vencimiento el :due',
         ],
         'unpaid' => 'Sin pagar',
-        'blocked' => 'Sí, porque ya no eres socio (art. 32 de la Ley Orgánica 3/2018). Se conserva hasta que termine el plazo legal.',
-        'blocked_until' => 'Sí, porque ya no eres socio (art. 32 de la Ley Orgánica 3/2018). Se conserva hasta el :day y después se anonimiza.',
+        'blocked_reason' => 'Bloqueada porque ya no eres socio (art. 32 de la Ley Orgánica 3/2018).',
+        'blocked_until' => 'Se conserva hasta el :day y después se anonimiza.',
+        'blocked_until_unknown' => 'Se conserva hasta que termine el plazo legal.',
+        'notice' => 'Aviso',
+        'several' => 'Hay más de una ficha de socio con este email y no se puede saber cuál es la tuya. Pide tu copia a la asociación.',
         'retained' => [
+            'several' => 'Hay más de una ficha de socio con este email y no se puede saber cuál es la tuya, así que no se ha cambiado ninguna. Pídelo a la asociación.',
             'member' => 'Sigues siendo socio y la asociación debe llevar la relación de sus socios (Ley Orgánica 1/2002, art. 14) y sus cuentas. Cerrar la cuenta de la web no es la baja como socio. La fecha es la que correspondería si dejaras la asociación hoy.',
             'former' => 'La asociación debe conservar la relación de sus socios (Ley Orgánica 1/2002, art. 14) y sus cuentas. Tu ficha queda bloqueada y se anonimiza al terminar el plazo.',
         ],

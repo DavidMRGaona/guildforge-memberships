@@ -7,6 +7,7 @@ namespace Modules\Memberships\Filament\Resources;
 use App\Filament\Actions\RowDetailsAction;
 use App\Filament\Resources\BaseResource;
 use App\Filament\Support\PanelNavigationGroup;
+use Closure;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -259,6 +260,19 @@ class MemberResource extends BaseResource
                 ->displayFormat('d/m/Y')
                 ->placeholder(fn (): string => CalendarDate::today()->format('d/m/Y'))
                 ->maxDate(fn (): string => CalendarDate::today()->format('Y-m-d'))
+                ->rule(fn (Get $get): Closure => static function (string $attribute, mixed $value, Closure $fail) use ($get): void {
+                    $joinedOn = substr((string) $get('joined_at'), 0, 10);
+
+                    if (is_string($value) && $joinedOn !== '' && substr($value, 0, 10) < $joinedOn) {
+                        $fail(__('memberships::memberships.fields.left_on_before_joining'));
+                    }
+                })
+                // A record that left before the day was kept shows the one that counts
+                ->afterStateHydrated(function (DatePicker $component, ?string $state, ?MemberModel $record): void {
+                    if (blank($state) && $record?->isBlocked() === true) {
+                        $component->state($record->leftOn()?->format('Y-m-d'));
+                    }
+                })
                 ->live()
                 ->visible($left),
 
@@ -327,6 +341,7 @@ class MemberResource extends BaseResource
 
                 TextColumn::make('left_on')
                     ->label(__('memberships::memberships.fields.left_on'))
+                    ->state(fn (MemberModel $record): ?string => $record->leftOn()?->format('Y-m-d'))
                     ->date('d/m/Y')
                     ->placeholder('—')
                     ->visible(fn (): bool => self::seesBlocked())

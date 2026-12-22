@@ -14,6 +14,7 @@ use App\Domain\PersonalData\ValueObjects\PersonalDataSubject;
 use App\Domain\Privacy\Exceptions\RetentionPolicyUnavailableException;
 use DateTimeImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Number;
 use Modules\Memberships\Domain\Enums\MembershipStatus;
@@ -78,6 +79,14 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
             return PersonalDataExportDTO::nothing();
         }
 
+        if ($this->areSomebodyElses($members, $subject)) {
+            $notice = __(self::TEXTS.'several');
+
+            return new PersonalDataExportDTO(['notice' => $notice], [
+                new PersonalDataRecordDTO($this->label(), [__(self::TEXTS.'notice') => $notice]),
+            ]);
+        }
+
         $data = [];
         $records = [];
 
@@ -100,19 +109,28 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
 
     public function eraseFor(PersonalDataSubject $subject): PersonalDataErasureDTO
     {
+        $members = $this->recordsOf($subject)->lockForUpdate()->get();
+
+        if ($this->areSomebodyElses($members, $subject)) {
+            return $this->retained($this->retention->endsOn(CalendarDate::today()), 'several');
+        }
+
         $until = null;
         $isMember = false;
         $anonymized = false;
 
-        foreach ($this->recordsOf($subject)->lockForUpdate()->get() as $member) {
+        foreach ($members as $member) {
             $staysMember = ! $member->isBlocked() && $this->isStillMember($member);
 
-            if (! $staysMember && ! $member->isBlocked()) {
+            if ($member->isBlocked()) {
+                // Kept before anything is written, which would move the day of a record that has none
+                $member->setAttribute('left_on', $member->leftOn()?->format('Y-m-d'));
+            } elseif (! $staysMember) {
                 $member->status = MemberStatus::Inactive;
                 $member->setAttribute('left_on', CalendarDate::today()->format('Y-m-d'));
             }
 
-            // The account is going, or is another one whose record this no longer is
+            // The account is going
             if ($member->user_id !== null && strtolower($member->user_id) === $subject->userId()) {
                 $member->user_id = null;
             }
@@ -124,9 +142,7 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
             // Quietly: it also runs for a preview, and the account loses its roles by itself
             $member->saveQuietly();
 
-            $leftOn = $member->leftOn() ?? CalendarDate::today();
-
-            if ($this->retention->isOver($leftOn)) {
+            if ($this->retention->isOverForRecord($member)) {
                 $this->anonymizer->anonymize($member);
                 $anonymized = true;
 
@@ -134,38 +150,51 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
             }
 
             $isMember = $isMember || $staysMember;
-            $until = max($until, $this->retention->endsOn($leftOn));
+            $until = max($until, $this->retention->endsForRecord($member));
         }
 
         return match (true) {
-            $until instanceof DateTimeImmutable => PersonalDataErasureDTO::retainedByLaw($until, __(self::TEXTS.($isMember ? 'retained.member' : 'retained.former'))),
+            $until instanceof DateTimeImmutable => $this->retained($until, $isMember ? 'member' : 'former'),
             $anonymized => PersonalDataErasureDTO::anonymized(),
             default => PersonalDataErasureDTO::erased(),
         };
     }
 
+    private function retained(DateTimeImmutable $until, string $reason): PersonalDataErasureDTO
+    {
+        return PersonalDataErasureDTO::retainedByLaw($until, __(self::TEXTS.'retained.'.$reason));
+    }
+
     /**
-     * Those linked to the account, and those with its address. One with that address but linked to
-     * another account is that account's: families share an address.
+     * Several records found by the address alone: a family shares it, and nobody can tell which one is
+     * whose. None is handed over nor touched.
+     *
+     * @param  Collection<int, MemberModel>  $members
+     */
+    private function areSomebodyElses(Collection $members, PersonalDataSubject $subject): bool
+    {
+        return $members->count() > 1
+            && $members->contains(static fn (MemberModel $member): bool => $member->user_id === null || strtolower($member->user_id) !== $subject->userId());
+    }
+
+    /**
+     * Those linked to the account or, when it has none, those with its address that no account has. With
+     * no account, all those with the address. See areSomebodyElses() for more than one of the latter.
      *
      * @return Builder<MemberModel>
      */
     private function recordsOf(PersonalDataSubject $subject): Builder
     {
-        return MemberModel::everyRecord()
-            ->whereNull('anonymized_at')
-            ->where(static function (Builder $query) use ($subject): void {
-                if ($subject->userId() !== null) {
-                    $query->where('user_id', $subject->userId());
-                }
+        $records = MemberModel::everyRecord()->whereNull('anonymized_at')->orderBy('id');
+        $linked = $subject->isAccount() ? (clone $records)->where('user_id', $subject->userId()) : null;
 
-                if ($subject->email() !== null) {
-                    $query->orWhere(static fn (Builder $byAddress): Builder => $byAddress
-                        ->whereRaw('LOWER(TRIM(email)) = ?', [$subject->email()])
-                        ->when($subject->isAccount(), static fn (Builder $unlinked): Builder => $unlinked->whereNull('user_id')));
-                }
-            })
-            ->orderBy('id');
+        if ($linked instanceof Builder && ($subject->email() === null || (clone $linked)->exists())) {
+            return $linked;
+        }
+
+        return $records
+            ->whereRaw('LOWER(TRIM(email)) = ?', [$subject->email()])
+            ->when($subject->isAccount(), static fn (Builder $unlinked): Builder => $unlinked->whereNull('user_id'));
     }
 
     /** With a membership in force, or one waiting to begin or to be paid, or of a type that needs none */
@@ -203,8 +232,10 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
             'member_type' => $member->member_type->value,
             'status' => $member->status->value,
             'joined_on' => CalendarDate::of($member->joined_at)->format('Y-m-d'),
-            'blocked' => $member->isBlocked(),
             'left_on' => $member->leftOn()?->format('Y-m-d'),
+            'blocked' => $member->isBlocked(),
+            'blocked_reason' => $member->isBlocked() ? __(self::TEXTS.'blocked_reason') : null,
+            'kept_until' => $member->isBlocked() ? $this->keptUntil($member)?->format('Y-m-d') : null,
             'notes' => $this->written($member->notes),
         ];
     }
@@ -246,7 +277,7 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
             'status' => $member->status->label(),
             'joined_at' => CalendarDate::of($member->joined_at)->format('d/m/Y'),
             'left_on' => $member->leftOn()?->format('d/m/Y'),
-            'blocked' => $member->isBlocked() ? $this->keptUntil($member) : null,
+            'blocked' => $member->isBlocked() ? $this->blockedNote($member) : null,
             'notes' => $this->written($member->notes),
         ]);
     }
@@ -290,12 +321,22 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
         return new PersonalDataRecordDTO($title, $labelled);
     }
 
-    private function keptUntil(MemberModel $member): string
+    private function blockedNote(MemberModel $member): string
+    {
+        $until = $this->keptUntil($member);
+
+        return __(self::TEXTS.'blocked_reason').' '.($until instanceof DateTimeImmutable
+            ? __(self::TEXTS.'blocked_until', ['day' => $until->format('d/m/Y')])
+            : __(self::TEXTS.'blocked_until_unknown'));
+    }
+
+    /** Null when the period cannot be read: the rest is handed over all the same */
+    private function keptUntil(MemberModel $member): ?DateTimeImmutable
     {
         try {
-            return __(self::TEXTS.'blocked_until', ['day' => $this->retention->endsOn($member->leftOn() ?? CalendarDate::today())->format('d/m/Y')]);
+            return $this->retention->endsForRecord($member);
         } catch (RetentionPolicyUnavailableException) {
-            return __(self::TEXTS.'blocked');
+            return null;
         }
     }
 
