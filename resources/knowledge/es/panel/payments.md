@@ -47,7 +47,7 @@ El pago pasa a **Pagado** y deja de contar en **Pagos pendientes**.
 ## Corregir o borrar un pago
 
 - **Corregir**: abre el menú **⋯** de su fila, pulsa **Editar**, cambia lo que necesites y pulsa **Guardar cambios**. Si quitas **Ya está pagado**, el pago vuelve a estar pendiente.
-- **Borrar**: abre el menú **⋯** de su fila, pulsa **Borrar**, marca la casilla que confirma que no se puede deshacer y confirma. El pago desaparece del historial del socio.
+- **Borrar**: abre el menú **⋯** de su fila, pulsa **Borrar**, comprueba en la ventana qué pago es y cómo está, marca la casilla que confirma que no se puede deshacer y confirma. El pago desaparece del historial del socio. Si ya estaba cobrado, la ventana lo dice: al borrarlo se anula el cobro.
 
 La tabla oculta el **Método de pago** y la **Referencia de transacción**: muéstralos con el botón de columnas, encima de la tabla.
 

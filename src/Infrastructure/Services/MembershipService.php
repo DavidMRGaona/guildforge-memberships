@@ -14,6 +14,7 @@ use Modules\Memberships\Domain\Enums\MembershipStatus;
 use Modules\Memberships\Domain\Repositories\MembershipRepositoryInterface;
 use Modules\Memberships\Domain\ValueObjects\MemberId;
 use Modules\Memberships\Domain\ValueObjects\MembershipId;
+use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipModel;
 
 final readonly class MembershipService implements MembershipServiceInterface
 {
@@ -126,11 +127,17 @@ final readonly class MembershipService implements MembershipServiceInterface
         );
     }
 
-    public function delete(string $id): void
+    public function delete(string $id, ?string $read = null): void
     {
         $membershipId = MembershipId::fromString($id);
 
         // The observer refuses it with paid fees; the transaction keeps its locks until it is gone
-        DB::transaction(fn () => $this->membershipRepository->delete($membershipId));
+        DB::transaction(function () use ($membershipId, $read): void {
+            if ($read !== null) {
+                MembershipModel::lockUnchanged($membershipId->value, $read);
+            }
+
+            $this->membershipRepository->delete($membershipId);
+        });
     }
 }

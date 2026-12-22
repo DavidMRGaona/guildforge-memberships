@@ -22,24 +22,27 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
-use Livewire\Attributes\Locked;
 use Modules\Memberships\Application\Services\MembershipServiceInterface;
 use Modules\Memberships\Domain\Enums\MembershipPeriodType;
 use Modules\Memberships\Domain\Enums\MembershipStatus;
 use Modules\Memberships\Domain\Exceptions\ChangedMeanwhileException;
 use Modules\Memberships\Domain\Exceptions\MembershipHasPaymentsException;
 use Modules\Memberships\Domain\Exceptions\MembershipNotFoundException;
+use Modules\Memberships\Filament\Concerns\RefusesStaleDialogs;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipModel;
 use Modules\Memberships\Infrastructure\Services\MembershipSettingsReader;
 
 class MembershipsRelationManager extends RelationManager
 {
+    use RefusesStaleDialogs;
+
     protected static string $relationship = 'memberships';
 
-    /** Fingerprint of the record the open dialog shows, to refuse saving over what somebody else did */
-    #[Locked]
-    public ?string $read = null;
+    protected function refusalTexts(): string
+    {
+        return 'memberships::memberships.relation_managers.memberships.refused';
+    }
 
     /**
      * The memberships and payments of a deleted member can be read, not changed.
@@ -206,9 +209,7 @@ class MembershipsRelationManager extends RelationManager
                     RowDetailsAction::make(),
                     EditAction::make()
                         ->modalHeading(__('memberships::memberships.pages.edit_membership'))
-                        ->beforeFormFilled(function (MembershipModel $record): void {
-                            $this->read = $record->fingerprint();
-                        })
+                        ->beforeFormFilled($this->rememberWhatIsRead(...))
                         ->using(function (MembershipModel $record, array $data, EditAction $action): void {
                             try {
                                 $this->updateMembership($record, $data);
@@ -223,11 +224,16 @@ class MembershipsRelationManager extends RelationManager
                         }),
                     // Its unpaid fees go with it; one that is paid stops it (memberships#119)
                     DeleteAction::make()
-                        ->using(function (MembershipModel $record, MembershipServiceInterface $memberships): bool {
+                        // It has no form to fill, so the hook is the one of its dialog opening
+                        ->mountUsing($this->rememberWhatIsRead(...))
+                        ->using(function (MembershipModel $record, MembershipServiceInterface $memberships, DeleteAction $action): bool {
                             try {
-                                $memberships->delete($record->id);
+                                $memberships->delete($record->id, $this->read);
                             } catch (MembershipHasPaymentsException) {
                                 return false;
+                            } catch (ChangedMeanwhileException) {
+                                $this->tell('changed_not_deleted');
+                                $action->cancel();
                             }
 
                             return true;
@@ -257,16 +263,5 @@ class MembershipsRelationManager extends RelationManager
 
             $record->refresh()->update($data);
         });
-    }
-
-    /** Why nothing was saved */
-    private function tell(string $reason): void
-    {
-        Notification::make()
-            ->title(__("memberships::memberships.relation_managers.memberships.refused.{$reason}.title"))
-            ->body(__("memberships::memberships.relation_managers.memberships.refused.{$reason}.body"))
-            ->danger()
-            ->persistent()
-            ->send();
     }
 }

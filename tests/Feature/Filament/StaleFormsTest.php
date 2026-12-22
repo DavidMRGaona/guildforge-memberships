@@ -9,10 +9,12 @@ require_once __DIR__.'/../../Support/CreatesMemberFees.php';
 use App\Domain\Payments\PaymentNotice;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\DB;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Modules\Memberships\Application\DTOs\RecordPaymentDTO;
 use Modules\Memberships\Application\Services\MembershipFeeServiceInterface;
+use Modules\Memberships\Application\Services\MembershipServiceInterface;
 use Modules\Memberships\Domain\Enums\MembershipStatus;
 use Modules\Memberships\Domain\Enums\PaymentMethod;
 use Modules\Memberships\Domain\Exceptions\PaymentNotRecordedException;
@@ -24,6 +26,7 @@ use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipFeeModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipModel;
 use Modules\Memberships\Tests\Support\CreatesMemberFees;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Modules\InteractsWithModulePanel;
 use Tests\Support\Modules\ModuleTestCase;
 use Tests\Support\Payments\FakesPaymentEvents;
@@ -219,6 +222,184 @@ final class StaleFormsTest extends ModuleTestCase
         $dialog->fillForm(['notes' => 'Una nota'])->callMountedAction()->assertNotified('La cuota ya no existe');
 
         $this->assertSame(0, MembershipModel::query()->count());
+    }
+
+    // The dialog says which fee it is and how it is now: the table behind may be older
+
+    public function test_the_dialog_to_delete_a_fee_paid_after_the_table_was_drawn_says_it_is_paid(): void
+    {
+        $fee = $this->createFee($this->period, paidAt: null);
+        $tab = $this->feesTab();
+        $this->somebodyRecordsThePaymentOf($fee);
+
+        $tab->mountAction(TestAction::make('delete')->table($fee));
+
+        $this->assertSame('30,00 € · Año natural 2027 · Pagado el 15/01/2027. Este pago está cobrado: al borrarlo se anula el cobro.', $this->shownIn($tab));
+    }
+
+    public function test_the_dialogs_say_which_fee_they_are_about(): void
+    {
+        $this->travelTo('2027-01-20 12:00:00');
+        $pending = $this->createFee($this->createPeriod($this->member, '2026-09-01', '2027-08-31', 'academic_year'), amount: '1234.50', currency: 'USD', paidAt: null);
+        $wrong = $this->createFee($this->period, currency: '€', paidAt: null);
+
+        $this->assertSame('1.234,50 US$ · Año académico 2026–2027 · Pendiente, vence el 31/01/2027', $this->shownIn($this->feesTab()->mountAction(TestAction::make('recordPayment')->table($pending))));
+        $this->assertSame('30,00 € · Año natural 2027 · Pendiente, vence el 31/01/2027', $this->shownIn($this->feesTab()->mountAction(TestAction::make('delete')->table($wrong))));
+
+        $this->travelTo('2027-02-01 12:00:00');
+        $this->assertSame('30,00 € · Año natural 2027 · Venció el 31/01/2027', $this->shownIn($this->feesTab()->mountAction(TestAction::make('delete')->table($wrong))));
+    }
+
+    /** Whoever sees it is paid and deletes it does annul the payment */
+    public function test_a_fee_shown_as_paid_is_deleted(): void
+    {
+        $fee = $this->createFee($this->period);
+        $this->fakePaymentEvents();
+
+        $this->feesTab()->callAction(TestAction::make('delete')->table($fee), data: ['confirmation' => true])->assertHasNoFormErrors();
+
+        $this->assertPaymentAnnounced('memberships.fee', $fee->id, PaymentNotice::Withdrawn);
+    }
+
+    // Gone while the dialog was open, long before it is sent
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    #[DataProvider('feeDialogs')]
+    public function test_a_fee_deleted_with_its_dialog_open_says_so(string $action, array $data): void
+    {
+        $fee = $this->createFee($this->period, paidAt: null);
+        $dialog = $this->feesTab()->mountAction(TestAction::make($action)->table($fee))->fillForm($data);
+        $this->fees()->delete($fee->id);
+
+        $dialog->call('callMountedAction')
+            ->assertNotified('El pago ya no existe')
+            ->assertNotNotified('Pago registrado');
+    }
+
+    /**
+     * @return iterable<string, array{string, array<string, mixed>}>
+     */
+    public static function feeDialogs(): iterable
+    {
+        yield 'edit' => ['edit', ['notes' => 'Una nota']];
+        yield 'record the payment' => ['recordPayment', ['paid_on' => '2027-02-02', 'payment_method' => 'cash']];
+        yield 'delete' => ['delete', ['confirmation' => true]];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    #[DataProvider('periodDialogs')]
+    public function test_a_period_deleted_with_its_dialog_open_says_so(string $action, array $data): void
+    {
+        $dialog = $this->periodsTab()->mountAction(TestAction::make($action)->table($this->period));
+
+        // The one to delete has no form
+        if ($data !== []) {
+            $dialog->fillForm($data);
+        }
+
+        $this->app->make(MembershipServiceInterface::class)->delete($this->period->id);
+
+        $dialog->call('callMountedAction')->assertNotified('La cuota ya no existe');
+    }
+
+    /**
+     * @return iterable<string, array{string, array<string, mixed>}>
+     */
+    public static function periodDialogs(): iterable
+    {
+        yield 'edit' => ['edit', ['notes' => 'Una nota']];
+        yield 'delete' => ['delete', []];
+    }
+
+    public function test_deleting_a_period_somebody_else_changed_is_refused(): void
+    {
+        $dialog = $this->periodsTab()->mountAction(TestAction::make('delete')->table($this->period));
+        MembershipModel::query()->findOrFail($this->period->id)->update(['notes' => 'No borrar']);
+
+        $dialog->callMountedAction()->assertNotified('La cuota ha cambiado');
+
+        $this->assertTrue(MembershipModel::query()->whereKey($this->period->id)->exists());
+    }
+
+    // What is compared is what the open dialog read, and nothing else
+
+    public function test_a_second_dialog_of_the_same_tab_compares_its_own_fee(): void
+    {
+        $first = $this->createFee($this->period, paidAt: null);
+        $second = $this->createFee($this->period, amount: '45.00', paidAt: null);
+        $tab = $this->feesTab()->mountAction(TestAction::make('edit')->table($first))->unmountAction();
+        $this->fees()->delete($first->id);
+
+        $tab->callAction(TestAction::make('edit')->table($second), data: ['notes' => 'La segunda'])->assertHasNoFormErrors();
+        $this->assertSame('La segunda', $second->refresh()->notes);
+
+        // Nor does a new fee ask for the one read before
+        $tab->mountAction(TestAction::make('edit')->table($second))->unmountAction();
+        $this->fees()->delete($second->id);
+        $tab->callAction(TestAction::make('create')->table(), data: [
+            'membership_id' => $this->period->id,
+            'amount' => '10',
+            'currency' => 'EUR',
+            'due_date' => '2027-01-31',
+        ])->assertHasNoFormErrors();
+        $this->assertSame('10.00', MembershipFeeModel::query()->sole()->amount);
+    }
+
+    public function test_correcting_a_field_keeps_what_was_read(): void
+    {
+        $fee = $this->createFee($this->period, paidAt: null);
+        $other = $this->createFee($this->period, paidAt: null);
+
+        $this->feesTab()->mountAction(TestAction::make('edit')->table($fee))
+            ->fillForm(['amount' => ''])->callMountedAction()->assertHasFormErrors(['amount'])
+            ->fillForm(['amount' => '40'])->callMountedAction()->assertHasNoFormErrors();
+        $this->assertSame('40.00', $fee->refresh()->amount);
+
+        $dialog = $this->feesTab()->mountAction(TestAction::make('edit')->table($other))
+            ->fillForm(['amount' => ''])->callMountedAction()->assertHasFormErrors(['amount']);
+        $this->fees()->recordPayment(new RecordPaymentDTO($other->id, 'card', 'TR-9', '2027-01-15'));
+        $dialog->fillForm(['amount' => '40'])->callMountedAction()->assertNotified('El pago ha cambiado');
+
+        $this->assertSame('30.00', $other->refresh()->amount);
+        $this->assertSame(PaymentMethod::Card, $other->payment_method);
+    }
+
+    #[DataProvider('whatTheServerKeeps')]
+    public function test_the_browser_cannot_change_what_was_read(string $property): void
+    {
+        $fee = $this->createFee($this->period);
+        $dialog = $this->feesTab()->mountAction(TestAction::make('edit')->table($fee));
+
+        $this->expectException(CannotUpdateLockedPropertyException::class);
+
+        $dialog->set($property, 'forged');
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function whatTheServerKeeps(): iterable
+    {
+        yield 'fingerprint' => ['read'];
+        yield 'record' => ['readId'];
+        yield 'description' => ['shown'];
+    }
+
+    /**
+     * The description of the open dialog, with plain spaces.
+     *
+     * @param  Testable<FeesRelationManager>  $dialog
+     */
+    private function shownIn(Testable $dialog): string
+    {
+        $description = $dialog->instance()->getMountedAction()?->getModalDescription();
+        $this->assertIsString($description);
+
+        return str_replace("\u{A0}", ' ', $description);
     }
 
     /** By card on 15 January, through another request */

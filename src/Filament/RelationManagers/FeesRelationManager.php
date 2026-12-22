@@ -27,6 +27,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Number;
 use Livewire\Attributes\Locked;
 use Modules\Memberships\Application\DTOs\RecordPaymentDTO;
 use Modules\Memberships\Application\Services\MembershipFeeServiceInterface;
@@ -35,6 +36,7 @@ use Modules\Memberships\Domain\Exceptions\ChangedMeanwhileException;
 use Modules\Memberships\Domain\Exceptions\MembershipFeeNotFoundException;
 use Modules\Memberships\Domain\Exceptions\PaymentNotRecordedException;
 use Modules\Memberships\Domain\ValueObjects\Money;
+use Modules\Memberships\Filament\Concerns\RefusesStaleDialogs;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\FeeStructureModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipFeeModel;
@@ -48,6 +50,8 @@ use Modules\Memberships\Infrastructure\Services\CalendarDate;
  */
 class FeesRelationManager extends RelationManager
 {
+    use RefusesStaleDialogs;
+
     protected static string $relationship = 'fees';
 
     private const string PAID = 'paid';
@@ -56,9 +60,14 @@ class FeesRelationManager extends RelationManager
 
     private const string OVERDUE = 'overdue';
 
-    /** Fingerprint of the record the open dialog shows, to refuse saving over what somebody else did */
+    /** The fee as the open dialog found it: what whoever charges or deletes it decides on */
     #[Locked]
-    public ?string $read = null;
+    public ?string $shown = null;
+
+    protected function refusalTexts(): string
+    {
+        return 'memberships::memberships.relation_managers.fees.refused';
+    }
 
     /**
      * The memberships and payments of a deleted member can be read, not changed.
@@ -215,7 +224,8 @@ class FeesRelationManager extends RelationManager
                     ->authorize('update')
                     ->modalHeading(__('memberships::memberships.relation_managers.fees.record_payment'))
                     ->schema($this->paymentFields())
-                    ->beforeFormFilled($this->rememberWhatIsRead(...))
+                    ->modalDescription(fn (): ?string => $this->shown)
+                    ->beforeFormFilled($this->rememberWhatIsShown(...))
                     ->action(function (MembershipFeeModel $record, array $data, MembershipFeeServiceInterface $fees, Action $action): void {
                         try {
                             $fees->recordPayment($this->paymentFrom($record->id, $data), $this->read);
@@ -263,7 +273,14 @@ class FeesRelationManager extends RelationManager
 
                     // Irreversible: confirmed twice, the second time with a box that says so
                     DeleteAction::make()
-                        ->beforeFormFilled($this->rememberWhatIsRead(...))
+                        ->modalDescription(fn (): ?string => $this->shown)
+                        ->beforeFormFilled(function (MembershipFeeModel $record): void {
+                            $this->rememberWhatIsShown($record);
+
+                            if ($record->paid_at !== null) {
+                                $this->shown .= '. '.__('memberships::memberships.relation_managers.fees.shown.delete_paid');
+                            }
+                        })
                         ->using(function (MembershipFeeModel $record, MembershipFeeServiceInterface $fees, DeleteAction $action): bool {
                             try {
                                 $fees->delete($record->id, $this->read);
@@ -414,9 +431,29 @@ class FeesRelationManager extends RelationManager
         });
     }
 
-    private function rememberWhatIsRead(MembershipFeeModel $record): void
+    /**
+     * The table may be older than the dialog, so the dialog says which fee it is and how it is now:
+     * «30,00 € · Año natural 2027 · Pagado el 15/01/2027».
+     */
+    private function rememberWhatIsShown(MembershipFeeModel $record): void
     {
-        $this->read = $record->fingerprint();
+        $this->rememberWhatIsRead($record);
+        $this->shown = $this->describe($record);
+    }
+
+    private function describe(MembershipFeeModel $fee): string
+    {
+        $amount = preg_match('/\A[A-Za-z]{3}\z/', $fee->currency) === 1
+            ? (string) Number::currency((float) $fee->amount, $fee->currency, app()->getLocale())
+            : Number::format((float) $fee->amount, precision: 2, locale: app()->getLocale()).' '.$fee->currency;
+        $status = $this->paymentStatus($fee);
+        $day = $fee->paid_at === null ? $fee->due_date : app(TimezoneServiceInterface::class)->toDisplay($fee->paid_at);
+
+        return implode(' · ', [
+            $amount,
+            $fee->membership->period_type->label().' '.$this->years($fee->membership),
+            __('memberships::memberships.relation_managers.fees.shown.'.$status, ['day' => $day->format('d/m/Y')]),
+        ]);
     }
 
     private function isRecordingPaymentOf(MembershipFeeModel $fee): bool
@@ -424,17 +461,6 @@ class FeesRelationManager extends RelationManager
         $mounted = $this->mountedActions[0] ?? [];
 
         return ($mounted['name'] ?? null) === 'recordPayment' && ($mounted['context']['recordKey'] ?? null) === $fee->id;
-    }
-
-    /** Why nothing was saved */
-    private function tell(string $reason): void
-    {
-        Notification::make()
-            ->title(__("memberships::memberships.relation_managers.fees.refused.{$reason}.title"))
-            ->body(__("memberships::memberships.relation_managers.fees.refused.{$reason}.body"))
-            ->danger()
-            ->persistent()
-            ->send();
     }
 
     /**
@@ -466,10 +492,15 @@ class FeesRelationManager extends RelationManager
      */
     private function shortMembershipLabel(MembershipModel $membership): string
     {
+        return $membership->period_type->label().' · '.$this->years($membership);
+    }
+
+    private function years(MembershipModel $membership): string
+    {
         $start = $membership->start_date->format('Y');
         $end = $membership->end_date->format('Y');
 
-        return $membership->period_type->label().' · '.($start === $end ? $start : $start.'–'.$end);
+        return $start === $end ? $start : $start.'–'.$end;
     }
 
     private function membershipLabel(MembershipModel $membership): string

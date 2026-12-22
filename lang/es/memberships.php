@@ -331,6 +331,10 @@ return [
                     'title' => 'La cuota ha cambiado',
                     'body' => 'Alguien la ha cambiado mientras tenías la ventana abierta y no se ha guardado nada. Cierra la ventana y vuelve a abrirla para ver cómo está.',
                 ],
+                'changed_not_deleted' => [
+                    'title' => 'La cuota ha cambiado',
+                    'body' => 'Alguien la ha cambiado mientras tenías la ventana abierta y no se ha borrado. Mira cómo está antes de borrarla.',
+                ],
             ],
         ],
         'fees' => [
@@ -339,6 +343,12 @@ return [
             'edit' => 'Editar pago',
             'record_payment' => 'Registrar pago',
             'payment_recorded' => 'Pago registrado',
+            'shown' => [
+                'paid' => 'Pagado el :day',
+                'pending' => 'Pendiente, vence el :day',
+                'overdue' => 'Venció el :day',
+                'delete_paid' => 'Este pago está cobrado: al borrarlo se anula el cobro.',
+            ],
             'refused' => [
                 'gone' => [
                     'title' => 'El pago ya no existe',

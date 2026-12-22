@@ -331,6 +331,10 @@ return [
                     'title' => 'The membership has changed',
                     'body' => 'Somebody changed it while you had the window open, and nothing was saved. Close the window and open it again to see how it is.',
                 ],
+                'changed_not_deleted' => [
+                    'title' => 'The membership has changed',
+                    'body' => 'Somebody changed it while you had the window open, and it was not deleted. See how it is before deleting it.',
+                ],
             ],
         ],
         'fees' => [
@@ -339,6 +343,12 @@ return [
             'edit' => 'Edit payment',
             'record_payment' => 'Record payment',
             'payment_recorded' => 'Payment recorded',
+            'shown' => [
+                'paid' => 'Paid on :day',
+                'pending' => 'Pending, due on :day',
+                'overdue' => 'Overdue, due on :day',
+                'delete_paid' => 'This payment has been collected: deleting it annuls it.',
+            ],
             'refused' => [
                 'gone' => [
                     'title' => 'The payment no longer exists',
