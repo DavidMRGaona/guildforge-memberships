@@ -303,10 +303,31 @@ return [
         ],
         'default_moved_title' => 'Default fee changed',
         'default_moved' => 'The :amount fee valid from :date is no longer the default for ":member_type" in ":period_type".',
+        'refused' => [
+            'gone' => [
+                'title' => 'The fee structure no longer exists',
+                'body' => 'Somebody deleted it in the meantime. Nothing was saved.',
+            ],
+            'changed' => [
+                'title' => 'The fee structure has changed',
+                'body' => 'Somebody changed it since you opened it, and nothing was saved. Copy what you need and reload the page to see how it is.',
+            ],
+        ],
         'sections' => [
             'fee_data' => 'Fee data',
             'validity' => 'Validity',
             'additional' => 'Additional information',
+        ],
+    ],
+
+    'member_refused' => [
+        'gone' => [
+            'title' => 'The member is deleted',
+            'body' => 'Somebody deleted this member in the meantime. Nothing was saved.',
+        ],
+        'changed' => [
+            'title' => 'The member has changed',
+            'body' => 'Somebody changed the record since you opened it, and nothing was saved. Copy what you need and reload the page to see how it is.',
         ],
     ],
 

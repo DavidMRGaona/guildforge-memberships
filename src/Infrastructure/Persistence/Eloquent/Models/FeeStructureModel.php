@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Modules\Memberships\Domain\Enums\MembershipPeriodType;
 use Modules\Memberships\Domain\Enums\MemberType;
+use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\Concerns\TellsWhetherItChanged;
 
 /**
  * @property string $id
@@ -30,6 +31,7 @@ final class FeeStructureModel extends Model
 {
     use HasUuids;
     use StoresInstantsInStorageTimezone;
+    use TellsWhetherItChanged;
 
     protected $table = 'memberships_fee_structures';
 

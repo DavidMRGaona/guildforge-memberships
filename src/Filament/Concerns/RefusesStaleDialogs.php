@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Modules\Memberships\Filament\Concerns;
 
-use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Support\Components\Attributes\Exposed;
 use Livewire\Attributes\Locked;
@@ -19,6 +18,8 @@ use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipMod
  */
 trait RefusesStaleDialogs
 {
+    use TellsWhyNothingWasSaved;
+
     /** Fingerprint of the record the open dialog shows; the browser cannot change it */
     #[Locked]
     public ?string $read = null;
@@ -26,9 +27,6 @@ trait RefusesStaleDialogs
     /** That record */
     #[Locked]
     public ?string $readId = null;
-
-    /** The texts of what is refused, by reason: `<key>.<reason>.title` and `.body` */
-    abstract protected function refusalTexts(): string;
 
     protected function rememberWhatIsRead(MembershipFeeModel|MembershipModel $record): void
     {
@@ -68,16 +66,5 @@ trait RefusesStaleDialogs
         }
 
         return parent::callMountedAction($arguments);
-    }
-
-    /** Why nothing was saved */
-    protected function tell(string $reason): void
-    {
-        Notification::make()
-            ->title(__("{$this->refusalTexts()}.{$reason}.title"))
-            ->body(__("{$this->refusalTexts()}.{$reason}.body"))
-            ->danger()
-            ->persistent()
-            ->send();
     }
 }

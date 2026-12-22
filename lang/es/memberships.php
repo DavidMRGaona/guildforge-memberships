@@ -303,10 +303,31 @@ return [
         ],
         'default_moved_title' => 'Tarifa por defecto cambiada',
         'default_moved' => 'La tarifa de :amount válida desde el :date ha dejado de ser la tarifa por defecto de ":member_type" en ":period_type".',
+        'refused' => [
+            'gone' => [
+                'title' => 'La tarifa ya no existe',
+                'body' => 'Alguien la ha borrado mientras tanto. No se ha guardado nada.',
+            ],
+            'changed' => [
+                'title' => 'La tarifa ha cambiado',
+                'body' => 'Alguien la ha cambiado desde que la abriste y no se ha guardado nada. Copia lo que necesites y recarga la página para ver cómo está.',
+            ],
+        ],
         'sections' => [
             'fee_data' => 'Datos de la tarifa',
             'validity' => 'Validez',
             'additional' => 'Información adicional',
+        ],
+    ],
+
+    'member_refused' => [
+        'gone' => [
+            'title' => 'La ficha está borrada',
+            'body' => 'Alguien ha borrado a este socio mientras tanto. No se ha guardado nada.',
+        ],
+        'changed' => [
+            'title' => 'La ficha ha cambiado',
+            'body' => 'Alguien la ha cambiado desde que la abriste y no se ha guardado nada. Copia lo que necesites y recarga la página para ver cómo está.',
         ],
     ],
 

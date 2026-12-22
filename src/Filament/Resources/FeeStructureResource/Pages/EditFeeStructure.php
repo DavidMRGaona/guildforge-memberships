@@ -7,6 +7,7 @@ namespace Modules\Memberships\Filament\Resources\FeeStructureResource\Pages;
 use App\Filament\Concerns\HasKnowledgeGuideAction;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
+use Modules\Memberships\Filament\Concerns\RefusesStaleRecord;
 use Modules\Memberships\Filament\Resources\FeeStructureResource;
 use Modules\Memberships\Filament\Resources\FeeStructureResource\Concerns\AnnouncesTheMovedDefault;
 
@@ -14,6 +15,7 @@ class EditFeeStructure extends EditRecord
 {
     use AnnouncesTheMovedDefault;
     use HasKnowledgeGuideAction;
+    use RefusesStaleRecord;
 
     protected static string $resource = FeeStructureResource::class;
 
@@ -28,6 +30,24 @@ class EditFeeStructure extends EditRecord
             DeleteAction::make(),
             $this->knowledgeGuideAction('memberships.panel.fee-structures'),
         ]);
+    }
+
+    protected function refusalTexts(): string
+    {
+        return 'memberships::memberships.fee_structure.refused';
+    }
+
+    /**
+     * One deleted before the request answers 404, before any hook: the panel would only say that
+     * something failed.
+     */
+    protected function setUpErrorNotifications(): void
+    {
+        $this->registerErrorNotification(
+            __($this->refusalTexts().'.gone.title'),
+            __($this->refusalTexts().'.gone.body'),
+            404,
+        );
     }
 
     /**
