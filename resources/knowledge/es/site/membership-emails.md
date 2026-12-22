@@ -13,7 +13,7 @@ conditions:
 ---
 La asociación puede avisarte por correo de lo que pasa con tu cuota. Los correos llegan al email de tu cuenta, y todos traen el botón **Ver tu situación de socio**, que abre la pestaña **Socio** de Ajustes de la cuenta: ahí ves tu membresía, lo que tienes pendiente de pago y tu último pago. Los mismos avisos salen en la campana de la web y llevan a la misma pestaña.
 
-Puedes elegir cuáles recibes en la pestaña **Avisos** de Ajustes de la cuenta. El aviso de que tu membresía está a punto de expirar es optativo; los de cuota expirada y pago pendiente son obligatorios y no se pueden apagar, porque te cuentan que tu cuota ha cambiado o te piden que pagues.
+Puedes elegir cuáles recibes en la pestaña **Avisos** de Ajustes de la cuenta. El aviso de que tu membresía está a punto de expirar es optativo. Los de cuota expirada y pago pendiente son obligatorios y no se pueden apagar, porque te cuentan que tu cuota ha cambiado o te piden que pagues.
 
 ## Tu membresía está a punto de expirar
 

@@ -302,7 +302,7 @@ return [
             'proration_rules' => 'Reglas de prorrateo',
         ],
         'default_moved_title' => 'Tarifa por defecto cambiada',
-        'default_moved' => 'La tarifa de :amount válida desde el :date ha dejado de ser la tarifa por defecto de «:member_type» en «:period_type».',
+        'default_moved' => 'La tarifa de :amount válida desde el :date ha dejado de ser la tarifa por defecto de ":member_type" en ":period_type".',
         'sections' => [
             'fee_data' => 'Datos de la tarifa',
             'validity' => 'Validez',
@@ -485,7 +485,7 @@ return [
             'file_help' => 'Un .csv o .xlsx de 2 MB como máximo y 1000 filas como mucho, con una fila de cabeceras. Solo Nombre y Apellidos son obligatorios.',
             'file_too_large' => 'El fichero no puede ocupar más de 2 MB.',
             'link_by_email' => 'Vincular por email con cuentas verificadas',
-            'link_by_email_help' => 'Cada socio nuevo se vincula a la única cuenta activa y verificada con su email que no tenga ya una ficha. Si la cuenta recibe el rol de socio, se activan también sus roles que exigen ser socio; si alguno exige doble factor y la cuenta no lo tiene, esa persona recibe un aviso para activarlo.',
+            'link_by_email_help' => 'Cada socio nuevo se vincula a la única cuenta activa y verificada con su email que no tenga ya una ficha. Si la cuenta recibe el rol de socio, se activan también sus roles que exigen ser socio. Si alguno exige doble factor y la cuenta no lo tiene, esa persona recibe un aviso para activarlo.',
         ],
         'template' => [
             'label' => 'Descargar la plantilla',
@@ -500,7 +500,7 @@ return [
             'duplicate' => '{1} :count ya existe y se saltará|[2,*] :count ya existen y se saltarán',
             'invalid' => '{1} :count fila tiene errores|[2,*] :count filas tienen errores',
             'linked' => '{1} :count se vinculará a una cuenta|[2,*] :count se vincularán a una cuenta',
-            'ready' => 'Pulsa «Importar» para crearlos.',
+            'ready' => 'Pulsa "Importar" para crearlos.',
             'blocked_by_errors' => 'No se importará nada mientras haya filas con errores. Corrígelas en el fichero y vuelve a subirlo.',
             'nothing_new' => 'No hay ningún socio nuevo que importar.',
             'too_many_rows' => 'El fichero tiene más de :max filas. Divídelo en varios.',
