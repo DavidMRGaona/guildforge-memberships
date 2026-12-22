@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
 use Modules\Memberships\Application\Services\MemberNumberGeneratorInterface;
 use Modules\Memberships\Domain\Enums\MemberStatus;
 use Modules\Memberships\Domain\Enums\MemberType;
+use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\Concerns\TellsWhetherItChanged;
 
 /**
  * @property string $id
@@ -45,6 +46,7 @@ final class MemberModel extends Model
     use HasUuids;
     use SoftDeletes;
     use StoresInstantsInStorageTimezone;
+    use TellsWhetherItChanged;
 
     protected $table = 'memberships_members';
 

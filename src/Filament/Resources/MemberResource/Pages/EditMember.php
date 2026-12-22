@@ -10,6 +10,7 @@ use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\RestoreAction;
 use Filament\Resources\Pages\EditRecord;
+use Modules\Memberships\Filament\Concerns\RefusesStaleRecord;
 use Modules\Memberships\Filament\RelationManagers\FeesRelationManager;
 use Modules\Memberships\Filament\RelationManagers\MembershipsRelationManager;
 use Modules\Memberships\Filament\Resources\MemberResource;
@@ -18,6 +19,7 @@ use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 class EditMember extends EditRecord
 {
     use HasKnowledgeGuideAction;
+    use RefusesStaleRecord;
 
     protected static string $resource = MemberResource::class;
 
@@ -53,14 +55,9 @@ class EditMember extends EditRecord
         return $this->isDeleted() ? [] : parent::getFormActions();
     }
 
-    /**
-     * A deleted member is not saved, whatever a forged request sends.
-     */
-    protected function beforeSave(): void
+    protected function refusalTexts(): string
     {
-        if ($this->isDeleted()) {
-            $this->halt();
-        }
+        return 'memberships::memberships.member_refused';
     }
 
     private function isDeleted(): bool

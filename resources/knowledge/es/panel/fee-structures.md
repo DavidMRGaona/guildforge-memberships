@@ -56,6 +56,8 @@ Esa tarifa puede no ser la marcada **Por defecto**: la marca solo decide el impo
 - **El importe no se acepta**: usa punto para los decimales y como mucho dos, por ejemplo "25.50".
 - **"Válido hasta" no se acepta**: tiene que ser posterior a **Válido desde**.
 - **La moneda no se acepta**: escribe un código de tres letras, sin números ni acentos, por ejemplo "EUR".
+- **La tarifa ha cambiado**: otra persona la ha cambiado desde que la abriste, o le ha pasado la marca **Por defecto** a otra, y no se ha guardado nada para no deshacer lo suyo. Lo que has escrito sigue ahí: cópialo si lo necesitas, recarga la página y vuelve a hacer tu cambio.
+- **La tarifa ya no existe**: otra persona la ha borrado mientras la tenías abierta.
 
 [[action:filament.admin.resources.fee-structures.index|Ver las tarifas]]
 [[action:filament.admin.resources.fee-structures.create|Crear una tarifa|if=memberships:fee_structures.create]]

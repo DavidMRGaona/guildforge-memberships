@@ -109,6 +109,8 @@ La importación no envía correos de bienvenida ni de cuotas: solo el aviso de d
 
 - **No encuentras la cuenta en Usuario vinculado**: busca por el nombre de la cuenta, no por el email. La persona tiene que haberse registrado antes.
 - **Importar no se puede pulsar**: la vista previa dice por qué. Corrige en el fichero las filas con errores, deja una sola cabecera por columna o divide un fichero de más de 1000 filas, y vuelve a subirlo.
+- **La ficha ha cambiado**: otra persona ha guardado cambios desde que la abriste, y no se ha guardado nada para no deshacer lo suyo. Lo que has escrito sigue ahí: cópialo si lo necesitas, recarga la página y vuelve a hacer tu cambio.
+- **La ficha está borrada**: otra persona ha borrado a ese socio mientras tenías su ficha abierta. Si ha sido un error, puedes restaurarlo.
 - **"Hay otra importación en marcha"**: alguien está importando a la vez. Espera un momento y vuelve a subir el fichero.
 - **La cuenta no recibe el rol {{association_role}}**: comprueba que la ficha está en **Activo**, que tiene una cuota **Activa** en vigor (o es de un tipo permanente) y que la asignación automática está activada en la configuración del módulo.
 
