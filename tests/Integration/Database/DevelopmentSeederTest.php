@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Modules\Memberships\Tests\Integration\Database;
 
+use App\Application\Authorization\Services\AssociationMembershipServiceInterface;
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
@@ -63,6 +66,27 @@ final class DevelopmentSeederTest extends ModuleTestCase
 
         $this->assertSame($counts, $this->counts());
         $this->assertGreaterThan(0, $counts[1]);
+    }
+
+    /**
+     * The core's seeders silence every model event while they run, the ones that number a member and
+     * give the role included (memberships#125).
+     */
+    public function test_run_by_the_core_with_the_events_silenced_it_seeds_the_same_numbers_and_roles(): void
+    {
+        $this->app['env'] = 'local';
+        config()->set('modules.settings.memberships.enable_role_assignment', true);
+
+        Model::withoutEvents(fn () => $this->runSeeder());
+
+        $this->assertCount(4, array_filter(MemberModel::pluck('member_number')->unique()->all()));
+
+        $role = app(AssociationMembershipServiceInterface::class)->roleName();
+        $holders = UserModel::whereHas('roles', fn (Builder $query): Builder => $query->where('name', $role))->pluck('email')->all();
+        $this->assertEqualsCanonicalizing(
+            ['john.doe@example.local', 'jane.doe@example.local', 'richard.roe@example.local', 'mary.major@example.local'],
+            $holders,
+        );
     }
 
     /**
