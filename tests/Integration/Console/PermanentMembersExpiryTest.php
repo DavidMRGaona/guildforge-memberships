@@ -149,9 +149,11 @@ final class PermanentMembersExpiryTest extends ModuleTestCase
         $memberships = $this->app->make(MembershipRepositoryInterface::class);
         $fees = $this->app->make(MembershipFeeRepositoryInterface::class);
 
+        // Blocked like whoever left (memberships#122), whatever the types left out
         $this->assertSame([], $memberships->getExpiringMemberships(30, [MemberType::Honorary]));
-        $this->assertCount(1, $memberships->getExpiringMemberships(30));
+        $this->assertSame([], $memberships->getExpiringMemberships(30));
         $this->assertSame(0, $fees->countUnpaid([MemberType::Honorary]));
+        $this->assertSame(0, $fees->countUnpaid());
     }
 
     private function processExpired(): void

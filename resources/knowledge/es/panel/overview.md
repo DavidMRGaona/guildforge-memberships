@@ -10,7 +10,7 @@ keywords: [socios, socio, socia, ficha, fichas, cuota, cuotas, membresía, membr
 related: [memberships.panel.manage-members, memberships.panel.memberships, memberships.panel.fee-structures, memberships.panel.expiry-and-notices, memberships.panel.member-role, core.panel.roles-and-permissions]
 conditions:
   permissions:
-    any: ['memberships:members.view_any', 'memberships:fee_structures.view_any', 'memberships:settings.manage']
+    any: ['memberships:members.view_any', 'memberships:members.view_blocked', 'memberships:fee_structures.view_any', 'memberships:settings.manage']
 ---
 El módulo de socios lleva el registro de las personas asociadas a {{site_name}}: sus datos, sus cuotas y las tarifas. Esta guía explica las piezas y cómo encajan. Las demás guías de socios entran en el detalle de cada tarea.
 
@@ -31,9 +31,11 @@ El módulo de socios lleva el registro de las personas asociadas a {{site_name}}
 | Estado | Qué significa |
 |---|---|
 | **Activo** | Es socio de pleno derecho. Es el único estado que da el rol de socio. |
-| **Inactivo** | Ha dejado la asociación, o la ficha está parada. |
-| **Suspendido** | Tiene la pertenencia suspendida. Pierde el rol de socio aunque tenga una cuota activa. |
-| **Expulsado** | Ha sido expulsado. Pierde el rol de socio. |
+| **Inactivo** | Ha dejado la asociación. Su ficha está bloqueada. |
+| **Suspendido** | Sigue siendo socio, con la pertenencia suspendida. Pierde el rol de socio aunque tenga una cuota activa. |
+| **Expulsado** | Ha sido expulsado. Su ficha está bloqueada. |
+
+Una ficha bloqueada, o borrada, sale de las listas, del escritorio y de los correos, y solo la ve quien tiene el permiso **Ver fichas bloqueadas**. Al terminar el plazo de conservación de los exsocios, que se elige en **Privacidad**, se anonimiza y solo quedan sus cuotas y pagos. Cómo dar de baja a alguien y cómo recuperarlo está en la guía "Dar de alta y editar socios".
 
 ## Estados de una cuota
 
@@ -58,7 +60,8 @@ Ninguno de estos permisos se concede solo, tampoco al rol de edición: se dan a 
 | **Ver socio** | Abrir la ficha de un socio en modo lectura |
 | **Crear socio** | Dar de alta socios |
 | **Editar socio** | Cambiar fichas y gestionar sus cuotas |
-| **Eliminar socio** | Borrar socios |
+| **Eliminar socio** | Borrar socios y, junto con **Ver fichas bloqueadas**, restaurarlos |
+| **Ver fichas bloqueadas** | Ver las fichas de quien ha dejado la asociación y reactivarlas. También necesita **Ver listado de socios** |
 | **Importar socios** | Dar de alta socios en bloque desde un `.csv` o `.xlsx`, con su cuota actual, y vincularlos por email con sus cuentas. Se usa desde la lista, así que también necesita **Ver listado de socios**. Cómo se hace está en **Importar socios**, dentro de la guía "Dar de alta y editar socios" |
 | **Ver listado de tarifas** y **Ver tarifa** | Ver las tarifas |
 | **Crear tarifa**, **Editar tarifa** y **Eliminar tarifa** | Cambiar las tarifas |
@@ -70,7 +73,7 @@ Ninguno de estos permisos se concede solo, tampoco al rol de edición: se dan a 
 
 - En el menú lateral, el grupo **Asociación** tiene **Socios**, y **Tarifas** aparece debajo de **Socios**. Los ajustes están en **Sistema** → **Configuración** → **Socios**.
 - Dentro de un socio, las pestañas **Datos del socio**, **Cuotas** y **Pagos**.
-- En el escritorio, los resúmenes **Total de socios**, **Socios activos**, **Con cuota activa** y **Pagos pendientes**, y las tablas **Cuotas próximas a expirar** y **Cuotas vencidas sin pagar**.
+- En el escritorio, los resúmenes **Total de socios**, **Socios activos**, **Con cuota activa** y **Pagos pendientes**, y las tablas **Cuotas próximas a expirar** y **Cuotas vencidas sin pagar**. Ninguno cuenta las fichas bloqueadas.
 
 
 [[action:filament.admin.resources.members.index|Ver los socios|if=memberships:members.view_any]]

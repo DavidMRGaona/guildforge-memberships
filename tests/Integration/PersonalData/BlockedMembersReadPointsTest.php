@@ -141,20 +141,20 @@ final class BlockedMembersReadPointsTest extends ModuleTestCase
         $this->assertNull($member->left_on);
 
         $member->update(['status' => 'inactive']);
-        $this->assertSame('2026-12-10', $this->stored($member)->left_on?->toDateString());
+        $this->assertSame('2026-12-10', $this->dayLeft($member));
 
         $this->travelTo(CarbonImmutable::parse('2026-12-20T12:00:00+01:00'));
         $member->update(['status' => 'expelled']);
-        $this->assertSame('2026-12-10', $this->stored($member)->left_on?->toDateString(), 'They had left already');
+        $this->assertSame('2026-12-10', $this->dayLeft($member), 'They had left already');
 
         $member->update(['status' => 'active']);
-        $this->assertNull($this->stored($member)->left_on);
+        $this->assertNull($this->dayLeft($member));
 
         $member->delete();
-        $this->assertSame('2026-12-20', $this->stored($member)->left_on?->toDateString());
+        $this->assertSame('2026-12-20', $this->dayLeft($member));
 
         $member->restore();
-        $this->assertNull($this->stored($member)->left_on);
+        $this->assertNull($this->dayLeft($member));
     }
 
     public function test_writing_on_one_that_left_before_the_day_was_kept_does_not_start_its_period_again(): void
@@ -164,7 +164,7 @@ final class BlockedMembersReadPointsTest extends ModuleTestCase
 
         $this->stored($member)->update(['notes' => 'x']);
 
-        $this->assertSame('2022-03-04', $this->stored($member)->left_on?->toDateString());
+        $this->assertSame('2022-03-04', $this->dayLeft($member));
     }
 
     public function test_coming_back_brings_the_whole_history(): void
@@ -251,6 +251,11 @@ final class BlockedMembersReadPointsTest extends ModuleTestCase
         $this->assertSame(['Cuota de socio', null], [$source->describe([$feeId], $sees)[$feeId]->title, $source->describe([$feeId], $sees)[$feeId]->url]);
         $this->assertSame('Lucía Prado', $source->describe([$feeId], $seesBlocked)[$feeId]->title);
         $this->assertStringContainsString($member->id, (string) $source->describe([$feeId], $seesBlocked)[$feeId]->url);
+    }
+
+    private function dayLeft(MemberModel $member): ?string
+    {
+        return $this->stored($member)->left_on?->toDateString();
     }
 
     private function leave(MemberModel $member, string $way): void

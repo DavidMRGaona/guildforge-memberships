@@ -5,15 +5,16 @@ declare(strict_types=1);
 namespace Modules\Memberships\Filament\Concerns;
 
 use Filament\Actions\Action;
-use Filament\Resources\Pages\CreateRecord;
-use Filament\Resources\Pages\EditRecord;
+use Filament\Resources\Pages\Page;
 use Modules\Memberships\Domain\Enums\MemberStatus;
 
 /**
  * Saying that a member left blocks their record and starts its retention period (memberships#122), so
- * a dialog says so first. It is asked on the server, once the form is valid, whatever saved it.
+ * a dialog says so first, when creating a record and when editing it. It is asked on the server, once the form is valid, whatever saved it.
  *
- * @phpstan-require-extends CreateRecord|EditRecord
+ * @property array<string, mixed>|null $data the form's
+ *
+ * @phpstan-require-extends Page
  */
 trait ConfirmsLeaving
 {

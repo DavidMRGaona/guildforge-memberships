@@ -7,7 +7,11 @@ namespace Modules\Memberships\Tests\Feature\Filament;
 use App\Application\Privacy\Services\RetentionPolicyInterface;
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
 use Filament\Actions\Testing\TestAction;
+use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+use Livewire\Component;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Modules\Memberships\Domain\Enums\MemberStatus;
 use Modules\Memberships\Filament\RelationManagers\FeesRelationManager;
@@ -59,7 +63,7 @@ final class BlockedMembersPanelTest extends ModuleTestCase
             ->assertCanNotSeeTableRecords([$left])
             ->searchTable('Prado')
             ->assertCanNotSeeTableRecords([$left]);
-        $this->assertFalse($list->instance()->getTable()->getFilter('blocked')?->isVisible() ?? false);
+        $this->assertFalse($this->tableOf($list)->getFilter('blocked')?->isVisible() ?? false);
 
         // A forged filter finds nothing either
         Livewire::test(ListMembers::class)
@@ -144,8 +148,10 @@ final class BlockedMembersPanelTest extends ModuleTestCase
 
         foreach ([MembershipsRelationManager::class, FeesRelationManager::class] as $manager) {
             $tab = Livewire::test($manager, ['ownerRecord' => $left, 'pageClass' => EditMember::class]);
-            $this->assertTrue($tab->instance()->isReadOnly());
-            $this->assertCount(1, $tab->instance()->getTableRecords());
+            $instance = $tab->instance();
+            $this->assertInstanceOf(RelationManager::class, $instance);
+            $this->assertTrue($instance->isReadOnly());
+            $this->assertSame(1, $instance->getAllTableRecordsCount());
         }
     }
 
@@ -171,11 +177,11 @@ final class BlockedMembersPanelTest extends ModuleTestCase
         $this->stored($left)->forceFill(['anonymized_at' => now()])->saveQuietly();
         $this->actingAsPanelAdmin();
 
-        $page = Livewire::test(EditMember::class, ['record' => $left->getRouteKey()])
+        Livewire::test(EditMember::class, ['record' => $left->getRouteKey()])
+            ->assertOk()
             ->assertActionHidden('reactivate')
             ->assertActionHidden('restore');
-        $this->assertFalse($page->instance()->getRecord()->getAttribute('anonymized_at') === null);
-        $this->assertFalse(Livewire::test(ListMembers::class)->filterTable('blocked', true)->instance()->getTable()->isRecordSelectable($this->stored($left)));
+        $this->assertFalse($this->tableOf(Livewire::test(ListMembers::class)->filterTable('blocked', true))->isRecordSelectable($this->stored($left)));
     }
 
     public function test_marking_a_member_as_left_blocks_the_record_with_the_day_given(): void
@@ -271,10 +277,21 @@ final class BlockedMembersPanelTest extends ModuleTestCase
     public function test_the_status_filter_offers_only_who_belongs(): void
     {
         $this->actingAsPanelAdmin();
-        $filter = Livewire::test(ListMembers::class)->instance()->getTable()->getFilter('status');
+        $filter = $this->tableOf(Livewire::test(ListMembers::class))->getFilter('status');
 
         $this->assertInstanceOf(SelectFilter::class, $filter);
         $this->assertSame(['active', 'suspended'], array_keys($filter->getOptions()));
+    }
+
+    /**
+     * @param  Testable<covariant Component>  $list
+     */
+    private function tableOf(Testable $list): Table
+    {
+        $page = $list->instance();
+        $this->assertInstanceOf(ListMembers::class, $page);
+
+        return $page->getTable();
     }
 
     /**

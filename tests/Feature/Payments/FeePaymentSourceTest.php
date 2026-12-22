@@ -253,14 +253,15 @@ final class FeePaymentSourceTest extends PaymentSourceTestCase
         $this->assertSame($ids, array_map(static fn (PaymentDTO $payment): string => $payment->id, [...$first->payments, ...$rest->payments]));
     }
 
-    public function test_a_deleted_member_keeps_their_payments_and_name(): void
+    public function test_a_deleted_member_keeps_their_payments_and_their_name_is_for_who_sees_blocked_records(): void
     {
         $fee = $this->createFee($this->period);
         $this->member->delete();
 
         $this->assertInstanceOf(PaymentDTO::class, $this->paymentSource()->payment($fee->id));
         $this->assertSame([$fee->id], $this->historySince('2027-01-01'));
-        $this->assertSame('Ana Pérez', $this->describe($fee, $this->viewerWhoSeesPayers())['title']);
+        $this->assertSame(['title' => 'Cuota de socio', 'url' => null], $this->describe($fee, $this->viewerWhoSeesPayers()));
+        $this->assertSame('Ana Pérez', $this->describe($fee, $this->editorWithPermissions([self::SEE_MEMBERS, 'memberships:members.view_blocked']))['title']);
     }
 
     public function test_only_who_may_see_members_gets_the_name(): void
