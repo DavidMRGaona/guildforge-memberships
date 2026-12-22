@@ -69,7 +69,7 @@ return [
         'left_on' => 'Leaving date',
         'left_on_help' => 'If you leave it empty, today is saved. The retention period counts from it.',
         'left_on_before_joining' => 'The leaving date cannot be before the joining date.',
-        'retention_over' => 'I understand that the retention period of this record is already over: tonight it will be anonymized and its data cannot be recovered.',
+        'retention_over' => 'I understand that the retention period of this record is already over: it will be anonymized in the next nightly run, unless it has a membership that has not ended, and its data cannot be recovered.',
         'retention_over_required' => 'Tick the box to go on, or change the leaving date.',
         'blocked' => 'Blocked record',
         'created_at' => 'Created',

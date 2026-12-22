@@ -278,6 +278,48 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
         }
     }
 
+    /** The one with no account may be of anybody in the family, and not of who asks */
+    public function test_a_record_sharing_the_address_with_one_of_another_account_is_nobodys_to_take(): void
+    {
+        $user = UserModel::factory()->create(['email' => 'familia@example.test', 'email_verified_at' => now()]);
+        $records = [
+            $this->memberWith(['email' => 'familia@example.test', 'user_id' => UserModel::factory()->create()->id]),
+            $this->memberWith(['first_name' => 'Marta', 'email' => 'Familia@example.test ']),
+        ];
+        $before = array_map(fn (MemberModel $member): array => $this->stored($member)->getAttributes(), $records);
+
+        foreach ([$this->subjectOf($user), PersonalDataSubject::forEmail('familia@example.test')] as $subject) {
+            $this->assertSame(['notice'], array_keys($this->personalDataSource()->exportFor($subject)->data));
+            $this->assertStringContainsString('no se cambia ninguna', (string) $this->erase($subject)->retentionReason);
+            $this->assertSame($before, array_map(fn (MemberModel $member): array => $this->stored($member)->getAttributes(), $records));
+        }
+    }
+
+    public function test_records_with_the_address_all_of_other_accounts_are_nothing_of_who_asks(): void
+    {
+        $user = UserModel::factory()->create(['email' => 'familia@example.test', 'email_verified_at' => now()]);
+        $this->memberWith(['email' => 'familia@example.test', 'user_id' => UserModel::factory()->create()->id]);
+        $this->memberWith(['email' => 'familia@example.test', 'user_id' => UserModel::factory()->create()->id]);
+
+        $this->assertTrue($this->personalDataSource()->exportFor($this->subjectOf($user))->isEmpty());
+        $this->assertSame(PersonalDataErasureOutcome::Erased, $this->erase($this->subjectOf($user))->outcome);
+    }
+
+    /** Once the account has lost its record, asking again looks by the address and may find somebody else's */
+    public function test_asking_again_writes_nothing_on_a_record_with_no_account_to_lose(): void
+    {
+        [$user] = $this->accountAndRecord(['email' => 'otra@example.test']);
+        $other = $this->memberWith(['email' => 'cuenta@example.test', 'status' => 'inactive']);
+        $this->forgetLeavingDay($other, now()->subYears(2)->format('Y-m-d 10:00:00'));
+        $before = $this->stored($other)->getAttributes();
+
+        $this->erase($this->subjectOf($user));
+        $again = $this->erase($this->subjectOf($user));
+
+        $this->assertSame($before, $this->stored($other)->getAttributes());
+        $this->assertSame(now()->addYears(4)->toDateString(), $again->retainedUntil?->toDateString());
+    }
+
     /** Only once it is done: the erasure also runs for a preview that is rolled back */
     public function test_several_records_with_the_address_leave_a_warning_with_the_account_and_how_many(): void
     {

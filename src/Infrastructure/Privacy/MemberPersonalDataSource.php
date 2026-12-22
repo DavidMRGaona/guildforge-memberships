@@ -13,7 +13,6 @@ use App\Domain\PersonalData\PersonalDataLegalBasis;
 use App\Domain\PersonalData\ValueObjects\PersonalDataSubject;
 use App\Domain\Privacy\Exceptions\RetentionPolicyUnavailableException;
 use DateTimeImmutable;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -66,7 +65,7 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
 
     public function exportFor(PersonalDataSubject $subject): PersonalDataExportDTO
     {
-        $members = $this->recordsOf($subject)->with('memberships.fees')->get();
+        $members = $this->recordsOf($subject);
 
         if ($members->isEmpty()) {
             return PersonalDataExportDTO::nothing();
@@ -81,6 +80,7 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
             ]);
         }
 
+        $members->load('memberships.fees');
         $data = [];
         $records = [];
 
@@ -103,7 +103,7 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
 
     public function eraseFor(PersonalDataSubject $subject): PersonalDataErasureDTO
     {
-        $members = $this->recordsOf($subject)->lockForUpdate()->get();
+        $members = $this->recordsOf($subject, lock: true);
 
         if ($this->areSomebodyElses($members, $subject)) {
             // Once it is done: this also runs for a preview that is rolled back
@@ -117,19 +117,20 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
         $anonymized = false;
 
         foreach ($members as $member) {
-            if ($member->isBlocked()) {
-                // Kept before anything is written, which would move the day of a record that has none
-                $member->setAttribute('left_on', $member->leftOn()?->format('Y-m-d'));
-            }
-
-            // The account is going
+            // The account is going. A record with no link to lose is not written on: found by the address
+            // alone, once the account has lost its own, it may be of somebody else
             if ($member->user_id !== null && strtolower($member->user_id) === $subject->userId()) {
+                if ($member->isBlocked()) {
+                    // Kept before anything is written, which would move the day of a record that has none
+                    $member->setAttribute('left_on', $member->leftOn()?->format('Y-m-d'));
+                }
+
                 $member->user_id = null;
+                // Quietly: it also runs for a preview, and the account loses its roles by itself
+                $member->saveQuietly();
             }
 
-            // Quietly: it also runs for a preview, and the account loses its roles by itself
-            $member->saveQuietly();
-
+            // Also one found by the address alone, whoever it is of: the nightly run would do it anyway
             if ($this->retention->isOverForRecord($member)) {
                 $this->anonymizer->anonymize($member);
                 $anonymized = true;
@@ -166,23 +167,33 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
     }
 
     /**
-     * Those linked to the account or, when it has none, those with its address that no account has. With
-     * no account, all those with the address. See areSomebodyElses() for more than one of the latter.
+     * Those linked to the account or, when it has none, all those with its address, the ones of other
+     * accounts included: they tell that the address is shared, see areSomebodyElses(). When every one is
+     * of another account, none is of who asks. With no account, all those with the address.
      *
-     * @return Builder<MemberModel>
+     * @return Collection<int, MemberModel>
      */
-    private function recordsOf(PersonalDataSubject $subject): Builder
+    private function recordsOf(PersonalDataSubject $subject, bool $lock = false): Collection
     {
         $records = MemberModel::everyRecord()->whereNull('anonymized_at')->orderBy('id');
-        $linked = $subject->isAccount() ? (clone $records)->where('user_id', $subject->userId()) : null;
 
-        if ($linked instanceof Builder && ($subject->email() === null || (clone $linked)->exists())) {
-            return $linked;
+        if ($lock) {
+            $records->lockForUpdate();
         }
 
-        return $records
-            ->whereRaw('LOWER(TRIM(email)) = ?', [$subject->email()])
-            ->when($subject->isAccount(), static fn (Builder $unlinked): Builder => $unlinked->whereNull('user_id'));
+        if ($subject->isAccount()) {
+            $linked = (clone $records)->where('user_id', $subject->userId())->get();
+
+            if ($linked->isNotEmpty() || $subject->email() === null) {
+                return $linked;
+            }
+        }
+
+        $sharing = $records->whereRaw('LOWER(TRIM(email)) = ?', [$subject->email()])->get();
+
+        return $subject->isAccount() && ! $sharing->contains(static fn (MemberModel $member): bool => $member->user_id === null)
+            ? new Collection
+            : $sharing;
     }
 
     /** For whoever keeps the records to look into: never whose address it is */
