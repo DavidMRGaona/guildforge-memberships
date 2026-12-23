@@ -48,7 +48,12 @@ En una familia es normal que varias fichas tengan el mismo email, o que la de un
 
 A quien lo pide se le dice que escriba a la asociación, sin contarle que hay otras fichas. La ficha vinculada a su cuenta se le entrega siempre, esté marcada o no. La casilla tampoco cambia los correos ni el rol de socio.
 
-La casilla se marca sola en las fichas que quedan cuando otra con el mismo email se borra, se anonimiza o cambia de email. Márcala tú si el email es de otra persona, aunque no esté en ninguna otra ficha. Al cambiar el email de una ficha, la casilla se queda como estaba. Desmárcala si el nuevo es solo de esa persona.
+La casilla se marca sola en dos casos:
+
+- En las fichas que quedan cuando otra con el mismo email se borra, se anonimiza o cambia de email.
+- En una ficha que pierde su cuenta vinculada, si el email de la ficha no es el que esa cuenta tenía verificado. Pasa al borrar la cuenta y al quitarla de **Usuario vinculado**. Si el email es solo de esa persona, puedes desmarcarla.
+
+Márcala tú si el email es de otra persona, aunque no esté en ninguna otra ficha. Al cambiar el email de una ficha, la casilla se queda como estaba. Desmárcala si el nuevo es solo de esa persona.
 
 Si alguien te escribe porque no ha podido pedir sus datos:
 

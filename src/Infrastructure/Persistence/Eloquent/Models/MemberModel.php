@@ -92,6 +92,13 @@ final class MemberModel extends Model
             if (SharedAddresses::key($before) !== SharedAddresses::key($member->email)) {
                 SharedAddresses::leave($member->id, $before);
             }
+
+            $account = $member->getOriginal('user_id');
+
+            if ($account !== null && $member->user_id === null
+                && SharedAddresses::isOfSomebodyElse($member->email, SharedAddresses::verifiedBy(UserModel::withTrashed()->whereKey($account)->first()))) {
+                $member->email_is_shared = true;
+            }
         });
 
         self::deleting(static fn (MemberModel $member) => SharedAddresses::leave($member->id, $member->getOriginal('email')));

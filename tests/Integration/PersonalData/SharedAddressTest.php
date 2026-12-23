@@ -267,6 +267,73 @@ final class SharedAddressTest extends ModuleTestCase
     }
 
     /**
+     * A child's record with the address of a parent, linked to the child's own account: once it is gone,
+     * the address alone would give the record to the parent.
+     *
+     * @param  callable(MemberModel, UserModel): mixed  $lose
+     */
+    #[DataProvider('waysOfLosingTheAccount')]
+    public function test_a_record_that_loses_an_account_with_another_address_is_marked(callable $lose): void
+    {
+        $child = UserModel::factory()->create(['email' => 'lucia@example.test', 'email_verified_at' => now()]);
+        $this->onlyRecordOf($child);
+
+        $lose($this->lucia, $child);
+
+        $this->assertNull($this->stored($this->lucia)->user_id);
+        $this->assertTrue($this->stored($this->lucia)->email_is_shared);
+        $this->assertNobodyIsHandedOverNorChanged();
+    }
+
+    /** @param  callable(MemberModel, UserModel): mixed  $lose */
+    #[DataProvider('waysOfLosingTheAccount')]
+    public function test_a_record_that_loses_an_account_with_its_address_stays_theirs(callable $lose): void
+    {
+        $this->parent->update(['email' => 'eva@example.test']);
+        $own = UserModel::factory()->create(['email' => self::EMAIL, 'email_verified_at' => now()]);
+        $this->onlyRecordOf($own);
+
+        $lose($this->lucia, $own);
+
+        $this->assertNull($this->stored($this->lucia)->user_id);
+        $this->assertFalse($this->stored($this->lucia)->email_is_shared);
+    }
+
+    /** @return iterable<string, array{callable(MemberModel, UserModel): mixed}> */
+    public static function waysOfLosingTheAccount(): iterable
+    {
+        yield 'its data erased' => [static fn (MemberModel $member, UserModel $account) => DB::transaction(static fn () => app(MemberPersonalDataSource::class)->eraseFor(PersonalDataSubject::forAccount((string) $account->id, $account->email)))];
+        yield 'deleted for good' => [static fn (MemberModel $member, UserModel $account) => $account->forceDelete()];
+        yield 'unlinked' => [static fn (MemberModel $member) => $member->update(['user_id' => null])];
+        yield 'unlinked, by the service' => [static fn (MemberModel $member) => app(MemberServiceInterface::class)->unlinkFromUser($member->id)];
+    }
+
+    /** Nobody proved it was of that account: somebody else may */
+    public function test_an_address_the_account_never_verified_does_not_count_as_its_own(): void
+    {
+        $this->parent->update(['email' => 'eva@example.test']);
+        $account = UserModel::factory()->unverified()->create(['email' => self::EMAIL]);
+        $this->onlyRecordOf($account);
+
+        $this->erase(PersonalDataSubject::forAccount((string) $account->id));
+
+        $this->assertTrue($this->stored($this->lucia)->email_is_shared);
+    }
+
+    public function test_another_account_or_no_address_marks_nothing(): void
+    {
+        $first = UserModel::factory()->create();
+        $this->onlyRecordOf($first);
+        $without = $this->memberWith(['email' => null, 'user_id' => $first->id]);
+
+        $this->lucia->update(['user_id' => UserModel::factory()->create()->id]);
+        $without->update(['user_id' => null]);
+
+        $this->assertFalse($this->stored($this->lucia)->email_is_shared);
+        $this->assertFalse($this->stored($without)->email_is_shared);
+    }
+
+    /**
      * Two that leave the address at once, each with its own row and wanting to mark the other, would
      * block each other: whoever writes takes them all first, in the order of their ids.
      */
@@ -298,6 +365,14 @@ final class SharedAddressTest extends ModuleTestCase
 
         return (string) collect(DB::getQueryLog())->pluck('query')
             ->first(static fn (string $query): bool => str_contains($query, 'memberships_members') && str_ends_with($query, 'for update'));
+    }
+
+    /** The one record with the address, not marked, linked to the account */
+    private function onlyRecordOf(UserModel $account): void
+    {
+        $this->marta->forceDelete();
+        $this->lucia->refresh()->update(['email_is_shared' => false, 'user_id' => $account->id]);
+        $this->assertFalse($this->stored($this->lucia)->email_is_shared);
     }
 
     private function assertNobodyIsHandedOverNorChanged(): void

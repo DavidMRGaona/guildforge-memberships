@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Memberships\Infrastructure\Privacy;
 
+use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
 use Illuminate\Database\Eloquent\Builder;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use SensitiveParameter;
@@ -13,6 +14,8 @@ use SensitiveParameter;
  * Otherwise that one would be handed over to whoever has the address, as if it were theirs.
  *
  * The name says nothing here: a father and a son may share it, and the address too.
+ *
+ * A record that loses its account is marked too when its address was not the account's.
  */
 final class SharedAddresses
 {
@@ -35,8 +38,38 @@ final class SharedAddresses
         $left = array_values(array_diff($sharing, [$memberId]));
 
         if ($left !== []) {
-            // The column alone: a record with no day of leaving counts its period from when it was last written
-            MemberModel::everyRecord()->whereKey($left)->toBase()->update(['email_is_shared' => true]);
+            self::mark($left);
+        }
+    }
+
+    /**
+     * Whether a record that loses its account would be found by an address that account never proved its
+     * own: a child's with the address of a parent, who would be taken for the child.
+     *
+     * @param  string|null  $verified  the address the account verified, if any
+     */
+    public static function isOfSomebodyElse(#[SensitiveParameter] ?string $email, #[SensitiveParameter] ?string $verified): bool
+    {
+        $address = self::key($email);
+
+        return $address !== '' && $address !== self::key($verified);
+    }
+
+    /** The address of an account that counts as its own, a deactivated one included */
+    public static function verifiedBy(?UserModel $account): ?string
+    {
+        return $account?->email_verified_at === null ? null : $account->email;
+    }
+
+    /** An account is about to be deleted for good: the database takes the link off its records, with no model event */
+    public static function accountGoes(UserModel $account): void
+    {
+        $verified = self::verifiedBy($account);
+        $unproven = MemberModel::everyRecord()->where('user_id', $account->id)->get(['id', 'email'])
+            ->filter(static fn (MemberModel $member): bool => self::isOfSomebodyElse($member->email, $verified));
+
+        if ($unproven->isNotEmpty()) {
+            self::mark($unproven->modelKeys());
         }
     }
 
@@ -56,6 +89,16 @@ final class SharedAddresses
             ->values();
 
         self::lock($memberIds, $addresses->all());
+    }
+
+    /**
+     * The column alone: a record with no day of leaving counts its period from when it was last written.
+     *
+     * @param  array<int, int|string>  $memberIds
+     */
+    private static function mark(array $memberIds): void
+    {
+        MemberModel::everyRecord()->whereKey($memberIds)->toBase()->update(['email_is_shared' => true]);
     }
 
     /**

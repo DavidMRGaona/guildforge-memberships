@@ -93,7 +93,8 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
         $erasure = $this->erase($this->subjectOf($user));
 
         $this->assertNull($this->stored($member)->user_id);
-        $this->assertSame([...$before, 'user_id' => null], $this->contentOf($member));
+        // The address is not the account's, so nobody else gets the record for having it
+        $this->assertEquals([...$before, 'user_id' => null, 'email_is_shared' => true], $this->contentOf($member));
         $this->assertFalse($this->stored($member)->isBlocked());
         $this->assertSame(PersonalDataErasureOutcome::RetainedByLaw, $erasure->outcome);
         $this->assertSame(now()->addYears(6)->year, $erasure->retainedUntil?->year);

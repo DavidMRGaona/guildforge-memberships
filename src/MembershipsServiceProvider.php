@@ -15,6 +15,7 @@ use App\Application\Payments\Contracts\PaymentSourceInterface;
 use App\Application\PersonalData\Contracts\PersonalDataSourceInterface;
 use App\Domain\Profiles\Events\ProfileMembershipDisplayChanged;
 use App\Filament\Support\PanelNavigationGroup;
+use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
 use App\Modules\ModuleServiceProvider;
 use Filament\Pages\Page;
 use Filament\Resources\Resource as FilamentResource;
@@ -69,6 +70,7 @@ use Modules\Memberships\Infrastructure\Persistence\Eloquent\Repositories\Eloquen
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Repositories\EloquentMembershipFeeRepository;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Repositories\EloquentMembershipRepository;
 use Modules\Memberships\Infrastructure\Privacy\MemberPersonalDataSource;
+use Modules\Memberships\Infrastructure\Privacy\SharedAddresses;
 use Modules\Memberships\Infrastructure\Services\Import\MemberImportService;
 use Modules\Memberships\Infrastructure\Services\Import\MemberImportSpreadsheet;
 use Modules\Memberships\Infrastructure\Services\LinkableAccountFinder;
@@ -142,6 +144,7 @@ final class MembershipsServiceProvider extends ModuleServiceProvider
         MembershipModel::observe(MembershipModelObserver::class);
         MembershipFeeModel::observe(MembershipFeeModelObserver::class);
         MemberModel::observe(MemberModelObserver::class);
+        UserModel::forceDeleting(SharedAddresses::accountGoes(...));
         FeeStructureModel::observe(FeeStructureModelObserver::class);
     }
 

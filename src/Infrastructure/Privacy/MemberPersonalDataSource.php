@@ -128,6 +128,7 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
                 }
 
                 $member->user_id = null;
+                $member->email_is_shared = $member->email_is_shared || SharedAddresses::isOfSomebodyElse($member->email, $subject->email());
                 // Quietly: it also runs for a preview, and the account loses its roles by itself
                 $member->saveQuietly();
             }

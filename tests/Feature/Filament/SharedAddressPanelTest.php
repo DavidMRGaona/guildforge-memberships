@@ -83,6 +83,18 @@ final class SharedAddressPanelTest extends ModuleTestCase
         $this->assertTrue($this->stored($this->lucia)->email_is_shared);
     }
 
+    public function test_taking_the_account_off_marks_a_record_with_another_address(): void
+    {
+        $account = UserModel::factory()->create(['email' => 'lucia@example.test', 'email_verified_at' => now()]);
+        $this->lucia->update(['user_id' => $account->id]);
+
+        $this->page($this->lucia)->fillForm(['user_id' => null])->call('save')->assertHasNoFormErrors();
+        $this->assertSame([null, true], [$this->stored($this->lucia)->user_id, $this->stored($this->lucia)->email_is_shared]);
+
+        $this->page($this->lucia)->fillForm(['email_is_shared' => false])->call('save')->assertHasNoFormErrors();
+        $this->assertFalse($this->stored($this->lucia)->email_is_shared, 'Whoever looked into it may take it off');
+    }
+
     public function test_deleting_one_marks_the_other(): void
     {
         Livewire::test(ListMembers::class)->callAction(TestAction::make('delete')->table($this->marta))->assertHasNoActionErrors();
