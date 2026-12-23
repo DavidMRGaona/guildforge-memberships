@@ -11,6 +11,7 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\RestoreAction;
 use Filament\Resources\Pages\EditRecord;
 use Modules\Memberships\Filament\Actions\ReactivateMemberAction;
+use Modules\Memberships\Filament\Actions\SharedAddressActions;
 use Modules\Memberships\Filament\Concerns\AsksBeforeSavingMember;
 use Modules\Memberships\Filament\Concerns\RefusesStaleRecord;
 use Modules\Memberships\Filament\RelationManagers\FeesRelationManager;
@@ -54,6 +55,7 @@ class EditMember extends EditRecord
                 ->hidden(fn (): bool => $this->isBlocked()),
             RestoreAction::make(),
             ReactivateMemberAction::make(),
+            ...SharedAddressActions::make(),
             $this->knowledgeGuideAction('memberships.panel.memberships'),
         ]);
     }

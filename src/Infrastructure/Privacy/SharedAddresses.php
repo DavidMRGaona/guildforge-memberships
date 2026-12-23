@@ -74,6 +74,21 @@ final class SharedAddresses
     }
 
     /**
+     * Writes the column alone, whatever a model read before says: a record with no day of leaving counts
+     * its period from when it was last written. An anonymized one has no address to say it of.
+     *
+     * @param  array<int, int|string>  $memberIds
+     */
+    public static function mark(array $memberIds, bool $shared = true): void
+    {
+        MemberModel::everyRecord()
+            ->whereKey($memberIds)
+            ->whereNull('anonymized_at')
+            ->toBase()
+            ->update(['email_is_shared' => $shared]);
+    }
+
+    /**
      * Locks records with all those that share their address, in the order of their ids: two that leave
      * the same address at once wait for each other instead of blocking each other. For whoever locks its
      * own record first and then writes it.
@@ -89,16 +104,6 @@ final class SharedAddresses
             ->values();
 
         self::lock($memberIds, $addresses->all());
-    }
-
-    /**
-     * The column alone: a record with no day of leaving counts its period from when it was last written.
-     *
-     * @param  array<int, int|string>  $memberIds
-     */
-    private static function mark(array $memberIds): void
-    {
-        MemberModel::everyRecord()->whereKey($memberIds)->toBase()->update(['email_is_shared' => true]);
     }
 
     /**

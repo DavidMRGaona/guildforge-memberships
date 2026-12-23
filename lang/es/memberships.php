@@ -395,6 +395,19 @@ return [
         ],
     ],
 
+    'shared_address' => [
+        'mark' => [
+            'label' => 'Este email lo usan varias personas',
+            'description' => 'Quien pida sus datos solo con este email no recibirá los de esta ficha, ni se borrarán. Se le dirá que escriba a la asociación.',
+            'done' => 'Email marcado como compartido',
+        ],
+        'unmark' => [
+            'label' => 'Este email es solo de esta persona',
+            'description' => 'Hazlo solo si has comprobado que nadie más usa este email. Quien lo tenga verificado en su cuenta podrá pedir una copia de los datos de esta ficha.',
+            'done' => 'El email ya no está marcado como compartido',
+        ],
+    ],
+
     'member_refused' => [
         'gone' => [
             'title' => 'La ficha está borrada',

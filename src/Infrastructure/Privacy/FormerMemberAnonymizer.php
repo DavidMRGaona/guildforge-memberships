@@ -24,6 +24,8 @@ final readonly class FormerMemberAnonymizer
     {
         // Quietly, so the model does not say it
         SharedAddresses::leave($member->id, $member->getOriginal('email'));
+        // Another one anonymized just before may have marked it, once it was read
+        SharedAddresses::mark([$member->id], false);
 
         $periods = MembershipModel::query()->withBlocked()->where('member_id', $member->id);
 

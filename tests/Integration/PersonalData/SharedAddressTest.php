@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Modules\Memberships\Tests\Integration\PersonalData;
 
+use App\Application\PersonalData\Services\PersonalDataReaderInterface;
 use App\Application\Privacy\Services\RetentionPolicyInterface;
+use App\Application\Services\UserServiceInterface;
 use App\Domain\PersonalData\PersonalDataErasureOutcome;
 use App\Domain\PersonalData\ValueObjects\PersonalDataSubject;
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
@@ -285,6 +287,35 @@ final class SharedAddressTest extends ModuleTestCase
         $this->assertNobodyIsHandedOverNorChanged();
     }
 
+    /** The whole way, by the core: it empties the address of the account after asking every module */
+    public function test_a_parent_never_gets_the_record_of_a_child_whose_account_is_gone(): void
+    {
+        $child = UserModel::factory()->create(['email' => 'lucia@example.test', 'email_verified_at' => now()]);
+        $this->onlyRecordOf($child);
+
+        app(UserServiceInterface::class)->anonymize((string) $child->id);
+
+        $this->assertNotNull(UserModel::withTrashed()->findOrFail($child->id)->anonymized_at);
+        $read = app(PersonalDataReaderInterface::class)->exportFrom('memberships.member', PersonalDataSubject::forAccount((string) $this->parent->id, self::EMAIL));
+        $this->assertTrue($read->isRead());
+        $this->assertSame(['notice'], array_keys($read->export?->export->data ?? []));
+        $this->assertNobodyIsHandedOverNorChanged();
+    }
+
+    public function test_erasing_an_account_again_changes_nothing_stored(): void
+    {
+        $child = UserModel::factory()->create(['email' => 'lucia@example.test', 'email_verified_at' => now()]);
+        $this->onlyRecordOf($child);
+        $subject = PersonalDataSubject::forAccount((string) $child->id, $child->email);
+
+        $this->erase($subject);
+        $before = $this->rows();
+        $this->travel(1)->days();
+        $this->erase($subject);
+
+        $this->assertEquals($before, $this->rows());
+    }
+
     /** @param  callable(MemberModel, UserModel): mixed  $lose */
     #[DataProvider('waysOfLosingTheAccount')]
     public function test_a_record_that_loses_an_account_with_its_address_stays_theirs(callable $lose): void
@@ -331,6 +362,38 @@ final class SharedAddressTest extends ModuleTestCase
 
         $this->assertFalse($this->stored($this->lucia)->email_is_shared);
         $this->assertFalse($this->stored($without)->email_is_shared);
+
+        // While it has an account the address finds nothing: it is looked at when the last one goes
+        $this->stored($this->lucia)->update(['user_id' => null]);
+        $this->assertTrue($this->stored($this->lucia)->email_is_shared);
+    }
+
+    /** The first one marks the second, which was read before */
+    public function test_two_records_of_an_account_past_their_period_keep_no_mark(): void
+    {
+        foreach ([$this->marta, $this->lucia] as $member) {
+            $member->update(['status' => 'inactive', 'left_on' => '2010-01-01', 'user_id' => $this->parent->id]);
+        }
+
+        $this->assertSame(PersonalDataErasureOutcome::Anonymized, $this->erase(PersonalDataSubject::forAccount((string) $this->parent->id, self::EMAIL)));
+
+        foreach ([$this->marta, $this->lucia] as $member) {
+            $stored = $this->stored($member);
+            $this->assertNotNull($stored->anonymized_at);
+            $this->assertFalse($stored->email_is_shared);
+        }
+    }
+
+    public function test_a_restored_record_is_still_protected_when_the_other_leaves_the_address(): void
+    {
+        $this->lucia->delete();
+        $this->stored($this->lucia)->restore();
+
+        $this->stored($this->marta)->update(['email' => 'marta@example.test']);
+
+        $this->assertFalse($this->stored($this->lucia)->isBlocked());
+        $this->assertTrue($this->stored($this->lucia)->email_is_shared);
+        $this->assertNobodyIsHandedOverNorChanged();
     }
 
     /**

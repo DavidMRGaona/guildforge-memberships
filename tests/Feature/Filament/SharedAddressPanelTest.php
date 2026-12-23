@@ -31,6 +31,8 @@ final class SharedAddressPanelTest extends ModuleTestCase
 
     private const string EMAIL = 'familia@example.test';
 
+    private const array GUARDIAN = ['memberships:members.view_any', 'memberships:members.view', 'memberships:members.update', 'memberships:members.delete', 'memberships:members.view_blocked'];
+
     protected ?string $moduleName = 'memberships';
 
     protected bool $autoEnableModule = true;
@@ -142,6 +144,76 @@ final class SharedAddressPanelTest extends ModuleTestCase
         $lock = (string) collect(DB::getQueryLog())->pluck('query')->first(static fn (string $query): bool => str_ends_with($query, 'for update'));
         $this->assertStringContainsString('LOWER(TRIM(email)) = ?', $lock);
         $this->assertStringContainsString('order by "id" asc', $lock);
+    }
+
+    /** A former member's form cannot be written, and a child who left may have the address of a parent */
+    public function test_a_blocked_record_is_marked_and_unmarked_with_an_action(): void
+    {
+        $this->marta->update(['email' => 'marta@example.test']);
+        $this->lucia->refresh()->update(['email_is_shared' => false, 'status' => 'inactive']);
+        $this->forgetLeavingDay($this->lucia, '2024-03-02 10:00:00');
+        $before = $this->stored($this->lucia)->getAttributes();
+        $this->actingAs($this->viewerWith(self::GUARDIAN));
+
+        Livewire::test(ListMembers::class)
+            ->filterTable('blocked', true)
+            ->assertActionHidden(TestAction::make('unmarkSharedAddress')->table($this->stored($this->lucia)))
+            ->callAction(TestAction::make('markSharedAddress')->table($this->stored($this->lucia)))
+            ->assertNotified();
+        $this->assertEquals([...$before, 'email_is_shared' => true], $this->stored($this->lucia)->getAttributes());
+
+        $this->page($this->lucia)
+            ->assertActionHidden('markSharedAddress')
+            ->callAction('unmarkSharedAddress')
+            ->assertNotified();
+        $this->assertEquals([...$before, 'email_is_shared' => false], $this->stored($this->lucia)->getAttributes());
+    }
+
+    public function test_only_blocked_records_with_an_address_have_the_action(): void
+    {
+        $blocked = fn (array $attributes): MemberModel => $this->memberWith([...$attributes, 'status' => 'inactive']);
+        $left = $blocked(['email' => 'ana@example.test']);
+        $deleted = $this->memberWith(['email' => 'eva@example.test']);
+        $deleted->delete();
+        $without = $blocked(['email' => null]);
+        $anonymized = $blocked(['email' => 'pablo@example.test']);
+        $anonymized->forceFill(['anonymized_at' => now()])->saveQuietly();
+        $guardian = $this->viewerWith(self::GUARDIAN);
+        $may = fn (UserModel $user, MemberModel $member): bool => $user->can('markSharedAddress', $this->stored($member));
+
+        $this->assertTrue($may($guardian, $left));
+        $this->assertTrue($may($guardian, $deleted));
+        $this->assertFalse($may($guardian, $without));
+        $this->assertFalse($may($guardian, $anonymized));
+        $this->assertFalse($may($guardian, $this->lucia), 'Its form has the box');
+        $this->assertFalse($may($this->viewerWith(array_values(array_diff(self::GUARDIAN, ['memberships:members.update']))), $left));
+        $this->assertFalse($may($this->viewerWith(array_values(array_diff(self::GUARDIAN, ['memberships:members.view_blocked']))), $left));
+    }
+
+    public function test_the_action_changes_nothing_while_impersonating_in_read_only_mode(): void
+    {
+        $this->lucia->update(['status' => 'inactive']);
+        $target = $this->actingAsPanelAdmin();
+        app(ImpersonationContext::class)->activate(UserModel::factory()->admin()->create(), $target, ImpersonationMode::ReadOnly, 'log-id');
+
+        $this->page($this->lucia)->callAction('markSharedAddress');
+
+        $this->assertFalse($this->stored($this->lucia)->email_is_shared);
+    }
+
+    /** Whoever edits or deletes one need not know that a blocked one has the address too */
+    public function test_a_blocked_record_is_marked_by_whoever_cannot_see_it(): void
+    {
+        $this->lucia->update(['status' => 'inactive']);
+        $ana = $this->memberWith(['first_name' => 'Ana', 'email' => 'otra@example.test']);
+        $blocked = $this->memberWith(['email' => 'otra@example.test', 'status' => 'expelled']);
+        $this->actingAs($this->viewerWith(array_values(array_diff(self::GUARDIAN, ['memberships:members.view_blocked']))));
+
+        $this->page($this->marta)->fillForm(['email' => 'marta@example.test'])->call('save')->assertHasNoFormErrors();
+        Livewire::test(ListMembers::class)->callAction(TestAction::make('delete')->table($ana))->assertHasNoActionErrors();
+
+        $this->assertTrue($this->stored($this->lucia)->email_is_shared);
+        $this->assertTrue($this->stored($blocked)->email_is_shared);
     }
 
     public function test_nothing_is_marked_while_impersonating_in_read_only_mode(): void

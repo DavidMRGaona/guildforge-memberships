@@ -37,6 +37,8 @@ Mientras eres socio, tu ficha está en estado **Activo** o **Suspendido**.
 
 Cerrar tu cuenta de la web no es la baja como socio. Para eso, escribe a la asociación.
 
+Si el email de tu ficha no es el de tu cuenta, después de borrar la cuenta tendrás que pedir tus datos de socio a la asociación. Descárgalos antes si los necesitas.
+
 Cuando dejas de ser socio, tu ficha se bloquea: deja de aparecer y de usarse, la pestaña **Socio** desaparece y solo puede consultarla la persona autorizada. Al terminar el plazo de conservación, que puedes leer en la política de privacidad, se anonimiza. Si vuelves antes, la asociación la recupera con tu historial.
 
 Mientras se conserve, tus datos de socio salen también en **Descargar mis datos**, en Ajustes de la cuenta, con las notas internas de la asociación.

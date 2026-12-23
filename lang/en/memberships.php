@@ -395,6 +395,19 @@ return [
         ],
     ],
 
+    'shared_address' => [
+        'mark' => [
+            'label' => 'Several people use this email',
+            'description' => 'Whoever asks for their data with this email alone will not get that of this record, nor will it be erased. They will be told to write to the association.',
+            'done' => 'Email marked as shared',
+        ],
+        'unmark' => [
+            'label' => 'This email is only this person\'s',
+            'description' => 'Do it only if you have checked that nobody else uses this email. Whoever has it verified in their account will be able to ask for a copy of the data of this record.',
+            'done' => 'The email is no longer marked as shared',
+        ],
+    ],
+
     'member_refused' => [
         'gone' => [
             'title' => 'The member is deleted',

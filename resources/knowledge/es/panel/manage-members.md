@@ -55,14 +55,17 @@ La casilla se marca sola en dos casos:
 
 Márcala tú si el email es de otra persona, aunque no esté en ninguna otra ficha. Al cambiar el email de una ficha, la casilla se queda como estaba. Desmárcala si el nuevo es solo de esa persona.
 
+Una ficha bloqueada no se puede editar, así que en ella la casilla solo se puede leer. Para marcarla, elige **Este email lo usan varias personas** en el menú **⋯** de su fila o dentro de la ficha. Para quitarlo, elige **Este email es solo de esta persona**. Necesitas los permisos **Editar socio** y **Ver fichas bloqueadas**.
+
 Si alguien te escribe porque no ha podido pedir sus datos:
 
 1. Comprueba quién es y cuál es su ficha.
 2. Si tiene cuenta en la web y la ficha es suya, elígela en **Usuario vinculado**. Ya puede volver a pedirlos.
-3. Si no tiene cuenta, o si la ficha está bloqueada o es de un menor, atiende tú la petición.
+3. Si ya ha borrado su cuenta y el email de su ficha no era el de la cuenta, comprueba que ese email es solo suyo y quita la marca. Si no lo es, atiende tú la petición.
+4. Si no tiene cuenta, o si la ficha está bloqueada o es de un menor, atiende tú la petición.
 
 > [!IMPORTANT]
-> Las fichas que ya compartían email antes de existir esta casilla están protegidas mientras sean varias, y se marcan solas cuando una deja de tenerlo. Si una ya se había quedado sola con el email, no está marcada. Revisa las de menores y las de familias en las que alguien cambió de email, y márcalas a mano.
+> Las fichas que ya compartían email antes de existir esta casilla están protegidas mientras sean varias, y se marcan solas cuando una deja de tenerlo. Si una ya se había quedado sola con el email, no está marcada. Tampoco lo está la de quien borró su cuenta antes. Revisa las de menores y las de familias en las que alguien cambió de email, también las bloqueadas, y márcalas a mano.
 
 ## Editar un socio
 
