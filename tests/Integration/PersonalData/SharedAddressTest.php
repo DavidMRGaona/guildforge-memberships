@@ -1,0 +1,331 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Memberships\Tests\Integration\PersonalData;
+
+use App\Application\Privacy\Services\RetentionPolicyInterface;
+use App\Domain\PersonalData\PersonalDataErasureOutcome;
+use App\Domain\PersonalData\ValueObjects\PersonalDataSubject;
+use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
+use Carbon\CarbonImmutable;
+use Illuminate\Console\Command;
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Facades\DB;
+use Modules\Memberships\Application\DTOs\Import\MemberImportOptionsDTO;
+use Modules\Memberships\Application\DTOs\Import\MemberImportRowDTO;
+use Modules\Memberships\Application\DTOs\UpdateMemberDTO;
+use Modules\Memberships\Application\Services\LinkableAccountFinderInterface;
+use Modules\Memberships\Application\Services\MemberImportServiceInterface;
+use Modules\Memberships\Application\Services\MemberServiceInterface;
+use Modules\Memberships\Console\Commands\AnonymizeFormerMembers;
+use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
+use Modules\Memberships\Infrastructure\Privacy\MemberPersonalDataSource;
+use Modules\Memberships\Tests\Support\CreatesBlockedMembers;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\Modules\ModuleTestCase;
+use Tests\Support\Privacy\FakeRetentionPolicy;
+
+require_once __DIR__.'/../../Support/CreatesBlockedMembers.php';
+
+/** An address several records had is still of several people when only one is left (memberships#139). */
+final class SharedAddressTest extends ModuleTestCase
+{
+    use CreatesBlockedMembers;
+
+    private const string EMAIL = 'familia@example.test';
+
+    protected ?string $moduleName = 'memberships';
+
+    protected bool $autoEnableModule = true;
+
+    private UserModel $parent;
+
+    private MemberModel $marta;
+
+    private MemberModel $lucia;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->travelTo(CarbonImmutable::parse('2026-01-31T12:00:00+01:00'));
+        $this->app->instance(RetentionPolicyInterface::class, FakeRetentionPolicy::defaults());
+        $this->app->make(Kernel::class)->registerCommand($this->app->make(AnonymizeFormerMembers::class));
+
+        $this->parent = UserModel::factory()->create(['email' => self::EMAIL, 'email_verified_at' => now()]);
+        $this->marta = $this->memberWith(['first_name' => 'Marta', 'email' => self::EMAIL]);
+        $this->lucia = $this->memberWith(['email' => ' Familia@example.test ']);
+    }
+
+    /** The whole way of the issue: two of a family, one is anonymized, and whoever has the address asks */
+    public function test_the_one_left_when_the_other_is_anonymized_is_never_taken_for_who_asks(): void
+    {
+        $this->assertNobodyIsHandedOverNorChanged();
+
+        $this->marta->update(['status' => 'inactive', 'left_on' => '2010-01-01']);
+        $this->assertSame(Command::SUCCESS, $this->app->make(Kernel::class)->call('memberships:anonymize-former-members'));
+
+        $this->assertNotNull($this->stored($this->marta)->anonymized_at);
+        $this->assertFalse($this->stored($this->marta)->email_is_shared, 'It has no address any more');
+        $this->assertTrue($this->stored($this->lucia)->email_is_shared);
+        $this->assertNobodyIsHandedOverNorChanged();
+    }
+
+    /** @param  callable(MemberModel): mixed  $leave */
+    #[DataProvider('waysOfLeavingAnAddress')]
+    public function test_the_one_left_when_the_other_leaves_the_address(callable $leave): void
+    {
+        $leave($this->marta);
+
+        $this->assertTrue($this->stored($this->lucia)->email_is_shared);
+        $this->assertNobodyIsHandedOverNorChanged();
+    }
+
+    /** @return iterable<string, array{callable(MemberModel): mixed}> */
+    public static function waysOfLeavingAnAddress(): iterable
+    {
+        yield 'deleted' => [static fn (MemberModel $member) => $member->delete()];
+        yield 'deleted for good' => [static fn (MemberModel $member) => $member->forceDelete()];
+        yield 'another address' => [static fn (MemberModel $member) => $member->update(['email' => 'marta@example.test'])];
+        yield 'no address' => [static fn (MemberModel $member) => $member->update(['email' => null])];
+        yield 'another address, by the service' => [static fn (MemberModel $member) => app(MemberServiceInterface::class)->update(UpdateMemberDTO::fromArray(['id' => $member->id, 'email' => 'marta@example.test']))];
+        yield 'deleted, by the service' => [static fn (MemberModel $member) => app(MemberServiceInterface::class)->delete($member->id)];
+    }
+
+    public function test_the_one_left_when_the_account_of_the_other_is_erased_past_its_period(): void
+    {
+        $account = UserModel::factory()->create(['email' => 'marta@example.test', 'email_verified_at' => now()]);
+        $this->marta->update(['status' => 'inactive', 'left_on' => '2010-01-01', 'user_id' => $account->id]);
+
+        $erasure = $this->erase(PersonalDataSubject::forAccount((string) $account->id, $account->email));
+
+        $this->assertSame(PersonalDataErasureOutcome::Anonymized, $erasure);
+        $this->assertTrue($this->stored($this->lucia)->email_is_shared);
+        $this->assertNobodyIsHandedOverNorChanged();
+    }
+
+    /** The core tries an erasure to say what it would do, and undoes it */
+    public function test_a_preview_marks_nothing(): void
+    {
+        $account = UserModel::factory()->create();
+        $this->marta->update(['status' => 'inactive', 'left_on' => '2010-01-01', 'user_id' => $account->id]);
+
+        DB::beginTransaction();
+        $this->source()->eraseFor(PersonalDataSubject::forAccount((string) $account->id));
+        DB::rollBack();
+
+        $this->assertFalse($this->stored($this->lucia)->email_is_shared);
+    }
+
+    /** Whoever left, or was deleted, is found by the address as well */
+    public function test_blocked_records_are_marked_without_moving_the_day_they_left(): void
+    {
+        $this->lucia->update(['status' => 'inactive']);
+        $this->forgetLeavingDay($this->lucia, '2024-03-02 10:00:00');
+        $deleted = $this->memberWith(['first_name' => 'Ana', 'email' => self::EMAIL]);
+        $deleted->delete();
+        $updatedAt = $this->stored($this->lucia)->getRawOriginal('updated_at');
+
+        $this->marta->update(['email' => 'marta@example.test']);
+
+        $this->assertTrue($this->stored($this->lucia)->email_is_shared);
+        $this->assertTrue($this->stored($deleted)->email_is_shared);
+        $this->assertSame($updatedAt, $this->stored($this->lucia)->getRawOriginal('updated_at'));
+        $this->assertSame('2024-03-02', $this->stored($this->lucia)->leftOn()?->format('Y-m-d'));
+    }
+
+    public function test_leaving_marks_nobody_with_another_address_nor_who_leaves(): void
+    {
+        $other = $this->memberWith(['email' => 'otra@example.test']);
+        $without = $this->memberWith(['email' => null]);
+        $alsoWithout = $this->memberWith(['email' => '']);
+
+        $this->marta->update(['email' => 'marta@example.test']);
+        $without->delete();
+        $alsoWithout->delete();
+        $other->delete();
+
+        foreach ([$this->marta, $other, $without, $alsoWithout] as $member) {
+            $this->assertFalse($this->stored($member)->email_is_shared);
+        }
+    }
+
+    public function test_changing_anything_else_marks_nobody(): void
+    {
+        $this->marta->update(['phone' => '600999999', 'email' => 'FAMILIA@example.test']);
+        $this->marta->update(['status' => 'inactive']);
+
+        $this->assertFalse($this->stored($this->marta)->email_is_shared);
+        $this->assertFalse($this->stored($this->lucia)->email_is_shared);
+    }
+
+    public function test_another_address_keeps_the_mark(): void
+    {
+        $this->lucia->update(['email_is_shared' => true]);
+        $this->lucia->update(['email' => 'lucia@example.test']);
+
+        $this->assertTrue($this->stored($this->lucia)->email_is_shared);
+    }
+
+    /** What is saved from a whole entity knows nothing of the mark */
+    public function test_saving_through_the_service_keeps_the_mark(): void
+    {
+        $this->lucia->update(['email_is_shared' => true]);
+
+        app(MemberServiceInterface::class)->update(UpdateMemberDTO::fromArray(['id' => $this->lucia->id, 'phone' => '600999999']));
+
+        $this->assertTrue($this->stored($this->lucia)->email_is_shared);
+    }
+
+    /** The account it is linked to says whose it is, whatever the address */
+    public function test_a_marked_record_linked_to_the_account_is_theirs(): void
+    {
+        $this->marta->forceDelete();
+        $this->lucia->update(['email_is_shared' => true, 'user_id' => $this->parent->id]);
+        $subject = PersonalDataSubject::forAccount((string) $this->parent->id, self::EMAIL);
+
+        $export = $this->source()->exportFor($subject);
+        $this->assertSame('Lucía', $export->data['members'][0]['first_name']);
+        $this->assertStringNotContainsString('shared', (string) json_encode($export->data));
+
+        $this->erase($subject);
+        $this->assertNull($this->stored($this->lucia)->user_id);
+        $this->assertTrue($this->stored($this->lucia)->email_is_shared);
+        $this->assertNobodyIsHandedOverNorChanged();
+    }
+
+    public function test_a_marked_record_of_another_account_is_nothing_of_who_asks(): void
+    {
+        $this->marta->forceDelete();
+        $this->lucia->update(['email_is_shared' => true, 'user_id' => UserModel::factory()->create()->id]);
+
+        $this->assertTrue($this->source()->exportFor(PersonalDataSubject::forAccount((string) $this->parent->id, self::EMAIL))->isEmpty());
+        $this->assertSame(['notice'], array_keys($this->source()->exportFor(PersonalDataSubject::forEmail(self::EMAIL))->data));
+    }
+
+    /** Not even one that would be anonymized tonight */
+    public function test_a_marked_record_past_its_period_is_not_changed_for_who_asks(): void
+    {
+        $this->marta->forceDelete();
+        $this->lucia->update(['status' => 'inactive', 'left_on' => '2010-01-01']);
+
+        $this->assertNobodyIsHandedOverNorChanged();
+    }
+
+    public function test_the_reason_is_the_same_for_several_records_and_for_one(): void
+    {
+        $subject = PersonalDataSubject::forEmail(self::EMAIL);
+        $answers = fn (): array => [
+            $this->source()->exportFor($subject),
+            DB::transaction(fn () => $this->source()->eraseFor($subject)),
+        ];
+
+        $several = $answers();
+        $this->marta->forceDelete();
+        $this->assertEquals($several, $answers());
+
+        [$export, $erasure] = $several;
+        $this->assertSame('No podemos confirmar qué datos son tuyos con este email. Escribe a la asociación para pedir tu copia.', $export->data['notice']);
+        $this->assertStringStartsWith('No podemos confirmar qué datos son tuyos con este email, así que no se cambia nada.', (string) $erasure->retentionReason);
+        // A month to answer, never past the next one: 31 January → 28 February
+        $this->assertSame('2026-02-28', $erasure->retainedUntil?->format('Y-m-d'));
+
+        $this->app->setLocale('en');
+        [$export, $erasure] = $answers();
+        $this->assertSame('We cannot confirm which data is yours with this email. Write to the association to ask for your copy.', $export->data['notice']);
+        $this->assertStringStartsWith('We cannot confirm which data is yours with this email, so nothing is changed.', (string) $erasure->retentionReason);
+    }
+
+    public function test_nobody_left_with_the_address_leaves_the_next_one_alone(): void
+    {
+        $this->marta->forceDelete();
+        $this->lucia->forceDelete();
+        $new = $this->memberWith(['email' => self::EMAIL]);
+
+        $this->assertFalse($this->stored($new)->email_is_shared);
+        $this->assertCount(1, $this->source()->exportFor(PersonalDataSubject::forEmail(self::EMAIL))->data['members']);
+    }
+
+    public function test_the_mark_changes_nothing_for_the_import_nor_for_linking_accounts(): void
+    {
+        $this->marta->forceDelete();
+        $this->lucia->update(['email' => 'Familia@example.test']);
+        $before = $this->rows();
+        $this->assertTrue($this->stored($this->lucia)->email_is_shared);
+
+        $this->assertArrayHasKey(self::EMAIL, app(LinkableAccountFinderInterface::class)->findByEmails([self::EMAIL]));
+
+        $result = app(MemberImportServiceInterface::class)->import([
+            new MemberImportRowDTO(line: 2, values: ['Nombre' => 'Pablo', 'Apellidos' => 'Prado', 'Email' => self::EMAIL]),
+            new MemberImportRowDTO(line: 3, values: ['Nombre' => 'Eva', 'Apellidos' => 'Ruiz', 'Email' => 'eva@example.test']),
+        ], new MemberImportOptionsDTO(linkByEmail: true));
+
+        $this->assertSame([1, 1], [$result->createdCount, $result->report->duplicateCount()]);
+        $this->assertEquals($before, array_intersect_key($this->rows(), $before));
+        $this->assertFalse(MemberModel::query()->where('email', 'eva@example.test')->sole()->email_is_shared);
+    }
+
+    /**
+     * Two that leave the address at once, each with its own row and wanting to mark the other, would
+     * block each other: whoever writes takes them all first, in the order of their ids.
+     */
+    public function test_records_with_the_address_are_locked_together_and_in_order(): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Row locks need PostgreSQL');
+        }
+
+        $account = UserModel::factory()->create();
+        $this->marta->update(['status' => 'inactive', 'left_on' => '2010-01-01', 'user_id' => $account->id]);
+        $this->lucia->update(['status' => 'inactive', 'left_on' => '2010-01-01']);
+
+        $first = $this->firstLock(fn () => $this->erase(PersonalDataSubject::forAccount((string) $account->id)));
+        $this->assertStringContainsString('LOWER(TRIM(email)) = ?', $first);
+        $this->assertStringContainsString('order by "id" asc for update', $first);
+
+        $this->assertSame($first, $this->firstLock(fn () => $this->app->make(Kernel::class)->call('memberships:anonymize-former-members')));
+        $this->assertNotNull($this->stored($this->lucia)->anonymized_at);
+    }
+
+    /** @param  callable(): mixed  $write */
+    private function firstLock(callable $write): string
+    {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $write();
+        DB::disableQueryLog();
+
+        return (string) collect(DB::getQueryLog())->pluck('query')
+            ->first(static fn (string $query): bool => str_contains($query, 'memberships_members') && str_ends_with($query, 'for update'));
+    }
+
+    private function assertNobodyIsHandedOverNorChanged(): void
+    {
+        foreach ([PersonalDataSubject::forAccount((string) $this->parent->id, self::EMAIL), PersonalDataSubject::forEmail(self::EMAIL)] as $subject) {
+            $before = $this->rows();
+            $export = $this->source()->exportFor($subject);
+
+            $this->assertSame(['notice'], array_keys($export->data));
+            $this->assertStringNotContainsString('Lucía', (string) json_encode([$export->data, $export->records], JSON_UNESCAPED_UNICODE));
+            $this->assertSame(PersonalDataErasureOutcome::RetainedByLaw, $this->erase($subject));
+            $this->assertEquals($before, $this->rows());
+        }
+    }
+
+    /** @return array<string, object> */
+    private function rows(): array
+    {
+        return DB::table('memberships_members')->get()->keyBy('id')->all();
+    }
+
+    private function source(): MemberPersonalDataSource
+    {
+        return $this->app->make(MemberPersonalDataSource::class);
+    }
+
+    private function erase(PersonalDataSubject $subject): PersonalDataErasureOutcome
+    {
+        return DB::transaction(fn (): PersonalDataErasureOutcome => $this->source()->eraseFor($subject)->outcome);
+    }
+}

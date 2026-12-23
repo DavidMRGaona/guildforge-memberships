@@ -193,6 +193,11 @@ class MemberResource extends BaseResource
                             ->maxLength(20)
                             ->nullable(),
 
+                        Checkbox::make('email_is_shared')
+                            ->label(__('memberships::memberships.fields.email_is_shared'))
+                            ->helperText(__('memberships::memberships.fields.email_is_shared_help'))
+                            ->columnSpanFull(),
+
                         Textarea::make('address')
                             ->label(__('memberships::memberships.fields.address'))
                             ->rows(3)

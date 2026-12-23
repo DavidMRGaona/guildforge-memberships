@@ -55,6 +55,8 @@ return [
         'last_name' => 'Last name',
         'full_name' => 'Full name',
         'email' => 'Email',
+        'email_is_shared' => 'Several people use this email',
+        'email_is_shared_help' => 'Tick it if it is a family address, or a parent\'s. That way the data of this record is neither handed over nor erased for whoever asks with that email alone.',
         'phone' => 'Phone',
         'birth_date' => 'Birth date',
         'address' => 'Address',
@@ -383,9 +385,11 @@ return [
         'blocked_until' => 'It is kept until :day and then anonymized.',
         'blocked_until_unknown' => 'It is kept until the legal period ends.',
         'notice' => 'Notice',
-        'several' => 'There is more than one member record with this email, and there is no way to tell which one is yours. Ask the association for your copy.',
+        'shared' => [
+            'copy' => 'We cannot confirm which data is yours with this email. Write to the association to ask for your copy.',
+            'erasure' => 'We cannot confirm which data is yours with this email, so nothing is changed. Write to the association so they can look into it. The date is how long they have to answer you (art. 12.3 GDPR).',
+        ],
         'retained' => [
-            'several' => 'There is more than one member record with this email, and there is no way to tell which one is yours, so none is changed and the date does not count. Write to the association so that they look into it.',
             'member' => 'The association keeps your record because you are still listed as a member, and it must keep the register of its members (Organic Law 1/2002, art. 14) and its accounts. If you want to leave, you have to ask it to. The date is the one that would apply if you left the association today.',
             'former' => 'The association must keep the register of its members (Organic Law 1/2002, art. 14) and its accounts, also of those who left. Your record stays blocked and is anonymized when the period ends.',
         ],

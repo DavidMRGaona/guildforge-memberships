@@ -31,7 +31,7 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
 {
     use CreatesBlockedMembers;
 
-    private const string SEVERAL_RECORDS = 'Memberships: several member records share the address of a personal data request, and none was handed over nor changed';
+    private const string SHARED_ADDRESS = 'Memberships: the address of a personal data request is of several people, and no member record was handed over nor changed';
 
     protected ?string $moduleName = 'memberships';
 
@@ -263,7 +263,7 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
         foreach ([$this->subjectOf($user), PersonalDataSubject::forEmail('familia@example.test')] as $subject) {
             $export = $this->personalDataSource()->exportFor($subject);
             $this->assertSame(['notice'], array_keys($export->data));
-            $this->assertStringContainsString('más de una ficha', $export->records[0]->fields['Aviso']);
+            $this->assertStringContainsString('No podemos confirmar', $export->records[0]->fields['Aviso']);
             $said = (string) json_encode([$export->data, $export->records], JSON_UNESCAPED_UNICODE);
 
             foreach (['Lucía', 'Marta', 'Prado', $records[0]->member_number, '2010'] as $detail) {
@@ -272,8 +272,8 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
 
             $erasure = $this->erase($subject);
             $this->assertSame(PersonalDataErasureOutcome::RetainedByLaw, $erasure->outcome);
-            $this->assertSame(now()->addYears(6)->toDateString(), $erasure->retainedUntil?->toDateString());
-            $this->assertStringContainsString('no se cambia ninguna y la fecha no cuenta', (string) $erasure->retentionReason);
+            $this->assertSame(now()->addMonthNoOverflow()->toDateString(), $erasure->retainedUntil?->toDateString());
+            $this->assertStringContainsString('no se cambia nada', (string) $erasure->retentionReason);
             $this->assertSame($before, array_map(fn (MemberModel $member): array => $this->stored($member)->getAttributes(), $records));
         }
     }
@@ -290,7 +290,7 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
 
         foreach ([$this->subjectOf($user), PersonalDataSubject::forEmail('familia@example.test')] as $subject) {
             $this->assertSame(['notice'], array_keys($this->personalDataSource()->exportFor($subject)->data));
-            $this->assertStringContainsString('no se cambia ninguna', (string) $this->erase($subject)->retentionReason);
+            $this->assertStringContainsString('no se cambia nada', (string) $this->erase($subject)->retentionReason);
             $this->assertSame($before, array_map(fn (MemberModel $member): array => $this->stored($member)->getAttributes(), $records));
         }
     }
@@ -340,8 +340,8 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
         $this->personalDataSource()->exportFor(PersonalDataSubject::forEmail('familia@example.test'));
 
         $this->assertSame([
-            ['warning', self::SEVERAL_RECORDS, ['asked' => 'erasure', 'user_id' => $user->id, 'records' => 2]],
-            ['warning', self::SEVERAL_RECORDS, ['asked' => 'copy', 'user_id' => null, 'records' => 2]],
+            ['warning', self::SHARED_ADDRESS, ['asked' => 'erasure', 'user_id' => $user->id, 'records' => 2]],
+            ['warning', self::SHARED_ADDRESS, ['asked' => 'copy', 'user_id' => null, 'records' => 2]],
         ], $warnings->all());
     }
 

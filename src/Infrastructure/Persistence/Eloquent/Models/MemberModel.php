@@ -25,6 +25,7 @@ use Modules\Memberships\Domain\Enums\MemberType;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\Concerns\HidesBlockedMembers;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\Concerns\TellsWhetherItChanged;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Scopes\WithoutBlockedMembers;
+use Modules\Memberships\Infrastructure\Privacy\SharedAddresses;
 use Modules\Memberships\Infrastructure\Services\CalendarDate;
 
 /**
@@ -33,6 +34,7 @@ use Modules\Memberships\Infrastructure\Services\CalendarDate;
  * @property string $first_name
  * @property string $last_name
  * @property string|null $email
+ * @property bool $email_is_shared whether several people use the address
  * @property string|null $phone
  * @property Carbon|null $birth_date
  * @property string|null $address
@@ -83,6 +85,17 @@ final class MemberModel extends Model
             }
         });
 
+        // Before it is written: if that failed, the others would only be marked for nothing
+        self::updating(static function (MemberModel $member): void {
+            $before = $member->getOriginal('email');
+
+            if (SharedAddresses::key($before) !== SharedAddresses::key($member->email)) {
+                SharedAddresses::leave($member->id, $before);
+            }
+        });
+
+        self::deleting(static fn (MemberModel $member) => SharedAddresses::leave($member->id, $member->getOriginal('email')));
+
         // Deleting writes its own columns only
         self::deleting(function (MemberModel $member): void {
             if (! $member->isForceDeleting() && $member->left_on === null) {
@@ -102,6 +115,7 @@ final class MemberModel extends Model
         'first_name',
         'last_name',
         'email',
+        'email_is_shared',
         'phone',
         'birth_date',
         'address',
@@ -114,12 +128,18 @@ final class MemberModel extends Model
         'anonymized_at',
     ];
 
+    /** @var array<string, mixed> */
+    protected $attributes = [
+        'email_is_shared' => false,
+    ];
+
     /**
      * @return array<string, string>
      */
     protected function casts(): array
     {
         return [
+            'email_is_shared' => 'boolean',
             'birth_date' => 'date',
             'member_type' => MemberType::class,
             'status' => MemberStatus::class,

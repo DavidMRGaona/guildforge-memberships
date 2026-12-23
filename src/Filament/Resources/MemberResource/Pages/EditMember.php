@@ -17,12 +17,15 @@ use Modules\Memberships\Filament\RelationManagers\FeesRelationManager;
 use Modules\Memberships\Filament\RelationManagers\MembershipsRelationManager;
 use Modules\Memberships\Filament\Resources\MemberResource;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
+use Modules\Memberships\Infrastructure\Privacy\SharedAddresses;
 
 class EditMember extends EditRecord
 {
     use AsksBeforeSavingMember;
     use HasKnowledgeGuideAction;
-    use RefusesStaleRecord;
+    use RefusesStaleRecord {
+        beforeSave as private refuseStale;
+    }
 
     protected static string $resource = MemberResource::class;
 
@@ -61,6 +64,18 @@ class EditMember extends EditRecord
     protected function getFormActions(): array
     {
         return $this->isBlocked() ? [] : parent::getFormActions();
+    }
+
+    protected function beforeSave(): void
+    {
+        $member = $this->getRecord();
+
+        if ($member instanceof MemberModel) {
+            // Another address marks those left with this one
+            SharedAddresses::lockTogether([$member->id]);
+        }
+
+        $this->refuseStale();
     }
 
     protected function saveConfirmed(): void

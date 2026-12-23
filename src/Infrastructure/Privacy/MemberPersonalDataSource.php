@@ -12,6 +12,7 @@ use App\Application\PersonalData\DTOs\PersonalDataRecordDTO;
 use App\Domain\PersonalData\PersonalDataLegalBasis;
 use App\Domain\PersonalData\ValueObjects\PersonalDataSubject;
 use App\Domain\Privacy\Exceptions\RetentionPolicyUnavailableException;
+use Carbon\CarbonImmutable;
 use DateTimeImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -72,8 +73,8 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
         }
 
         if ($this->areSomebodyElses($members, $subject)) {
-            $this->warnOfSeveral('copy', $subject, $members->count());
-            $notice = __(self::TEXTS.'several');
+            $this->warnOfShared('copy', $subject, $members->count());
+            $notice = __(self::TEXTS.'shared.copy');
 
             return new PersonalDataExportDTO(['notice' => $notice], [
                 new PersonalDataRecordDTO($this->label(), [__(self::TEXTS.'notice') => $notice]),
@@ -107,9 +108,10 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
 
         if ($this->areSomebodyElses($members, $subject)) {
             // Once it is done: this also runs for a preview that is rolled back
-            DB::afterCommit(fn () => $this->warnOfSeveral('erasure', $subject, $members->count()));
+            DB::afterCommit(fn () => $this->warnOfShared('erasure', $subject, $members->count()));
 
-            return $this->retained($this->retention->endsOn(CalendarDate::today()), 'several');
+            // The month the association has to answer whoever asks (art. 12.3 GDPR)
+            return PersonalDataErasureDTO::retainedByLaw(CarbonImmutable::instance(CalendarDate::today())->addMonthNoOverflow(), __(self::TEXTS.'shared.erasure'));
         }
 
         $until = null;
@@ -155,14 +157,15 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
     }
 
     /**
-     * Several records found by the address alone: a family shares it, and nobody can tell which one is
-     * whose. None is handed over nor touched.
+     * Found by the address alone, and it is of several people: several records have it, or had it and one
+     * is left with the mark (memberships#139). A family shares it, and nobody can tell which one is whose.
+     * None is handed over nor touched, and whoever asks is told the same in both cases.
      *
      * @param  Collection<int, MemberModel>  $members
      */
     private function areSomebodyElses(Collection $members, PersonalDataSubject $subject): bool
     {
-        return $members->count() > 1
+        return ($members->count() > 1 || $members->contains('email_is_shared', true))
             && $members->contains(static fn (MemberModel $member): bool => $member->user_id === null || strtolower($member->user_id) !== $subject->userId());
     }
 
@@ -178,6 +181,12 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
         $records = MemberModel::everyRecord()->whereNull('anonymized_at')->orderBy('id');
 
         if ($lock) {
+            if ($subject->isAccount()) {
+                // One that is anonymized marks those that share its address
+                SharedAddresses::lockTogether((clone $records)->where('user_id', $subject->userId())->get(['id'])
+                    ->map(static fn (MemberModel $member): string => $member->id)->all());
+            }
+
             $records->lockForUpdate();
         }
 
@@ -197,9 +206,9 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
     }
 
     /** For whoever keeps the records to look into: never whose address it is */
-    private function warnOfSeveral(string $asked, PersonalDataSubject $subject, int $records): void
+    private function warnOfShared(string $asked, PersonalDataSubject $subject, int $records): void
     {
-        Log::warning('Memberships: several member records share the address of a personal data request, and none was handed over nor changed', [
+        Log::warning('Memberships: the address of a personal data request is of several people, and no member record was handed over nor changed', [
             'asked' => $asked,
             'user_id' => $subject->userId(),
             'records' => $records,
