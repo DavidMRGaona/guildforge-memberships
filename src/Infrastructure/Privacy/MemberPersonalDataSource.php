@@ -136,7 +136,9 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
             }
 
             // Also one found by the address alone, whoever it is of: the nightly run would do it anyway
-            if ($this->retention->isOverForRecord($member)) {
+            $day = $this->retention->endsForRecord($member);
+
+            if ($member->isBlocked() && $this->retention->hasCome($day)) {
                 $this->anonymizer->anonymize($member);
                 $anonymized = true;
 
@@ -144,8 +146,8 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
             }
 
             $isMember = $isMember || ! $member->isBlocked();
+            // From here the day, if any, is still to come
             $isKept = true;
-            $day = $this->retention->endsForRecord($member);
             // Switched off by the association: there is no day to tell, and none is made up
             $hasEnd = $hasEnd && $day instanceof DateTimeImmutable;
             $until = max($until, $day);

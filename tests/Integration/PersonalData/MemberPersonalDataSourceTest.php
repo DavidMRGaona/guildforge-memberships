@@ -267,12 +267,12 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
         $this->assertSame(now()->subYears(7)->toDateString(), $this->stored($member)->left_on?->toDateString());
     }
 
-    public function test_a_blocked_record_with_a_membership_that_has_not_ended_is_kept_from_today(): void
+    public function test_a_blocked_record_with_a_membership_that_has_not_ended_is_kept_until_it_does(): void
     {
         [$user, $member] = $this->accountAndRecord(['status' => 'inactive', 'left_on' => '2010-01-01']);
         $this->periodOf($member, now()->startOfYear()->toDateString(), now()->toDateString());
 
-        $kept = now()->addYears(6)->toDateString();
+        $kept = now()->addDay()->toDateString();
         $this->assertSame($kept, $this->personalDataSource()->exportFor($this->subjectOf($user))->data['members'][0]['kept_until']);
         $this->assertSame($kept, $this->erase($this->subjectOf($user))->retainedUntil?->toDateString());
         $this->assertNull($this->stored($member)->anonymized_at);
@@ -436,7 +436,7 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
         $this->app->instance(RetentionPolicyInterface::class, FakeRetentionPolicy::failing());
 
         $export = $this->personalDataSource()->exportFor($this->subjectOf($user));
-        $this->assertStringContainsString('plazo legal', $export->records[0]->fields['Ficha bloqueada']);
+        $this->assertStringContainsString('Si la asociación tiene un plazo', $export->records[0]->fields['Ficha bloqueada']);
         $this->assertNull($export->data['members'][0]['kept_until']);
         $this->assertNotNull($export->data['members'][0]['blocked_reason']);
     }

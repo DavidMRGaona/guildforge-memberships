@@ -33,16 +33,10 @@ final readonly class FormerMemberRecordEmptier
             SharedAddresses::lockTogether([$memberId]);
             $member = MemberModel::everyRecord()->whereKey($memberId)->lockForUpdate()->first();
 
-            $refusal = match (true) {
-                ! $member instanceof MemberModel => RecordEmptyingOutcome::Gone,
-                $member->anonymized_at !== null => RecordEmptyingOutcome::AlreadyEmpty,
-                ! $member->isBlocked() => RecordEmptyingOutcome::StillMember,
-                $member->hasUnfinishedMembership() => RecordEmptyingOutcome::UnfinishedMembership,
-                default => null,
-            };
+            $refusal = $this->refusal($member);
 
-            if ($refusal instanceof RecordEmptyingOutcome) {
-                return $refusal;
+            if (! $member instanceof MemberModel || $refusal instanceof RecordEmptyingOutcome) {
+                return $refusal ?? RecordEmptyingOutcome::Gone;
             }
 
             $this->anonymizer->anonymize($member);
@@ -50,5 +44,22 @@ final readonly class FormerMemberRecordEmptier
 
             return RecordEmptyingOutcome::Emptied;
         });
+    }
+
+    /** Why this record cannot be emptied as it is now, null when it can: only to tell somebody, empty() decides again */
+    public function whyNot(string $memberId): ?RecordEmptyingOutcome
+    {
+        return $this->refusal(MemberModel::everyRecord()->whereKey($memberId)->first());
+    }
+
+    private function refusal(?MemberModel $member): ?RecordEmptyingOutcome
+    {
+        return match (true) {
+            ! $member instanceof MemberModel => RecordEmptyingOutcome::Gone,
+            $member->anonymized_at !== null => RecordEmptyingOutcome::AlreadyEmpty,
+            ! $member->isBlocked() => RecordEmptyingOutcome::StillMember,
+            $member->hasUnfinishedMembership() => RecordEmptyingOutcome::UnfinishedMembership,
+            default => null,
+        };
     }
 }

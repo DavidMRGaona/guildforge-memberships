@@ -9,7 +9,6 @@ use App\Domain\Privacy\ValueObjects\RetentionPeriod;
 use DateTimeImmutable;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Privacy\FormerMemberRetention;
-use Modules\Memberships\Infrastructure\Services\CalendarDate;
 
 /**
  * What the panel says of how long the records of former members are kept (memberships#145), with the
@@ -38,13 +37,10 @@ final readonly class FormerMemberTexts
             : __(self::TEXTS.'former_members.no_end');
     }
 
-    /**
-     * When a blocked record loses its data. Null for one that is not blocked or has none left, and while a
-     * membership has not ended, since its period has not begun.
-     */
+    /** When a blocked record loses its data; null for one that is not blocked or has none left */
     public function whenEmptied(MemberModel $member): ?string
     {
-        if (! $member->isBlocked() || $member->anonymized_at !== null || $member->hasUnfinishedMembership()) {
+        if (! $member->isBlocked() || $member->anonymized_at !== null) {
             return null;
         }
 
@@ -56,7 +52,7 @@ final readonly class FormerMemberTexts
 
         return match (true) {
             ! $day instanceof DateTimeImmutable => __(self::TEXTS.'former_members.record.no_end'),
-            $day <= CalendarDate::today() => __(self::TEXTS.'former_members.record.over'),
+            $this->retention->hasCome($day) => __(self::TEXTS.'former_members.record.over'),
             default => __(self::TEXTS.'former_members.record.day', ['day' => $day->format('d/m/Y')]),
         };
     }
@@ -65,11 +61,23 @@ final readonly class FormerMemberTexts
     public function leaving(string $dialog): string
     {
         try {
-            $off = ! $this->retention->period() instanceof RetentionPeriod;
+            $when = $this->retention->period() instanceof RetentionPeriod ? '' : '_no_end';
         } catch (RetentionPolicyUnavailableException) {
-            $off = false;
+            $when = '_unreadable';
         }
 
-        return __(self::TEXTS.'leaving.'.$dialog.($off ? '_no_end' : ''));
+        return __(self::TEXTS.'leaving.'.$dialog.$when);
+    }
+
+    /** The box for somebody who left so long ago that the next nightly run empties the record, or may do it */
+    public function retentionOver(): string
+    {
+        try {
+            $this->retention->period();
+        } catch (RetentionPolicyUnavailableException) {
+            return __(self::TEXTS.'fields.retention_over_unreadable');
+        }
+
+        return __(self::TEXTS.'fields.retention_over');
     }
 }

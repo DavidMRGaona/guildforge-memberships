@@ -53,16 +53,22 @@ final readonly class FormerMemberRetention
     }
 
     /**
-     * The day this record is anonymized, or would be if they left today; null when it never is. While a
-     * membership has not ended it is not even beginning, whatever day the record says they left.
+     * The night this record is anonymized, the only answer to that question: what the panel and the person
+     * are told, and what the nightly run goes by. Null when it never is. The period counts from the day they
+     * left, and a membership that has not ended only puts it off until the day after it does. For somebody
+     * who is still a member, the day it would be if they left today.
      *
      * @throws RetentionPolicyUnavailableException
      */
     public function endsForRecord(MemberModel $member): ?DateTimeImmutable
     {
-        $leftOn = $member->hasUnfinishedMembership() ? null : $member->leftOn();
+        $day = $this->endsOn($member->retentionCountsFrom() ?? CalendarDate::today());
 
-        return $this->endsOn($leftOn ?? CalendarDate::today());
+        if (! $day instanceof DateTimeImmutable || ! $member->isBlocked()) {
+            return $day;
+        }
+
+        return max($day, $member->unfinishedMembershipEndsOn()?->modify('+1 day'));
     }
 
     /** @throws RetentionPolicyUnavailableException */
@@ -92,7 +98,8 @@ final readonly class FormerMemberRetention
         return $this->period()?->before(CalendarDate::today())->modify('+1 day');
     }
 
-    private function hasCome(?DateTimeImmutable $day): bool
+    /** Whether that day is today or has gone by: the next nightly run empties the record */
+    public function hasCome(?DateTimeImmutable $day): bool
     {
         return $day instanceof DateTimeImmutable && $day <= CalendarDate::today();
     }

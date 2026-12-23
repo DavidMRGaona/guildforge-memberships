@@ -187,13 +187,31 @@ final class MemberModel extends Model
         return $this->left_on !== null ? CalendarDate::parse($this->left_on->toDateString()) : $this->dayItHadLeft();
     }
 
+    /**
+     * The day the retention period of a blocked record counts from: the one they left. One from before that
+     * day was kept counts from the end of its last membership, which may be still to come: leftOn() says
+     * today until then, and that day once it has come.
+     */
+    public function retentionCountsFrom(): ?DateTimeImmutable
+    {
+        return $this->isBlocked() && $this->left_on === null ? $this->lastKnownDay() : $this->leftOn();
+    }
+
     /** With a membership, active or waiting, that has not ended: nobody anonymizes them meanwhile */
     public function hasUnfinishedMembership(): bool
     {
-        return $this->memberships()
+        return $this->unfinishedMembershipEndsOn() instanceof DateTimeImmutable;
+    }
+
+    /** The last day of the membership, active or waiting, that ends last; null when none is left to end */
+    public function unfinishedMembershipEndsOn(): ?DateTimeImmutable
+    {
+        $end = $this->memberships()
             ->whereIn('status', [MembershipStatus::Active->value, MembershipStatus::Pending->value])
             ->whereDate('end_date', '>=', CalendarDate::today()->format('Y-m-d'))
-            ->exists();
+            ->max('end_date');
+
+        return is_string($end) ? CalendarDate::parse($end) : null;
     }
 
     /** What to save as the day they left: today, or for a record that had left already, that day */
@@ -205,19 +223,23 @@ final class MemberModel extends Model
         return Carbon::parse(($hadLeft ? $this->dayItHadLeft() : CalendarDate::today())->format('Y-m-d'));
     }
 
-    /**
-     * The day a record left before that day was kept, never too early: the latest of when it was deleted
-     * or else last written, as stored, and of the end of its last membership that was not cancelled,
-     * which nobody writes on the record. Never a day to come.
-     */
+    /** The day a record left before that day was kept, never a day to come */
     private function dayItHadLeft(): DateTimeImmutable
+    {
+        return min(CalendarDate::today(), $this->lastKnownDay());
+    }
+
+    /**
+     * Never too early: the latest of when the record was deleted or else last written, as stored, and of the
+     * end of its last membership that was not cancelled, which nobody writes on the record.
+     */
+    private function lastKnownDay(): DateTimeImmutable
     {
         $written = $this->getOriginal('deleted_at') ?? $this->getOriginal('updated_at');
         $lastEnd = $this->memberships()->where('status', '!=', MembershipStatus::Cancelled->value)->max('end_date');
-        $today = CalendarDate::today();
-        $day = $written instanceof DateTimeInterface ? CalendarDate::of($written) : $today;
+        $day = $written instanceof DateTimeInterface ? CalendarDate::of($written) : CalendarDate::today();
 
-        return min($today, is_string($lastEnd) ? max($day, CalendarDate::parse($lastEnd)) : $day);
+        return is_string($lastEnd) ? max($day, CalendarDate::parse($lastEnd)) : $day;
     }
 
     /**
