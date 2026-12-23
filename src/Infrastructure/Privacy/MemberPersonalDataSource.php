@@ -167,16 +167,21 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
     }
 
     /**
-     * Found by the address alone, and it is of several people: several records have it, or had it and one
-     * is left with the mark (memberships#139). A family shares it, and nobody can tell which one is whose.
-     * None is handed over nor touched, and whoever asks is told the same in both cases.
+     * Found by the address alone, and nobody can tell that it is of who asks: several records have it, or
+     * had it and one is left with the mark (memberships#139), or the only one is of an account that never
+     * proved the address was its own, such as a child's with that of a parent (memberships#143). None is
+     * handed over nor touched, and whoever asks is told the same in every case.
      *
      * @param  Collection<int, MemberModel>  $members
      */
     private function areSomebodyElses(Collection $members, PersonalDataSubject $subject): bool
     {
-        return ($members->count() > 1 || $members->contains('email_is_shared', true))
-            && $members->contains(static fn (MemberModel $member): bool => $member->user_id === null || strtolower($member->user_id) !== $subject->userId());
+        $byAddress = $members->reject(static fn (MemberModel $member): bool => $member->user_id !== null && strtolower($member->user_id) === $subject->userId());
+
+        return $byAddress->isNotEmpty()
+            && ($members->count() > 1
+                || $members->contains('email_is_shared', true)
+                || $byAddress->contains(static fn (MemberModel $member): bool => $member->user_id !== null && SharedAddresses::neverProvedBy($member->user_id, $member->email)));
     }
 
     /**
@@ -218,7 +223,7 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
     /** For whoever keeps the records to look into: never whose address it is */
     private function warnOfShared(string $asked, PersonalDataSubject $subject, int $records): void
     {
-        Log::warning('Memberships: the address of a personal data request is of several people, and no member record was handed over nor changed', [
+        Log::warning('Memberships: the address of a personal data request may be of several people, and no member record was handed over nor changed', [
             'asked' => $asked,
             'user_id' => $subject->userId(),
             'records' => $records,

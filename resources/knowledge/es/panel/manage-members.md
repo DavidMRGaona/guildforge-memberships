@@ -41,10 +41,11 @@ Al cambiar o quitar la cuenta vinculada, se revisa el rol de la cuenta anterior 
 
 ## Cuando varias personas usan el mismo email
 
-En una familia es normal que varias fichas tengan el mismo email, o que la de un menor tenga el de su padre o su madre. Quien usa ese email podría pedir en la web los datos de otra persona. Por eso, si alguien pide sus datos y solo se le puede reconocer por el email, no se entrega ni se cambia nada en estos dos casos:
+En una familia es normal que varias fichas tengan el mismo email, o que la de un menor tenga el de su padre o su madre. Quien usa ese email podría pedir en la web los datos de otra persona. Por eso, si alguien pide sus datos y solo se le puede reconocer por el email, no se entrega ni se cambia nada en estos casos:
 
 - El email está en varias fichas, también si alguna está bloqueada.
 - La ficha tiene marcada la casilla **Este email lo usan varias personas**, en **Datos de contacto**.
+- La ficha está vinculada a la cuenta de otra persona, y esa cuenta no tiene verificado ese email. Es lo normal en un menor con cuenta propia y el email de su madre en la ficha.
 
 A quien lo pide se le dice que escriba a la asociación, sin contarle que hay otras fichas. La ficha vinculada a su cuenta se le entrega siempre, esté marcada o no. La casilla tampoco cambia los correos ni el rol de socio.
 

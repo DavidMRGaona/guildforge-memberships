@@ -31,7 +31,7 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
 {
     use CreatesBlockedMembers;
 
-    private const string SHARED_ADDRESS = 'Memberships: the address of a personal data request is of several people, and no member record was handed over nor changed';
+    private const string SHARED_ADDRESS = 'Memberships: the address of a personal data request may be of several people, and no member record was handed over nor changed';
 
     protected ?string $moduleName = 'memberships';
 
@@ -109,7 +109,7 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
     #[DataProvider('membersOnTheRegister')]
     public function test_asking_with_the_address_alone_leaves_the_record_as_it_was(array $attributes, ?array $period): void
     {
-        $account = UserModel::factory()->create();
+        $account = UserModel::factory()->create(['email' => 'lucia@example.test', 'email_verified_at' => now()]);
         $member = $this->memberWith([...$attributes, 'user_id' => $account->id]);
 
         if ($period !== null) {
