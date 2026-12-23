@@ -58,7 +58,10 @@ class EditMember extends EditRecord
             return null;
         }
 
-        return parent::callMountedAction($arguments);
+        $result = parent::callMountedAction($arguments);
+        $this->forgetClosedDialog();
+
+        return $result;
     }
 
     /** Of a blocked record, when it loses its data */

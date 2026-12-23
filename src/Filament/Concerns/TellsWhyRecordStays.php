@@ -75,4 +75,12 @@ trait TellsWhyRecordStays
 
         return true;
     }
+
+    /** Once the dialog has closed there is nothing left to tell; a box left unticked keeps it open */
+    private function forgetClosedDialog(): void
+    {
+        if (blank($this->mountedActions)) {
+            $this->emptying = null;
+        }
+    }
 }

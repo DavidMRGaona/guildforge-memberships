@@ -175,8 +175,9 @@ final class MemberModel extends Model
     }
 
     /**
-     * The day they left, from which the retention period counts; null while it is not blocked. The
-     * only answer to that question: what is shown, exported, saved and anonymized reads it from here.
+     * The day they left, never one to come; null while it is not blocked. The only answer to that question:
+     * what is shown, exported and saved as that day reads it from here. The retention period counts from
+     * retentionCountsFrom(), which is another day for some records without `left_on`.
      */
     public function leftOn(): ?DateTimeImmutable
     {

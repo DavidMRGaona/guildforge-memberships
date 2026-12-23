@@ -246,6 +246,41 @@ final class EmptyFormerMemberRecordTest extends ModuleTestCase
         yield 'it was deleted for good' => ['deleted', 'La ficha ya no existe'];
     }
 
+    /** Pressed twice: the second one has no dialog left to tell anything of */
+    public function test_confirming_again_once_it_is_emptied_says_nothing_more(): void
+    {
+        $this->actingAsEmptier();
+        $inList = $this->formerMember();
+        $inPage = $this->formerMember();
+        $pages = [
+            Livewire::test(ListMembers::class)->filterTable('blocked', true)->mountAction(TestAction::make('emptyRecord')->table($inList)),
+            Livewire::test(EditMember::class, ['record' => $inPage->getRouteKey()])->mountAction('emptyRecord'),
+        ];
+
+        foreach ($pages as $page) {
+            $page->setActionData(self::CONFIRMED)->call('callMountedAction')->assertNotified('Ficha vaciada')->assertSet('emptying', null);
+            $page->call('callMountedAction')->assertNotNotified('La ficha ya estaba vacía');
+        }
+    }
+
+    /** The box left unticked keeps the dialog open, and what happens until it is ticked is still told */
+    public function test_a_box_left_unticked_first_does_not_lose_the_reason(): void
+    {
+        $this->actingAsEmptier();
+
+        foreach (['list', 'page'] as $where) {
+            $member = $this->formerMember();
+            $page = $where === 'list'
+                ? Livewire::test(ListMembers::class)->filterTable('blocked', true)->mountAction(TestAction::make('emptyRecord')->table($member))
+                : Livewire::test(EditMember::class, ['record' => $member->getRouteKey()])->mountAction('emptyRecord');
+            $page->call('callMountedAction')->assertHasActionErrors(['confirmation'])->assertSet('emptying', $member->id);
+            $this->stored($member)->update(['status' => 'active']);
+
+            $page->call('callMountedAction')->assertNotified('Esta persona es socia');
+            $this->assertNull($this->stored($member)->anonymized_at);
+        }
+    }
+
     /** Losing the permission meanwhile stops it, and says nothing of what became of the record */
     public function test_whoever_lost_the_permission_is_told_nothing_of_the_record(): void
     {

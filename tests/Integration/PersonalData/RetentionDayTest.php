@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Modules\Memberships\Console\Commands\AnonymizeFormerMembers;
 use Modules\Memberships\Filament\Support\FormerMemberTexts;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
+use Modules\Memberships\Infrastructure\Privacy\FormerMemberRetention;
 use Modules\Memberships\Infrastructure\Privacy\MemberPersonalDataSource;
 use Modules\Memberships\Tests\Support\CreatesBlockedMembers;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -142,10 +143,29 @@ final class RetentionDayTest extends ModuleTestCase
         $this->app->instance(RetentionPolicyInterface::class, FakeRetentionPolicy::defaults()->with(RetentionPeriodKey::FormerMembers, 1));
         $user = UserModel::factory()->create();
         $member = $this->memberWith(['user_id' => $user->id]);
-        $this->periodOf($member, '2026-01-01', '2028-12-31');
+        $this->periodOf($member, '2026-01-01', '2026-12-31');
+        $this->periodOf($member, '2027-01-01', '2027-12-31', 'pending');
 
         $this->assertNull($this->told($member));
-        $this->assertSame('2027-12-23', DB::transaction(fn () => $this->source()->eraseFor($this->subjectOf($user)))->retainedUntil?->toDateString());
+        $this->assertSame('2028-01-01', DB::transaction(fn () => $this->source()->eraseFor($this->subjectOf($user)))->retainedUntil?->toDateString());
+
+        // And so it is when they do leave today
+        $this->stored($member)->update(['status' => 'inactive']);
+        $this->assertSame('Perderá sus datos personales el 01/01/2028.', $this->told($member));
+        $this->assertEmptiedOn('2028-01-01', $member);
+    }
+
+    /** Whatever day it would be, a member's record is never emptied: not by the nightly run nor with the account */
+    public function test_no_day_empties_the_record_of_a_current_member(): void
+    {
+        [$user, $member] = $this->formerMember(1, '2010-01-01', null);
+        $this->stored($member)->update(['status' => 'active']);
+        $this->travelTo(CarbonImmutable::parse('2050-01-01T12:00:00+01:00'));
+
+        $this->assertFalse($this->app->make(FormerMemberRetention::class)->isOverForRecord($this->stored($member)));
+        $this->assertSame(Command::SUCCESS, $this->app->make(Kernel::class)->call('memberships:anonymize-former-members'));
+        $this->assertSame(PersonalDataErasureOutcome::RetainedByLaw, DB::transaction(fn () => $this->source()->eraseFor($this->subjectOf($user)))->outcome);
+        $this->assertNull($this->stored($member)->anonymized_at);
     }
 
     private function assertEmptiedOn(string $day, MemberModel $member): void

@@ -50,7 +50,10 @@ class ListMembers extends ListRecords
         }
 
         try {
-            return parent::callMountedAction($arguments);
+            $result = parent::callMountedAction($arguments);
+            $this->forgetClosedDialog();
+
+            return $result;
         } catch (ValidationException $exception) {
             ImportMembersAction::forgetAfterFailedConfirmation($this);
 
