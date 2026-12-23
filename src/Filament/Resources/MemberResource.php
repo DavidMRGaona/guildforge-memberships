@@ -36,11 +36,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Modules\Memberships\Domain\Enums\MemberStatus;
 use Modules\Memberships\Domain\Enums\MemberType;
+use Modules\Memberships\Filament\Actions\EmptyRecordAction;
 use Modules\Memberships\Filament\Actions\ReactivateMemberAction;
 use Modules\Memberships\Filament\Actions\SharedAddressActions;
 use Modules\Memberships\Filament\Resources\MemberResource\Pages\CreateMember;
 use Modules\Memberships\Filament\Resources\MemberResource\Pages\EditMember;
 use Modules\Memberships\Filament\Resources\MemberResource\Pages\ListMembers;
+use Modules\Memberships\Filament\Support\FormerMemberTexts;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Scopes\WithoutBlockedMembers;
 use Modules\Memberships\Infrastructure\Privacy\FormerMemberRetention;
@@ -284,7 +286,7 @@ class MemberResource extends BaseResource
                 ->visible($left),
 
             Checkbox::make('retention_over')
-                ->label(__('memberships::memberships.fields.retention_over'))
+                ->label(static fn (FormerMemberTexts $texts): string => $texts->retentionOver())
                 ->visible(fn (Get $get, ?MemberModel $record): bool => $left($get)
                     && $record?->isBlocked() !== true
                     && is_string($get('left_on')) && $get('left_on') !== ''
@@ -405,11 +407,12 @@ class MemberResource extends BaseResource
                             : null)
                         ->icon(fn (MemberModel $record): ?string => $record->isBlocked() ? 'heroicon-m-eye' : null),
                     DeleteAction::make()
-                        ->modalDescription(__('memberships::memberships.leaving.delete_description'))
+                        ->modalDescription(static fn (FormerMemberTexts $texts): string => $texts->leaving('delete_description'))
                         ->hidden(fn (MemberModel $record): bool => $record->isBlocked()),
                     RestoreAction::make(),
                     ReactivateMemberAction::make(),
                     ...SharedAddressActions::make(),
+                    EmptyRecordAction::make(),
                 ])
                     // The default width cuts the labels of the shared address
                     ->dropdownWidth(Width::ExtraSmall),
@@ -417,7 +420,7 @@ class MemberResource extends BaseResource
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make()
-                        ->modalDescription(__('memberships::memberships.leaving.delete_description')),
+                        ->modalDescription(static fn (FormerMemberTexts $texts): string => $texts->leaving('delete_description')),
                     RestoreBulkAction::make()
                         ->hidden(fn (ListMembers $livewire): bool => blank($livewire->getTableFilterState(self::BLOCKED_FILTER)['value'] ?? null)),
                 ]),

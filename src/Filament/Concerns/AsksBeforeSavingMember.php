@@ -12,6 +12,7 @@ use Livewire\Attributes\Locked;
 use Modules\Memberships\Domain\Enums\MemberStatus;
 use Modules\Memberships\Domain\Repositories\MemberRepositoryInterface;
 use Modules\Memberships\Filament\Resources\MemberResource;
+use Modules\Memberships\Filament\Support\FormerMemberTexts;
 
 /**
  * What the member's form asks once it is valid, when creating a record and when editing it, on the
@@ -122,7 +123,7 @@ trait AsksBeforeSavingMember
             ->requiresConfirmation()
             ->color('danger')
             ->modalHeading(__('memberships::memberships.leaving.heading'))
-            ->modalDescription(__('memberships::memberships.leaving.description'))
+            ->modalDescription(static fn (FormerMemberTexts $texts): string => $texts->leaving('description'))
             ->modalSubmitActionLabel(__('memberships::memberships.leaving.confirm'))
             ->action(function (): void {
                 $this->leavingConfirmed = true;

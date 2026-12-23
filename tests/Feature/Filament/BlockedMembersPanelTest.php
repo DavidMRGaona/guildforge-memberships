@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Memberships\Tests\Feature\Filament;
 
 use App\Application\Privacy\Services\RetentionPolicyInterface;
+use App\Domain\Privacy\Enums\RetentionPeriodKey;
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
 use Filament\Actions\Testing\TestAction;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -254,7 +255,38 @@ final class BlockedMembersPanelTest extends ModuleTestCase
 
         Livewire::test(EditMember::class, ['record' => $stays->getRouteKey()])
             ->fillForm(['status' => 'expelled', 'left_on' => now()->subDay()->toDateString()])
-            ->assertFormFieldVisible('retention_over');
+            ->assertFormFieldVisible('retention_over')
+            // There may be no period at all: nothing says that there is one
+            ->assertSee('si lo hay y ya ha terminado')
+            ->assertDontSee('ya ha terminado: la ficha')
+            ->fillForm(['retention_over' => true])
+            ->call('save')
+            ->assertActionMounted('confirmLeaving')
+            ->assertMountedActionModalSee('Si lo tiene, al terminar se anonimiza')
+            ->assertMountedActionModalDontSee('empezará a contar');
+    }
+
+    /** memberships#145: no night will empty it, so there is nothing to accept */
+    public function test_the_box_is_not_asked_while_the_period_is_off_and_the_dialog_promises_no_end(): void
+    {
+        [$stays] = $this->oneStaysAndOneLeft();
+        $this->app->instance(RetentionPolicyInterface::class, FakeRetentionPolicy::defaults()->disabled(RetentionPeriodKey::FormerMembers));
+        $this->actingAsPanelAdmin();
+
+        Livewire::test(EditMember::class, ['record' => $stays->getRouteKey()])
+            ->fillForm(['joined_at' => '1999-01-01 10:00:00', 'status' => 'expelled', 'left_on' => '2001-01-01'])
+            ->assertFormFieldHidden('retention_over')
+            ->call('save')
+            ->assertActionMounted('confirmLeaving')
+            ->assertMountedActionModalSee('sin fecha de fin')
+            ->assertMountedActionModalDontSee('se anonimiza')
+            ->callMountedAction()
+            ->assertHasNoFormErrors();
+        $this->assertSame('2001-01-01', $this->stored($stays)->left_on?->toDateString());
+
+        Livewire::test(ListMembers::class)
+            ->mountAction(TestAction::make('delete')->table($this->memberWith(['email' => 'otra@example.test'])))
+            ->assertMountedActionModalSee('sin fecha de fin');
     }
 
     public function test_nobody_gets_a_second_record_when_theirs_is_blocked(): void

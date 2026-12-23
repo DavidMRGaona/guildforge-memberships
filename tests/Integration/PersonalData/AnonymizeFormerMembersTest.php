@@ -17,6 +17,8 @@ use Modules\Memberships\Domain\Enums\MemberStatus;
 use Modules\Memberships\Infrastructure\Payments\FeePaymentSource;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipFeeModel;
+use Modules\Memberships\Infrastructure\Privacy\FormerMemberAnonymizer;
+use Modules\Memberships\Infrastructure\Privacy\FormerMemberRetention;
 use Modules\Memberships\Tests\Support\CreatesBlockedMembers;
 use RuntimeException;
 use Tests\Support\Modules\ModuleTestCase;
@@ -167,6 +169,33 @@ final class AnonymizeFormerMembersTest extends ModuleTestCase
         $this->assertNull($this->stored($member)->anonymized_at);
     }
 
+    /** memberships#145: on purpose, so it is no failure either */
+    public function test_nothing_is_anonymized_while_the_period_is_off_and_the_run_ends_well(): void
+    {
+        $member = $this->memberWith(['status' => 'inactive', 'left_on' => '1990-01-01']);
+        $undated = $this->memberWith(['status' => 'expelled']);
+        $this->forgetLeavingDay($undated, '1990-01-01 10:00:00');
+        $this->app->instance(RetentionPolicyInterface::class, FakeRetentionPolicy::defaults()->disabled(RetentionPeriodKey::FormerMembers));
+        $log = Log::spy();
+
+        $this->runCommand(Command::SUCCESS);
+
+        $this->assertNull($this->stored($member)->anonymized_at);
+        $this->assertNull($this->stored($undated)->anonymized_at);
+        $log->shouldNotHaveReceived('error');
+        $log->shouldNotHaveReceived('warning');
+    }
+
+    /** Switched off once the run had begun */
+    public function test_a_record_is_kept_when_the_period_goes_off_before_its_turn(): void
+    {
+        $member = $this->memberWith(['status' => 'inactive', 'left_on' => '1990-01-01']);
+        $this->app->instance(RetentionPolicyInterface::class, FakeRetentionPolicy::defaults()->disabled(RetentionPeriodKey::FormerMembers));
+
+        $this->assertFalse($this->app->make(FormerMemberAnonymizer::class)->anonymizeIfOver($member->id, $this->app->make(FormerMemberRetention::class)));
+        $this->assertNull($this->stored($member)->anonymized_at);
+    }
+
     public function test_one_that_fails_does_not_stop_the_rest_and_the_log_names_nobody(): void
     {
         $this->memberWith(['status' => 'inactive', 'left_on' => '1990-01-01']);
@@ -178,12 +207,12 @@ final class AnonymizeFormerMembersTest extends ModuleTestCase
 
             public function formerMembers(): RetentionPeriod
             {
-                return ++$this->calls === 2 ? throw new RuntimeException('lucia@example.test') : FakeRetentionPolicy::defaults()->formerMembers();
+                throw new RuntimeException('Read with period(), which can say that it is off');
             }
 
             public function period(RetentionPeriodKey $key): ?RetentionPeriod
             {
-                return FakeRetentionPolicy::defaults()->period($key);
+                return ++$this->calls === 2 ? throw new RuntimeException('lucia@example.test') : FakeRetentionPolicy::defaults()->period($key);
             }
 
             public function guestAnonymization(): ?RetentionPeriod

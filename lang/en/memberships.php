@@ -72,6 +72,7 @@ return [
         'left_on_help' => 'If you leave it empty, today is saved. The retention period counts from it.',
         'left_on_before_joining' => 'The leaving date cannot be before the joining date.',
         'retention_over' => 'I understand that the retention period of this record is already over: it will be anonymized in the next nightly run, unless it has a membership that has not ended, and its data cannot be recovered.',
+        'retention_over_unreadable' => 'Right now it cannot be read whether there is a retention period. I understand that, if there is and it is already over for somebody who left that day, the record will be anonymized in the next nightly run, unless it has a membership that has not ended, and its data cannot be recovered.',
         'retention_over_required' => 'Tick the box to go on, or change the leaving date.',
         'blocked' => 'Blocked record',
         'created_at' => 'Created',
@@ -344,6 +345,80 @@ return [
         'description' => 'The record will be blocked: whoever lacks the "View blocked records" permission will no longer see it, and its retention period begins. When it ends, the record is anonymized. Reactivating it before brings it back with its history.',
         'confirm' => 'Mark as gone',
         'delete_description' => 'The record will be blocked: whoever lacks the "View blocked records" permission will no longer see it, and its retention period begins. When it ends, the record is anonymized. Restoring it before brings it back with its history.',
+        'description_no_end' => 'The record will be blocked: whoever lacks the "View blocked records" permission will no longer see it. It will be kept without an end date, because the period of former members is off. Reactivating it brings it back with its history.',
+        'delete_description_no_end' => 'The record will be blocked: whoever lacks the "View blocked records" permission will no longer see it. It will be kept without an end date, because the period of former members is off. Restoring it brings it back with its history.',
+        'description_unreadable' => 'The record will be blocked: whoever lacks the "View blocked records" permission will no longer see it. Right now it cannot be read whether it will have a retention period. If it does, the record is anonymized when it ends. Reactivating it before brings it back with its history.',
+        'delete_description_unreadable' => 'The record will be blocked: whoever lacks the "View blocked records" permission will no longer see it. Right now it cannot be read whether it will have a retention period. If it does, the record is anonymized when it ends. Restoring it before brings it back with its history.',
+    ],
+
+    'former_members' => [
+        'hidden' => [
+            'heading' => 'This list does not show every member',
+            'description' => 'The records of former members (inactive, expelled or deleted) are still in the register, but they do not appear here nor in the search.',
+        ],
+        'shown' => [
+            'heading' => 'The list is showing records of former members',
+            'description' => 'They belong to people who are no longer members (inactive, expelled or deleted). They are still in the register, but they do not appear in the panel search.',
+        ],
+        'period' => 'They are kept for :period after leaving. Then each record keeps its number, dates and fees, without name, contact details or other personal data, and it cannot be undone.',
+        'no_end' => 'They are kept without an end date, because the period of former members is off.',
+        'unreadable' => 'Right now it cannot be read whether they have a retention period, nor how long it is. If they do, when it ends each record keeps its number, dates and fees, without name, contact details or other personal data, and it cannot be undone.',
+        'units' => [
+            'days' => '{1} :count day|[2,*] :count days',
+            'years' => '{1} :count year|[2,*] :count years',
+        ],
+        'count' => '{0} There are none now.|{1} There is :count now.|[2,*] There are :count now.',
+        'ask' => 'The administration looks after them.',
+        'show' => 'See former members',
+        'hide' => 'Hide former members',
+        'privacy' => 'Open Privacy',
+        'record' => [
+            'day' => 'It will lose its personal data on :day.',
+            'over' => 'Its retention period has ended: it will lose its personal data in the next nightly run.',
+            'no_end' => 'It is kept without an end date.',
+            'unreadable' => 'Right now it cannot be read whether it has an end date.',
+        ],
+    ],
+
+    'empty_record' => [
+        'label' => 'Empty record',
+        'heading' => 'Empty this former member\'s record',
+        'description' => 'Do it only if the person has asked for their data to be deleted. The record will lose the name, contact details, address, date of birth and notes, and the notes and references of its fees and payments too. It will keep its number, dates, fees and amounts. It cannot be undone.',
+        'check' => [
+            'heading' => 'First, check whether the association needs to keep something',
+            'description' => 'For example, if the person owes money or there is an open claim.',
+        ],
+        'account' => [
+            'heading' => 'The record is linked to a web account',
+            'description' => 'The link will be lost. The account will stay as it is.',
+        ],
+        'confirmation' => 'I understand that this data cannot be recovered and I have checked that the association does not need it',
+        'outcomes' => [
+            'emptied' => [
+                'title' => 'Record emptied',
+                'body' => 'It keeps its number, dates, fees and amounts.',
+            ],
+            'impersonating' => [
+                'title' => 'A record cannot be emptied while impersonating',
+                'body' => 'Go back to your account to do it. Nothing was changed.',
+            ],
+            'gone' => [
+                'title' => 'The record no longer exists',
+                'body' => 'Somebody deleted it meanwhile. Nothing was changed.',
+            ],
+            'still_member' => [
+                'title' => 'This person is a member',
+                'body' => 'Somebody brought their record back meanwhile. Nothing was changed.',
+            ],
+            'already_empty' => [
+                'title' => 'The record was already empty',
+                'body' => 'Somebody emptied it meanwhile, or its period ended.',
+            ],
+            'unfinished_membership' => [
+                'title' => 'This record cannot be emptied yet',
+                'body' => 'It has an active or pending membership that has not ended. Nothing was changed.',
+            ],
+        ],
     ],
 
     'blocked_exists' => [
@@ -383,7 +458,8 @@ return [
         'unpaid' => 'Unpaid',
         'blocked_reason' => 'Blocked because you are no longer a member (art. 32 of Organic Law 3/2018).',
         'blocked_until' => 'It is kept until :day and then anonymized.',
-        'blocked_until_unknown' => 'It is kept until the legal period ends.',
+        'blocked_until_unknown' => 'Right now we cannot tell you until when it is kept. If the association has a period for these records, it is anonymized when it ends.',
+        'blocked_without_end' => 'The association keeps it without an end date.',
         'notice' => 'Notice',
         'shared' => [
             'copy' => 'We cannot confirm which data is yours with this email. Write to the association to ask for your copy.',
@@ -392,6 +468,10 @@ return [
         'retained' => [
             'member' => 'The association keeps your record because you are still listed as a member, and it must keep the register of its members (Organic Law 1/2002, art. 14) and its accounts. If you want to leave, you have to ask it to. The date is the one that would apply if you left the association today.',
             'former' => 'The association must keep the register of its members (Organic Law 1/2002, art. 14) and its accounts, also of those who left. Your record stays blocked and is anonymized when the period ends.',
+        ],
+        'retained_no_end' => [
+            'member' => 'The association keeps your record because you are still listed as a member, and it must keep the register of its members (Organic Law 1/2002, art. 14) and its accounts. If you want to leave, you have to ask it to. It has decided to keep the records of those who leave too, without an end date.',
+            'former' => 'The association must keep the register of its members (Organic Law 1/2002, art. 14) and its accounts, and it has decided to keep the records of those who left without an end date. Your record stays blocked. If you want your data deleted, ask the association.',
         ],
     ],
 
@@ -504,6 +584,8 @@ return [
             'delete' => 'Delete member',
             'view_blocked' => 'View blocked records',
             'view_blocked_help' => 'See the records of those who left the association, and reactivate them. The law keeps them for judges, prosecutors and public administrations. It also needs "View members list".',
+            'anonymize' => 'Empty records of former members',
+            'anonymize_help' => 'Take the name, contact details and notes away from the record of a former member before its period ends, when the person asks for it. It cannot be undone. It also needs "View members list" and "View blocked records".',
             'import' => 'Import members',
             'import_help' => 'Add members in bulk from a .csv or .xlsx file, with their current fee, and link them to their accounts by email.',
         ],

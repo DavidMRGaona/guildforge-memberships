@@ -17,7 +17,8 @@ use Throwable;
 
 /**
  * Once a day, anonymizes the records of those who left longer ago than the site keeps former members
- * (memberships#122). With no readable period it does nothing: erasing is not undone. One that fails is
+ * (memberships#122). With no readable period it does nothing and fails: erasing is not undone. With the
+ * period switched off it does nothing either, and that is no failure (memberships#145). One that fails is
  * tried again the next day and does not stop the rest. The log has numbers and ids only.
  */
 final class AnonymizeFormerMembers extends Command
@@ -33,11 +34,17 @@ final class AnonymizeFormerMembers extends Command
     public function handle(FormerMemberRetention $retention, FormerMemberAnonymizer $anonymizer): int
     {
         try {
-            $lastDay = $retention->lastDayToCheck()->format('Y-m-d');
+            $lastDay = $retention->lastDayToCheck()?->format('Y-m-d');
         } catch (RetentionPolicyUnavailableException) {
             $this->components->warn('The retention period cannot be read: nothing was anonymized.');
 
             return self::FAILURE;
+        }
+
+        if ($lastDay === null) {
+            $this->components->info('The retention period is switched off: former members are kept.');
+
+            return self::SUCCESS;
         }
 
         $anonymized = 0;

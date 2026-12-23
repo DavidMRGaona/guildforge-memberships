@@ -15,6 +15,9 @@ final class MemberPolicy
     /** Besides what each thing needs, to see or touch the record of whoever left (art. 32 LOPDGDD) */
     public const string VIEW_BLOCKED = 'memberships:members.view_blocked';
 
+    /** To take the name and contact away from one of those records before its time (memberships#145) */
+    public const string ANONYMIZE = 'memberships:members.anonymize';
+
     /** The blocked records at all: the list's filter */
     public function viewBlocked(UserModel $user): bool
     {
@@ -63,6 +66,20 @@ final class MemberPolicy
             && ! $member->trashed()
             && $member->anonymized_at === null
             && $this->update($user, $member);
+    }
+
+    /** The permissions to empty records of former members, whichever they are */
+    public function emptyRecords(UserModel $user): bool
+    {
+        return $this->viewBlocked($user) && $this->authorize($user, self::ANONYMIZE);
+    }
+
+    /** Empties a record that still has something, never a member's; whether a membership stops it is said when asked */
+    public function emptyRecord(UserModel $user, MemberModel $member): bool
+    {
+        return $member->isBlocked()
+            && $member->anonymized_at === null
+            && $this->emptyRecords($user);
     }
 
     /** Whether several people use the address of a blocked record, whose form can only be read (memberships#139) */

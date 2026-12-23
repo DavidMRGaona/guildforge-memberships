@@ -115,6 +115,8 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
         }
 
         $until = null;
+        $isKept = false;
+        $hasEnd = true;
         $isMember = false;
         $anonymized = false;
 
@@ -134,7 +136,9 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
             }
 
             // Also one found by the address alone, whoever it is of: the nightly run would do it anyway
-            if ($this->retention->isOverForRecord($member)) {
+            $day = $this->retention->endsForRecord($member);
+
+            if ($member->isBlocked() && $this->retention->hasCome($day)) {
                 $this->anonymizer->anonymize($member);
                 $anonymized = true;
 
@@ -142,10 +146,15 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
             }
 
             $isMember = $isMember || ! $member->isBlocked();
-            $until = max($until, $this->retention->endsForRecord($member));
+            // From here the day, if any, is still to come
+            $isKept = true;
+            // Switched off by the association: there is no day to tell, and none is made up
+            $hasEnd = $hasEnd && $day instanceof DateTimeImmutable;
+            $until = max($until, $day);
         }
 
         return match (true) {
+            $isKept && ! $hasEnd => PersonalDataErasureDTO::retainedIndefinitely(__(self::TEXTS.'retained_no_end.'.($isMember ? 'member' : 'former'))),
             $until instanceof DateTimeImmutable => $this->retained($until, $isMember ? 'member' : 'former'),
             $anonymized => PersonalDataErasureDTO::anonymized(),
             default => PersonalDataErasureDTO::erased(),
@@ -221,6 +230,8 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
      */
     private function memberData(MemberModel $member): array
     {
+        $kept = $member->isBlocked() ? $this->keptUntil($member) : null;
+
         return [
             'member_number' => $member->member_number,
             'first_name' => $member->first_name,
@@ -235,7 +246,9 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
             'left_on' => $member->leftOn()?->format('Y-m-d'),
             'blocked' => $member->isBlocked(),
             'blocked_reason' => $member->isBlocked() ? __(self::TEXTS.'blocked_reason') : null,
-            'kept_until' => $member->isBlocked() ? $this->keptUntil($member)?->format('Y-m-d') : null,
+            'kept_until' => $kept instanceof DateTimeImmutable ? $kept->format('Y-m-d') : null,
+            // Null when it cannot be read, which is not the same as having no end
+            'kept_without_end' => $kept === null ? null : $kept === false,
             'notes' => $this->written($member->notes),
         ];
     }
@@ -325,16 +338,21 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
     {
         $until = $this->keptUntil($member);
 
-        return __(self::TEXTS.'blocked_reason').' '.($until instanceof DateTimeImmutable
-            ? __(self::TEXTS.'blocked_until', ['day' => $until->format('d/m/Y')])
-            : __(self::TEXTS.'blocked_until_unknown'));
+        return __(self::TEXTS.'blocked_reason').' '.match (true) {
+            $until instanceof DateTimeImmutable => __(self::TEXTS.'blocked_until', ['day' => $until->format('d/m/Y')]),
+            $until === false => __(self::TEXTS.'blocked_without_end'),
+            default => __(self::TEXTS.'blocked_until_unknown'),
+        };
     }
 
-    /** Null when the period cannot be read: the rest is handed over all the same */
-    private function keptUntil(MemberModel $member): ?DateTimeImmutable
+    /**
+     * False when it has no end, since the period is switched off. Null when the period cannot be read: the
+     * rest is handed over all the same.
+     */
+    private function keptUntil(MemberModel $member): DateTimeImmutable|false|null
     {
         try {
-            return $this->retention->endsForRecord($member);
+            return $this->retention->endsForRecord($member) ?? false;
         } catch (RetentionPolicyUnavailableException) {
             return null;
         }
