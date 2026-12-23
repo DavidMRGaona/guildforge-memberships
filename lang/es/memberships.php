@@ -344,6 +344,78 @@ return [
         'description' => 'La ficha se bloqueará: dejará de verse para quien no tenga el permiso "Ver fichas bloqueadas" y empezará a contar su plazo de conservación. Al terminar, se anonimiza. Reactivarla antes la recupera con su historial.',
         'confirm' => 'Dar de baja',
         'delete_description' => 'La ficha se bloqueará: dejará de verse para quien no tenga el permiso "Ver fichas bloqueadas" y empezará a contar su plazo de conservación. Al terminar, se anonimiza. Restaurarla antes la recupera con su historial.',
+        'description_no_end' => 'La ficha se bloqueará: dejará de verse para quien no tenga el permiso "Ver fichas bloqueadas". Se conservará sin fecha de fin, porque el plazo de los exsocios está desactivado. Reactivarla la recupera con su historial.',
+        'delete_description_no_end' => 'La ficha se bloqueará: dejará de verse para quien no tenga el permiso "Ver fichas bloqueadas". Se conservará sin fecha de fin, porque el plazo de los exsocios está desactivado. Restaurarla la recupera con su historial.',
+    ],
+
+    'former_members' => [
+        'hidden' => [
+            'heading' => 'En esta lista no están todos los socios',
+            'description' => 'Las fichas de baja (inactivas, expulsadas o borradas) siguen en el libro de socios, pero no salen aquí ni en el buscador.',
+        ],
+        'shown' => [
+            'heading' => 'La lista muestra ahora fichas de baja',
+            'description' => 'Son las de quienes ya no son socios (inactivas, expulsadas o borradas). Siguen en el libro de socios, pero no salen en el buscador del panel.',
+        ],
+        'period' => 'Se conservan :period desde la baja. Después, cada ficha se queda con su número, sus fechas y sus cuotas, sin nombre ni datos de contacto, y no se puede deshacer.',
+        'no_end' => 'Se conservan sin fecha de fin, porque el plazo de los exsocios está desactivado.',
+        'unreadable' => 'Al terminar su plazo de conservación, cada ficha se queda con su número, sus fechas y sus cuotas, sin nombre ni datos de contacto, y no se puede deshacer. Ahora mismo no se puede leer cuánto dura ese plazo.',
+        'units' => [
+            'days' => '{1} :count día|[2,*] :count días',
+            'years' => '{1} :count año|[2,*] :count años',
+        ],
+        'count' => '{0} Ahora no hay ninguna.|{1} Ahora hay :count.|[2,*] Ahora hay :count.',
+        'ask' => 'Las lleva la administración.',
+        'show' => 'Ver las fichas de baja',
+        'hide' => 'Ocultar las fichas de baja',
+        'privacy' => 'Abrir Privacidad',
+        'record' => [
+            'day' => 'Perderá el nombre y los datos de contacto el :day.',
+            'over' => 'Su plazo de conservación ha terminado: perderá el nombre y los datos de contacto en la próxima revisión nocturna.',
+            'no_end' => 'Se conserva sin fecha de fin.',
+            'unreadable' => 'Ahora mismo no se puede leer hasta cuándo se conserva.',
+        ],
+    ],
+
+    'empty_record' => [
+        'label' => 'Vaciar ficha',
+        'heading' => 'Vaciar esta ficha de baja',
+        'description' => 'Hazlo solo si la persona ha pedido que se borren sus datos. La ficha perderá el nombre, los datos de contacto, la dirección, la fecha de nacimiento y las notas, también las notas y referencias de sus cuotas y pagos. Se quedará con su número, sus fechas, sus cuotas y sus importes. No se puede deshacer.',
+        'check' => [
+            'heading' => 'Antes, mira si la asociación necesita conservar algo',
+            'description' => 'Por ejemplo, si la persona tiene una deuda o hay una reclamación abierta.',
+        ],
+        'account' => [
+            'heading' => 'La ficha está vinculada a una cuenta de la web',
+            'description' => 'El vínculo se perderá. La cuenta seguirá como está.',
+        ],
+        'confirmation' => 'Entiendo que estos datos no se podrán recuperar y he comprobado que la asociación no los necesita',
+        'outcomes' => [
+            'emptied' => [
+                'title' => 'Ficha vaciada',
+                'body' => 'Conserva su número, sus fechas, sus cuotas y sus importes.',
+            ],
+            'impersonating' => [
+                'title' => 'No se puede vaciar una ficha mientras impersonas',
+                'body' => 'Vuelve a tu cuenta para hacerlo. No se ha cambiado nada.',
+            ],
+            'gone' => [
+                'title' => 'La ficha ya no existe',
+                'body' => 'Alguien la ha eliminado mientras tanto. No se ha cambiado nada.',
+            ],
+            'still_member' => [
+                'title' => 'Esta persona es socia',
+                'body' => 'Alguien ha recuperado su ficha mientras tanto. No se ha cambiado nada.',
+            ],
+            'already_empty' => [
+                'title' => 'La ficha ya estaba vacía',
+                'body' => 'Alguien la ha vaciado mientras tanto, o ha terminado su plazo.',
+            ],
+            'unfinished_membership' => [
+                'title' => 'Esta ficha todavía no se puede vaciar',
+                'body' => 'Tiene una cuota activa o pendiente que no ha terminado. No se ha cambiado nada.',
+            ],
+        ],
     ],
 
     'blocked_exists' => [
@@ -384,6 +456,7 @@ return [
         'blocked_reason' => 'Bloqueada porque ya no eres socio (art. 32 de la Ley Orgánica 3/2018).',
         'blocked_until' => 'Se conserva hasta el :day y después se anonimiza.',
         'blocked_until_unknown' => 'Se conserva hasta que termine el plazo legal.',
+        'blocked_without_end' => 'La asociación la conserva sin fecha de fin.',
         'notice' => 'Aviso',
         'shared' => [
             'copy' => 'No podemos confirmar qué datos son tuyos con este email. Escribe a la asociación para pedir tu copia.',
@@ -392,6 +465,10 @@ return [
         'retained' => [
             'member' => 'La asociación mantiene tu ficha porque sigues figurando como socio, y debe llevar la relación de sus socios (Ley Orgánica 1/2002, art. 14) y sus cuentas. Para darte de baja como socio tienes que pedirlo a la asociación. La fecha es la que correspondería si te dieras de baja como socio hoy.',
             'former' => 'La asociación debe conservar la relación de sus socios (Ley Orgánica 1/2002, art. 14) y sus cuentas, también de quien ya no lo es. Tu ficha sigue bloqueada y se anonimiza al terminar el plazo.',
+        ],
+        'retained_no_end' => [
+            'member' => 'La asociación mantiene tu ficha porque sigues figurando como socio, y debe llevar la relación de sus socios (Ley Orgánica 1/2002, art. 14) y sus cuentas. Para darte de baja como socio tienes que pedirlo a la asociación. Ha decidido conservar también las fichas de quienes dejan de ser socios, sin fecha de fin.',
+            'former' => 'La asociación debe llevar la relación de sus socios (Ley Orgánica 1/2002, art. 14) y sus cuentas, y ha decidido conservar las fichas de quienes ya no lo son sin fecha de fin. Tu ficha sigue bloqueada. Si quieres que se borren tus datos, pídeselo a la asociación.',
         ],
     ],
 
@@ -504,6 +581,8 @@ return [
             'delete' => 'Eliminar socio',
             'view_blocked' => 'Ver fichas bloqueadas',
             'view_blocked_help' => 'Ver las fichas de quien ha dejado la asociación y reactivarlas. La ley las reserva para atender a jueces, fiscales y administraciones. También necesita "Ver listado de socios".',
+            'anonymize' => 'Vaciar fichas de baja',
+            'anonymize_help' => 'Quitar el nombre, el contacto y las notas de una ficha de baja antes de que termine su plazo, cuando la persona lo pide. No se puede deshacer. También necesita "Ver listado de socios" y "Ver fichas bloqueadas".',
             'import' => 'Importar socios',
             'import_help' => 'Dar de alta socios en bloque desde un fichero .csv o .xlsx, con su cuota actual, y vincularlos por email con sus cuentas.',
         ],

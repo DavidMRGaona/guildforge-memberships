@@ -179,6 +179,57 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
         }
     }
 
+    /** memberships#145: no day is made up for a period the association switched off */
+    public function test_a_former_member_is_kept_without_a_date_while_the_period_is_off(): void
+    {
+        [$user, $member] = $this->accountAndRecord(['status' => 'inactive', 'left_on' => '1990-01-01']);
+        $this->switchPeriodOff();
+
+        $erasure = $this->erase($this->subjectOf($user));
+
+        $this->assertTrue($erasure->isRetainedIndefinitely());
+        $this->assertStringContainsString('sin fecha de fin', (string) $erasure->retentionReason);
+        $this->assertStringContainsString('sigue bloqueada', (string) $erasure->retentionReason);
+        $record = $this->stored($member);
+        $this->assertSame(['Lucía', null, null], [$record->first_name, $record->user_id, $record->anonymized_at]);
+        $this->assertSame('1990-01-01', $record->left_on?->toDateString());
+    }
+
+    public function test_a_current_member_is_kept_without_a_date_while_the_period_is_off(): void
+    {
+        [$user, $member] = $this->accountAndRecord();
+        $this->switchPeriodOff();
+
+        $erasure = $this->erase($this->subjectOf($user));
+
+        $this->assertTrue($erasure->isRetainedIndefinitely());
+        $this->assertStringContainsString('sigues figurando como socio', (string) $erasure->retentionReason);
+        $this->assertStringContainsString('sin fecha de fin', (string) $erasure->retentionReason);
+        $this->assertStringNotContainsString('La fecha es', (string) $erasure->retentionReason);
+        $this->assertFalse($this->stored($member)->isBlocked());
+        $this->assertNull($this->stored($member)->user_id);
+    }
+
+    public function test_the_export_says_there_is_no_date_while_the_period_is_off_and_not_when_it_cannot_be_read(): void
+    {
+        [$user] = $this->accountAndRecord(['status' => 'inactive']);
+        $export = fn (): array => [($told = $this->personalDataSource()->exportFor($this->subjectOf($user)))->data['members'][0]['kept_until'], $told->data['members'][0]['kept_without_end'], $told->records[0]->fields['Ficha bloqueada']];
+
+        [$until, $endless, $note] = $export();
+        $this->assertSame([now()->addYears(6)->toDateString(), false], [$until, $endless]);
+        $this->assertStringNotContainsString('sin fecha de fin', $note);
+
+        $this->switchPeriodOff();
+        [$until, $endless, $note] = $export();
+        $this->assertSame([null, true], [$until, $endless]);
+        $this->assertStringContainsString('sin fecha de fin', $note);
+
+        $this->app->instance(RetentionPolicyInterface::class, FakeRetentionPolicy::failing());
+        [$until, $endless, $note] = $export();
+        $this->assertSame([null, null], [$until, $endless], 'Not known, which is not the same');
+        $this->assertStringNotContainsString('sin fecha de fin', $note);
+    }
+
     public function test_somebody_with_no_record_needs_no_period(): void
     {
         $this->app->instance(RetentionPolicyInterface::class, FakeRetentionPolicy::failing());
@@ -403,6 +454,11 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
         $this->assertNotNull($fee->paid_at);
         $this->assertNull($fee->transaction_reference);
         $this->assertNull($fee->notes);
+    }
+
+    private function switchPeriodOff(): void
+    {
+        $this->app->instance(RetentionPolicyInterface::class, FakeRetentionPolicy::defaults()->disabled(RetentionPeriodKey::FormerMembers));
     }
 
     /**

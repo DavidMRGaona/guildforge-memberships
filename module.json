@@ -23,6 +23,7 @@
       "members.update",
       "members.delete",
       "members.view_blocked",
+      "members.anonymize",
       "members.import",
       "fee_structures.view_any",
       "fee_structures.view",

@@ -10,6 +10,7 @@ use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\RestoreAction;
 use Filament\Resources\Pages\EditRecord;
+use Modules\Memberships\Filament\Actions\EmptyRecordAction;
 use Modules\Memberships\Filament\Actions\ReactivateMemberAction;
 use Modules\Memberships\Filament\Actions\SharedAddressActions;
 use Modules\Memberships\Filament\Concerns\AsksBeforeSavingMember;
@@ -17,6 +18,7 @@ use Modules\Memberships\Filament\Concerns\RefusesStaleRecord;
 use Modules\Memberships\Filament\RelationManagers\FeesRelationManager;
 use Modules\Memberships\Filament\RelationManagers\MembershipsRelationManager;
 use Modules\Memberships\Filament\Resources\MemberResource;
+use Modules\Memberships\Filament\Support\FormerMemberTexts;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Privacy\SharedAddresses;
 
@@ -40,6 +42,14 @@ class EditMember extends EditRecord
             : __('memberships::memberships.pages.edit_member');
     }
 
+    /** Of a blocked record, when it loses its data */
+    public function getSubheading(): ?string
+    {
+        $member = $this->getRecord();
+
+        return $member instanceof MemberModel ? app(FormerMemberTexts::class)->whenEmptied($member) : null;
+    }
+
     public function hasCombinedRelationManagerTabsWithContent(): bool
     {
         return true;
@@ -54,11 +64,12 @@ class EditMember extends EditRecord
     {
         return array_filter([
             DeleteAction::make()
-                ->modalDescription(__('memberships::memberships.leaving.delete_description'))
+                ->modalDescription(static fn (FormerMemberTexts $texts): string => $texts->leaving('delete_description'))
                 ->hidden(fn (): bool => $this->isBlocked()),
             RestoreAction::make(),
             ReactivateMemberAction::make(),
             ...SharedAddressActions::make(),
+            EmptyRecordAction::make(),
             $this->knowledgeGuideAction('memberships.panel.memberships'),
         ]);
     }

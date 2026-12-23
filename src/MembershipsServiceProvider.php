@@ -448,6 +448,15 @@ final class MembershipsServiceProvider extends ModuleServiceProvider
                 module: 'memberships',
                 roles: [],
             ),
+            // Empties the record of whoever left before its time, which is not undone: no default role
+            new PermissionDTO(
+                name: 'members.anonymize',
+                label: __('memberships::memberships.permissions.members.anonymize'),
+                group: __('memberships::memberships.navigation.members'),
+                description: __('memberships::memberships.permissions.members.anonymize_help'),
+                module: 'memberships',
+                roles: [],
+            ),
             // Creates members in bulk and may link them to accounts: no default role
             new PermissionDTO(
                 name: 'members.import',
