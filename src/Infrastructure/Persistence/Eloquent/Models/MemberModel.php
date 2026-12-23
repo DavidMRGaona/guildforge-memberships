@@ -95,7 +95,8 @@ final class MemberModel extends Model
 
             $account = $member->getOriginal('user_id');
 
-            if ($account !== null && $member->user_id === null
+            // Taken off or changed for another: linked by mistake, the next one proves nothing of it
+            if ($account !== null && $member->isDirty('user_id')
                 && SharedAddresses::isOfSomebodyElse($member->email, SharedAddresses::verifiedBy(UserModel::withTrashed()->whereKey($account)->first()))) {
                 $member->email_is_shared = true;
             }

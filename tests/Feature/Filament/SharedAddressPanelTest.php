@@ -8,7 +8,10 @@ use App\Domain\Impersonation\Enums\ImpersonationMode;
 use App\Infrastructure\Impersonation\ImpersonationContext;
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
 use Filament\Actions\Testing\TestAction;
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Livewire\Component;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -30,6 +33,10 @@ final class SharedAddressPanelTest extends ModuleTestCase
     use InteractsWithModulePanel;
 
     private const string EMAIL = 'familia@example.test';
+
+    private const string MARKED = 'Memberships: the address of a member record marked as shared from the panel';
+
+    private const string UNMARKED = 'Memberships: the address of a member record no longer marked as shared from the panel';
 
     private const array GUARDIAN = ['memberships:members.view_any', 'memberships:members.view', 'memberships:members.update', 'memberships:members.delete', 'memberships:members.view_blocked'];
 
@@ -95,6 +102,76 @@ final class SharedAddressPanelTest extends ModuleTestCase
 
         $this->page($this->lucia)->fillForm(['email_is_shared' => false])->call('save')->assertHasNoFormErrors();
         $this->assertFalse($this->stored($this->lucia)->email_is_shared, 'Whoever looked into it may take it off');
+    }
+
+    /** The page stays open with what it had, and knows what it has just written */
+    public function test_saving_twice_keeps_the_mark_of_the_first_time(): void
+    {
+        $account = UserModel::factory()->create(['email' => 'lucia@example.test', 'email_verified_at' => now()]);
+        $this->lucia->update(['user_id' => $account->id]);
+
+        $this->page($this->lucia)
+            ->fillForm(['user_id' => null])
+            ->call('save')
+            ->assertHasNoFormErrors()
+            ->assertSchemaStateSet(['email_is_shared' => true])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertTrue($this->stored($this->lucia)->email_is_shared);
+    }
+
+    public function test_marking_and_unmarking_by_hand_is_logged_with_ids_only(): void
+    {
+        $left = $this->memberWith(['email' => 'ana@example.test', 'status' => 'inactive']);
+        $logged = $this->listenToTheLog();
+
+        $this->page($this->lucia)->fillForm(['email_is_shared' => true])->call('save');
+        $this->page($this->lucia)->fillForm(['phone' => '600999999'])->call('save');
+        $this->page($this->lucia)->fillForm(['email_is_shared' => false])->call('save');
+        $this->page($left)->callAction('markSharedAddress');
+        $this->page($left)->callAction('unmarkSharedAddress');
+        Livewire::test(CreateMember::class)
+            ->fillForm(['first_name' => 'Ana', 'last_name' => 'Ruiz', 'member_type' => 'regular', 'status' => 'active', 'joined_at' => '2026-01-10 10:00:00', 'email' => 'eva@example.test', 'email_is_shared' => true])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $by = static fn (MemberModel $member): array => ['actor_id' => auth()->id(), 'member_id' => $member->id];
+        $this->assertSame([
+            ['info', self::MARKED, $by($this->lucia)],
+            ['info', self::UNMARKED, $by($this->lucia)],
+            ['info', self::MARKED, $by($left)],
+            ['info', self::UNMARKED, $by($left)],
+            ['info', self::MARKED, $by(MemberModel::query()->where('email', 'eva@example.test')->sole())],
+        ], $logged->all());
+    }
+
+    /** Nobody did it: the module says it by itself */
+    public function test_what_is_marked_by_itself_is_not_logged(): void
+    {
+        $account = UserModel::factory()->create(['email' => 'lucia@example.test', 'email_verified_at' => now()]);
+        $this->lucia->update(['user_id' => $account->id]);
+        $logged = $this->listenToTheLog();
+
+        $this->page($this->lucia)->fillForm(['user_id' => null])->call('save');
+        $this->page($this->marta)->fillForm(['email' => 'marta@example.test'])->call('save');
+
+        $this->assertTrue($this->stored($this->lucia)->email_is_shared);
+        $this->assertSame([], $logged->all());
+    }
+
+    /** @return Collection<int, array{string, string, array<string, mixed>}> what the log says of the addresses from now on */
+    private function listenToTheLog(): Collection
+    {
+        /** @var Collection<int, array{string, string, array<string, mixed>}> $logged */
+        $logged = new Collection;
+        Log::listen(static function (MessageLogged $line) use ($logged): void {
+            if (str_contains($line->message, 'address')) {
+                $logged->push([$line->level, $line->message, $line->context]);
+            }
+        });
+
+        return $logged;
     }
 
     public function test_deleting_one_marks_the_other(): void

@@ -30,6 +30,9 @@ class EditMember extends EditRecord
 
     protected static string $resource = MemberResource::class;
 
+    /** The box as it was stored before saving */
+    protected bool $wasShared = false;
+
     public function getTitle(): string
     {
         return $this->isBlocked()
@@ -78,6 +81,28 @@ class EditMember extends EditRecord
         }
 
         $this->refuseStale();
+        $this->wasShared = $member instanceof MemberModel && $member->email_is_shared;
+    }
+
+    /**
+     * The record may have been marked by itself, when it lost its account, with the box still empty: saving
+     * again would take the mark off.
+     */
+    protected function afterSave(): void
+    {
+        $member = $this->getRecord();
+
+        if (! $member instanceof MemberModel) {
+            return;
+        }
+
+        $asked = (bool) ($this->data['email_is_shared'] ?? false);
+
+        if ($asked !== $this->wasShared && $asked === $member->email_is_shared) {
+            SharedAddressActions::log($member, $asked);
+        }
+
+        $this->refreshFormData(['email_is_shared']);
     }
 
     protected function saveConfirmed(): void

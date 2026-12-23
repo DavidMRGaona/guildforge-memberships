@@ -351,21 +351,37 @@ final class SharedAddressTest extends ModuleTestCase
         $this->assertTrue($this->stored($this->lucia)->email_is_shared);
     }
 
-    public function test_another_account_or_no_address_marks_nothing(): void
+    public function test_a_first_account_or_no_address_marks_nothing(): void
     {
         $first = UserModel::factory()->create();
         $this->onlyRecordOf($first);
         $without = $this->memberWith(['email' => null, 'user_id' => $first->id]);
 
-        $this->lucia->update(['user_id' => UserModel::factory()->create()->id]);
         $without->update(['user_id' => null]);
 
         $this->assertFalse($this->stored($this->lucia)->email_is_shared);
         $this->assertFalse($this->stored($without)->email_is_shared);
+    }
 
-        // While it has an account the address finds nothing: it is looked at when the last one goes
-        $this->stored($this->lucia)->update(['user_id' => null]);
+    /** Linked by mistake to the parent, whose address it has, and unlinked again: nothing says it is theirs */
+    public function test_another_account_marks_a_record_whose_address_the_first_never_proved(): void
+    {
+        $this->onlyRecordOf(UserModel::factory()->create(['email' => 'lucia@example.test', 'email_verified_at' => now()]));
+
+        $this->stored($this->lucia)->update(['user_id' => $this->parent->id]);
         $this->assertTrue($this->stored($this->lucia)->email_is_shared);
+
+        $this->stored($this->lucia)->update(['user_id' => null]);
+        $this->assertNobodyIsHandedOverNorChanged();
+    }
+
+    public function test_another_account_marks_nothing_when_the_first_had_its_address(): void
+    {
+        $this->onlyRecordOf($this->parent);
+
+        $this->stored($this->lucia)->update(['user_id' => UserModel::factory()->create()->id]);
+
+        $this->assertFalse($this->stored($this->lucia)->email_is_shared);
     }
 
     /** The first one marks the second, which was read before */

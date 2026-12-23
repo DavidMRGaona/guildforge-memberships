@@ -51,7 +51,7 @@ A quien lo pide se le dice que escriba a la asociación, sin contarle que hay ot
 La casilla se marca sola en dos casos:
 
 - En las fichas que quedan cuando otra con el mismo email se borra, se anonimiza o cambia de email.
-- En una ficha que pierde su cuenta vinculada, si el email de la ficha no es el que esa cuenta tenía verificado. Pasa al borrar la cuenta y al quitarla de **Usuario vinculado**. Si el email es solo de esa persona, puedes desmarcarla.
+- En una ficha que pierde su cuenta vinculada, si el email de la ficha no es el que esa cuenta tenía verificado. Pasa al borrar la cuenta y al quitarla de **Usuario vinculado** o cambiarla por otra. Si el email es solo de esa persona, puedes desmarcarla.
 
 Márcala tú si el email es de otra persona, aunque no esté en ninguna otra ficha. Al cambiar el email de una ficha, la casilla se queda como estaba. Desmárcala si el nuevo es solo de esa persona.
 

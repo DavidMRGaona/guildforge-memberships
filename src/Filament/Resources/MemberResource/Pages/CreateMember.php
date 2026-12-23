@@ -9,8 +9,10 @@ use Filament\Actions\Action;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Support\Components\Attributes\Exposed;
 use Livewire\Attributes\Locked;
+use Modules\Memberships\Filament\Actions\SharedAddressActions;
 use Modules\Memberships\Filament\Concerns\AsksBeforeSavingMember;
 use Modules\Memberships\Filament\Resources\MemberResource;
+use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 
 class CreateMember extends CreateRecord
 {
@@ -49,6 +51,12 @@ class CreateMember extends CreateRecord
     /** The next one is somebody else, to be asked about again */
     protected function afterCreate(): void
     {
+        $member = $this->getRecord();
+
+        if ($member instanceof MemberModel && $member->email_is_shared) {
+            SharedAddressActions::log($member, true);
+        }
+
         $this->sharedEmail = null;
         $this->leavingConfirmed = false;
     }

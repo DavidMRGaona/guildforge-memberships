@@ -78,10 +78,11 @@ final class SharedAddresses
      * its period from when it was last written. An anonymized one has no address to say it of.
      *
      * @param  array<int, int|string>  $memberIds
+     * @return int how many were written
      */
-    public static function mark(array $memberIds, bool $shared = true): void
+    public static function mark(array $memberIds, bool $shared = true): int
     {
-        MemberModel::everyRecord()
+        return MemberModel::everyRecord()
             ->whereKey($memberIds)
             ->whereNull('anonymized_at')
             ->toBase()
