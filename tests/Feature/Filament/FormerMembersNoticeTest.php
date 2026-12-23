@@ -87,7 +87,7 @@ final class FormerMembersNoticeTest extends ModuleTestCase
     {
         $this->memberWith();
 
-        $this->list(self::GUARDIAN)->assertSee('Ahora no hay ninguna');
+        $this->list(self::GUARDIAN)->assertSee('Ahora no hay ninguna')->assertDontSee('Ver las fichas de baja');
     }
 
     public function test_only_whoever_may_change_the_period_gets_the_way_to_it(): void
@@ -118,7 +118,7 @@ final class FormerMembersNoticeTest extends ModuleTestCase
         $this->actingAs($this->viewerWith(self::GUARDIAN));
         $page = fn (): Testable => Livewire::test(EditMember::class, ['record' => $member->getRouteKey()]);
 
-        $page()->assertSee('Perderá el nombre y los datos de contacto el 28/02/2030');
+        $page()->assertSee('Perderá sus datos personales el 28/02/2030');
 
         $this->policy(FakeRetentionPolicy::defaults()->with(RetentionPeriodKey::FormerMembers, 1));
         $page()->assertSee('en la próxima revisión nocturna');
@@ -132,7 +132,7 @@ final class FormerMembersNoticeTest extends ModuleTestCase
         // Its period has not begun
         $this->policy(FakeRetentionPolicy::defaults());
         $this->periodOf($member, '2026-01-01', '2026-12-31');
-        $page()->assertDontSee(['Perderá el nombre', 'próxima revisión nocturna']);
+        $page()->assertDontSee(['Perderá sus datos', 'próxima revisión nocturna']);
     }
 
     public function test_a_member_and_an_empty_record_say_nothing_of_it(): void
@@ -141,7 +141,7 @@ final class FormerMembersNoticeTest extends ModuleTestCase
         $this->actingAs($this->viewerWith(self::GUARDIAN));
 
         foreach ([$this->memberWith(), $empty] as $member) {
-            Livewire::test(EditMember::class, ['record' => $member->getRouteKey()])->assertDontSee(['Perderá el nombre', 'sin fecha de fin']);
+            Livewire::test(EditMember::class, ['record' => $member->getRouteKey()])->assertDontSee(['Perderá sus datos', 'sin fecha de fin']);
         }
     }
 

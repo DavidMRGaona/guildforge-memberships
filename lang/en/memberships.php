@@ -357,9 +357,9 @@ return [
             'heading' => 'The list is showing records of former members',
             'description' => 'They belong to people who are no longer members (inactive, expelled or deleted). They are still in the register, but they do not appear in the panel search.',
         ],
-        'period' => 'They are kept for :period after leaving. Then each record keeps its number, dates and fees, without name or contact details, and it cannot be undone.',
+        'period' => 'They are kept for :period after leaving. Then each record keeps its number, dates and fees, without name, contact details or other personal data, and it cannot be undone.',
         'no_end' => 'They are kept without an end date, because the period of former members is off.',
-        'unreadable' => 'When their retention period ends, each record keeps its number, dates and fees, without name or contact details, and it cannot be undone. Right now the length of that period cannot be read.',
+        'unreadable' => 'When their retention period ends, each record keeps its number, dates and fees, without name, contact details or other personal data, and it cannot be undone. Right now the length of that period cannot be read.',
         'units' => [
             'days' => '{1} :count day|[2,*] :count days',
             'years' => '{1} :count year|[2,*] :count years',
@@ -370,8 +370,8 @@ return [
         'hide' => 'Hide former members',
         'privacy' => 'Open Privacy',
         'record' => [
-            'day' => 'It will lose the name and contact details on :day.',
-            'over' => 'Its retention period has ended: it will lose the name and contact details in the next nightly run.',
+            'day' => 'It will lose its personal data on :day.',
+            'over' => 'Its retention period has ended: it will lose its personal data in the next nightly run.',
             'no_end' => 'It is kept without an end date.',
             'unreadable' => 'Right now it cannot be read until when it is kept.',
         ],

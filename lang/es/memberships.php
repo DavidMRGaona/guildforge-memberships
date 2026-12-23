@@ -357,9 +357,9 @@ return [
             'heading' => 'La lista muestra ahora fichas de baja',
             'description' => 'Son las de quienes ya no son socios (inactivas, expulsadas o borradas). Siguen en el libro de socios, pero no salen en el buscador del panel.',
         ],
-        'period' => 'Se conservan :period desde la baja. Después, cada ficha se queda con su número, sus fechas y sus cuotas, sin nombre ni datos de contacto, y no se puede deshacer.',
+        'period' => 'Se conservan :period desde la baja. Después, cada ficha se queda con su número, sus fechas y sus cuotas, sin nombre, datos de contacto ni otros datos personales, y no se puede deshacer.',
         'no_end' => 'Se conservan sin fecha de fin, porque el plazo de los exsocios está desactivado.',
-        'unreadable' => 'Al terminar su plazo de conservación, cada ficha se queda con su número, sus fechas y sus cuotas, sin nombre ni datos de contacto, y no se puede deshacer. Ahora mismo no se puede leer cuánto dura ese plazo.',
+        'unreadable' => 'Al terminar su plazo de conservación, cada ficha se queda con su número, sus fechas y sus cuotas, sin nombre, datos de contacto ni otros datos personales, y no se puede deshacer. Ahora mismo no se puede leer cuánto dura ese plazo.',
         'units' => [
             'days' => '{1} :count día|[2,*] :count días',
             'years' => '{1} :count año|[2,*] :count años',
@@ -370,8 +370,8 @@ return [
         'hide' => 'Ocultar las fichas de baja',
         'privacy' => 'Abrir Privacidad',
         'record' => [
-            'day' => 'Perderá el nombre y los datos de contacto el :day.',
-            'over' => 'Su plazo de conservación ha terminado: perderá el nombre y los datos de contacto en la próxima revisión nocturna.',
+            'day' => 'Perderá sus datos personales el :day.',
+            'over' => 'Su plazo de conservación ha terminado: perderá sus datos personales en la próxima revisión nocturna.',
             'no_end' => 'Se conserva sin fecha de fin.',
             'unreadable' => 'Ahora mismo no se puede leer hasta cuándo se conserva.',
         ],

@@ -30,12 +30,13 @@ final readonly class FormerMembersNotice
     {
         $sees = MemberResource::seesBlocked();
         $shown = $shown && $sees;
+        $count = $sees ? $this->count() : 0;
 
         return Callout::make(__(self::TEXTS.($shown ? 'shown' : 'hidden').'.heading'))
             ->description(implode(' ', [
                 __(self::TEXTS.($shown ? 'shown' : 'hidden').'.description'),
+                $sees ? trans_choice(self::TEXTS.'count', $count, ['count' => $count]) : __(self::TEXTS.'ask'),
                 $this->texts->howLong(),
-                $sees ? trans_choice(self::TEXTS.'count', $count = $this->count(), ['count' => $count]) : __(self::TEXTS.'ask'),
             ]))
             ->info()
             ->actions([
@@ -43,8 +44,9 @@ final readonly class FormerMembersNotice
                 Action::make('toggleFormerMembers')
                     ->label(__(self::TEXTS.($shown ? 'hide' : 'show')))
                     ->color('gray')
+                    ->button()
                     ->url(MemberResource::getUrl('index', $shown ? [] : ['filters' => [MemberResource::BLOCKED_FILTER => ['value' => '1']]]))
-                    ->visible($sees),
+                    ->visible($shown || $count > 0),
                 Action::make('openPrivacy')
                     ->label(__(self::TEXTS.'privacy'))
                     ->link()
