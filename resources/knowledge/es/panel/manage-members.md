@@ -5,7 +5,7 @@ summary: Crea la ficha de un socio o impórtalos desde una hoja de cálculo, vin
 category: association
 audience: panel
 order: 20
-keywords: [importar, importar socios, carga masiva, csv, xlsx, excel, hoja de cálculo, plantilla, alta, dar de alta, nuevo socio, crear socio, añadir socio, inscribir socio, ficha, editar socio, datos del socio, vincular, usuario vinculado, cuenta, baja, dar de baja, suspender, expulsar, borrar socio, eliminar socio, exsocio, antiguo socio, ficha bloqueada, bloqueo, reactivar, restaurar, anonimizar, fecha de baja, número de socio, buscar socio, email compartido, mismo email, familia, menor, menores, padre, madre, descargar mis datos, copia de datos]
+keywords: [importar, importar socios, carga masiva, csv, xlsx, excel, hoja de cálculo, plantilla, alta, dar de alta, nuevo socio, crear socio, añadir socio, inscribir socio, ficha, editar socio, datos del socio, vincular, usuario vinculado, cuenta, baja, dar de baja, suspender, expulsar, borrar socio, eliminar socio, exsocio, antiguo socio, ficha bloqueada, bloqueo, reactivar, restaurar, anonimizar, vaciar ficha, borrar datos, derecho de supresión, plazo de conservación, fecha de baja, número de socio, buscar socio, email compartido, mismo email, familia, menor, menores, padre, madre, descargar mis datos, copia de datos]
 related: [memberships.panel.memberships, memberships.panel.overview, memberships.panel.member-role, core.panel.manage-users]
 conditions:
   permissions:
@@ -90,7 +90,9 @@ Desde ese momento:
 - La ficha sale de la lista, del buscador, de los filtros, del escritorio y de los correos. Solo la ve quien tiene el permiso **Ver fichas bloqueadas**.
 - La cuenta vinculada pierde el rol {{association_role}}, salvo que otra ficha suya lo siga cumpliendo, y la pestaña **Socio** de sus ajustes.
 - Sus pagos siguen contando en las cuentas de la asociación, sin su nombre para quien no puede ver fichas bloqueadas.
-- Empieza a contar el plazo de conservación de los exsocios, que se elige en **Sistema**, **Configuración**, **Privacidad**. Mientras tenga una cuota activa o pendiente sin terminar, la ficha no se anonimiza.
+- Empieza a contar el plazo de conservación de los exsocios, que se elige en **Sistema**, **Configuración**, **Privacidad**. Mientras tenga una cuota activa o pendiente sin terminar, la ficha no se anonimiza. Si el plazo está desactivado, la ficha se conserva sin fecha de fin.
+
+Encima de la lista de socios, un aviso recuerda que las fichas de baja no salen en ella y cuánto se conservan. Quien puede verlas lee además cuántas hay.
 
 > [!WARNING]
 > Al terminar ese plazo, la ficha se anonimiza sola por la noche: queda como "Socio/a nº 2020-0001", sin nombre, contacto, fecha de nacimiento, dirección ni notas. Solo se conservan sus cuotas y sus importes. No se puede deshacer. Si indicas una fecha de baja tan antigua que el plazo ya ha terminado, el formulario te pide confirmarlo.
@@ -107,11 +109,26 @@ Una ficha que ya estaba bloqueada sigue igual, con su fecha de baja. Si su plazo
 
 Hacen falta los permisos **Ver listado de socios** y **Ver fichas bloqueadas**. La ley reserva estas fichas para atender a jueces, fiscales y administraciones, así que dáselo solo a quien lleve las bajas.
 
-1. En la lista de socios, abre los filtros y en **Fichas bloqueadas** elige **Solo fichas bloqueadas** o **Todas las fichas**.
-2. **Ver ficha**, en el menú **⋯** de su fila, la abre solo para consultarla, con sus cuotas y pagos. Necesita también **Editar socio**.
+1. En la lista de socios, pulsa **Ver las fichas de baja** en el aviso de arriba. También puedes abrir los filtros y elegir en **Fichas bloqueadas** **Solo fichas bloqueadas** o **Todas las fichas**.
+2. **Ver ficha**, en el menú **⋯** de su fila, la abre solo para consultarla, con sus cuotas y pagos. Necesita también **Editar socio**. Bajo el título dice qué día perderá sus datos, o que no tiene fecha de fin. Si tiene una cuota sin terminar no dice nada, porque su plazo aún no cuenta.
 3. Si la persona vuelve a la asociación, pulsa **Reactivar**. Si la ficha estaba borrada, pulsa **Restaurar**, que necesita el permiso **Eliminar socio**.
 
 La ficha vuelve a la lista con su número, sus cuotas y sus pagos, y la cuenta recupera el rol de socio si cumple lo demás. Una ficha borrada cuando ya estaba en **Inactivo** o **Expulsado** sigue bloqueada al restaurarla, hasta que la reactives. Una ficha anonimizada ya no se puede recuperar.
+
+## Vaciar una ficha de baja
+
+Si una persona que ya no es socia pide que se borren sus datos, no hace falta esperar a que termine el plazo. Hacen falta los permisos **Vaciar fichas de baja**, **Ver listado de socios** y **Ver fichas bloqueadas**.
+
+1. Mira si la asociación necesita conservar algo, por ejemplo porque hay una deuda o una reclamación abierta.
+2. Busca la ficha con **Ver las fichas de baja** y elige **Vaciar ficha** en el menú **⋯** de su fila, o dentro de la ficha.
+3. Lee el diálogo, marca la casilla y pulsa **Vaciar ficha**.
+
+La ficha queda igual que al terminar su plazo: "Socio/a nº 2020-0001", con sus fechas, sus cuotas y sus importes, sin nombre, contacto, fecha de nacimiento, dirección ni notas. Si estaba vinculada a una cuenta de la web, pierde el vínculo y la cuenta sigue como estaba.
+
+> [!WARNING]
+> No se puede deshacer. Solo se puede hacer con fichas de baja: nunca con la de quien sigue siendo socio, ni mientras tenga una cuota activa o pendiente sin terminar.
+
+Funciona igual con el plazo de los exsocios activado o desactivado.
 
 ## Importar socios
 

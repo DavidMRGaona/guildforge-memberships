@@ -49,7 +49,7 @@ final readonly class FormerMemberRetention
     /** @throws RetentionPolicyUnavailableException */
     public function isOver(DateTimeImmutable $leftOn): bool
     {
-        return self::hasCome($this->endsOn($leftOn));
+        return $this->hasCome($this->endsOn($leftOn));
     }
 
     /**
@@ -68,7 +68,7 @@ final readonly class FormerMemberRetention
     /** @throws RetentionPolicyUnavailableException */
     public function isOverForRecord(MemberModel $member): bool
     {
-        return $member->isBlocked() && self::hasCome($this->endsForRecord($member));
+        return $member->isBlocked() && $this->hasCome($this->endsForRecord($member));
     }
 
     /** For what warns of it: a period nobody can read may be over too, one that is off never is */
@@ -92,7 +92,7 @@ final readonly class FormerMemberRetention
         return $this->period()?->before(CalendarDate::today())->modify('+1 day');
     }
 
-    private static function hasCome(?DateTimeImmutable $day): bool
+    private function hasCome(?DateTimeImmutable $day): bool
     {
         return $day instanceof DateTimeImmutable && $day <= CalendarDate::today();
     }

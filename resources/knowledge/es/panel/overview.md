@@ -35,7 +35,7 @@ El módulo de socios lleva el registro de las personas asociadas a {{site_name}}
 | **Suspendido** | Sigue siendo socio, con la pertenencia suspendida. Pierde el rol de socio aunque tenga una cuota activa. |
 | **Expulsado** | Ha sido expulsado. Su ficha está bloqueada. |
 
-Una ficha bloqueada, o borrada, sale de las listas, del escritorio y de los correos, y solo la ve quien tiene el permiso **Ver fichas bloqueadas**. Al terminar el plazo de conservación de los exsocios, que se elige en **Privacidad**, se anonimiza y solo quedan sus cuotas y pagos. Cómo dar de baja a alguien y cómo recuperarlo está en la guía "Dar de alta y editar socios".
+Una ficha bloqueada, o borrada, sale de las listas, del escritorio y de los correos, y solo la ve quien tiene el permiso **Ver fichas bloqueadas**. La lista de socios lo recuerda con un aviso arriba, que dice cuánto se conservan estas fichas. Al terminar el plazo de conservación de los exsocios, que se elige en **Privacidad**, se anonimiza y solo quedan sus cuotas y pagos. Si ese plazo está desactivado, se conserva sin fecha de fin. Cómo dar de baja a alguien y cómo recuperarlo está en la guía "Dar de alta y editar socios".
 
 ## Estados de una cuota
 
@@ -62,6 +62,7 @@ Ninguno de estos permisos se concede solo, tampoco al rol de edición: se dan a 
 | **Editar socio** | Cambiar fichas y gestionar sus cuotas |
 | **Eliminar socio** | Borrar socios y, junto con **Ver fichas bloqueadas**, restaurarlos |
 | **Ver fichas bloqueadas** | Ver las fichas de quien ha dejado la asociación y reactivarlas. También necesita **Ver listado de socios** |
+| **Vaciar fichas de baja** | Quitar los datos de una ficha de baja antes de que termine su plazo, cuando la persona lo pide. También necesita **Ver listado de socios** y **Ver fichas bloqueadas** |
 | **Importar socios** | Dar de alta socios en bloque desde un `.csv` o `.xlsx`, con su cuota actual, y vincularlos por email con sus cuentas. Se usa desde la lista, así que también necesita **Ver listado de socios**. Cómo se hace está en **Importar socios**, dentro de la guía "Dar de alta y editar socios" |
 | **Ver listado de tarifas** y **Ver tarifa** | Ver las tarifas |
 | **Crear tarifa**, **Editar tarifa** y **Eliminar tarifa** | Cambiar las tarifas |
