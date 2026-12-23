@@ -148,6 +148,14 @@ final class MembershipModel extends Model
             ->whereDate('end_date', '>=', $day->format('Y-m-d'));
     }
 
+    /** What scopeInForceOn() asks the database, of a membership already read */
+    public function isInForceOn(DateTimeInterface $day): bool
+    {
+        return $this->status === MembershipStatus::Active
+            && $this->start_date->toDateString() <= $day->format('Y-m-d')
+            && $this->end_date->toDateString() >= $day->format('Y-m-d');
+    }
+
     /**
      * Leave out the memberships of members of the given types, deleted members included.
      *

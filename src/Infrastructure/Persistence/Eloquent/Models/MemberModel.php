@@ -237,10 +237,22 @@ final class MemberModel extends Model
     private function lastKnownDay(): DateTimeImmutable
     {
         $written = $this->getOriginal('deleted_at') ?? $this->getOriginal('updated_at');
-        $lastEnd = $this->memberships()->where('status', '!=', MembershipStatus::Cancelled->value)->max('end_date');
+        $lastEnd = $this->lastMembershipEnd();
         $day = $written instanceof DateTimeInterface ? CalendarDate::of($written) : CalendarDate::today();
 
-        return is_string($lastEnd) ? max($day, CalendarDate::parse($lastEnd)) : $day;
+        return $lastEnd !== null ? max($day, CalendarDate::parse($lastEnd)) : $day;
+    }
+
+    /** The end of its last membership that was not cancelled, without a query when they are loaded */
+    private function lastMembershipEnd(): ?string
+    {
+        $end = $this->relationLoaded('memberships')
+            ? $this->memberships
+                ->reject(static fn (MembershipModel $membership): bool => $membership->status === MembershipStatus::Cancelled)
+                ->max(static fn (MembershipModel $membership): string => $membership->end_date->toDateString())
+            : $this->memberships()->where('status', '!=', MembershipStatus::Cancelled->value)->max('end_date');
+
+        return is_string($end) ? $end : null;
     }
 
     /**
