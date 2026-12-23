@@ -1,7 +1,7 @@
 {
   "name": "memberships",
   "displayName": "Gestión de socios",
-  "version": "2.21.1",
+  "version": "2.22.0",
   "repository": "DavidMRGaona/guildforge-memberships",
   "namespace": "Modules\\Memberships",
   "provider": "MembershipsServiceProvider",
