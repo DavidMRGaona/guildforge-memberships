@@ -34,6 +34,7 @@ use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipFeeModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipModel;
 use Modules\Memberships\Infrastructure\Services\Import\MemberImportService;
+use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 use Tests\Support\Modules\ModuleTestCase;
 use Tests\Support\Payments\FakesPaymentEvents;
@@ -571,6 +572,18 @@ final class MemberImportServiceTest extends ModuleTestCase
 
         $this->import([$this->row(['Email' => 'ana@example.test'])], linkByEmail: true);
         $this->assertSame($account->id, MemberModel::query()->sole()->user_id);
+    }
+
+    #[TestWith(['   '])]
+    #[TestWith(["\u{A0}"])]
+    #[TestWith(["\t\u{A0}\u{3000} "])]
+    public function test_an_account_with_a_blank_public_name_is_shown_by_its_account_name(string $blank): void
+    {
+        $this->account('ana@example.test', ['name' => 'Ana Account', 'display_name' => $blank]);
+
+        $preview = $this->preview([$this->row(['Email' => 'ana@example.test'])], linkByEmail: true);
+
+        $this->assertSame('Ana Account', $preview->rows[0]->linkedUserName);
     }
 
     public function test_an_unverified_account_is_not_linked(): void

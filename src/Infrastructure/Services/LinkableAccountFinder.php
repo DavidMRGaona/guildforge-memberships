@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Memberships\Infrastructure\Services;
 
 use App\Application\Authorization\Services\AssociationMembershipServiceInterface;
+use App\Domain\Profiles\PublicName;
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -72,7 +73,7 @@ final readonly class LinkableAccountFinder implements LinkableAccountFinderInter
             if (! isset($linked[$id])) {
                 $found[$email] = new LinkableAccountDTO(
                     id: $id,
-                    name: (string) ($account->display_name ?? $account->name),
+                    name: (string) (PublicName::isMissing($account->display_name) ? $account->name : $account->display_name),
                     holdsAssociationRole: isset($holders[$id]),
                 );
             }
