@@ -206,6 +206,97 @@ final class SharedAddressTest extends ModuleTestCase
         $this->assertSame(['notice'], array_keys($this->source()->exportFor(PersonalDataSubject::forEmail(self::EMAIL))->data));
     }
 
+    /**
+     * A child's record with the address of a parent, and the account of the child still there
+     * (memberships#143).
+     *
+     * @param  array<string, mixed>  $account
+     * @param  array<string, mixed>  $record
+     */
+    #[DataProvider('recordsOfAccountsThatNeverProvedTheAddress')]
+    public function test_an_address_alone_is_not_handed_the_record_of_an_account_that_never_proved_it(array $account, array $record = [], bool $deactivated = false): void
+    {
+        $child = $this->recordOfAChildWith($account, $record, $deactivated);
+
+        $export = $this->source()->exportFor(PersonalDataSubject::forEmail(self::EMAIL));
+
+        $this->assertSame(['notice'], array_keys($export->data));
+        $this->assertStringNotContainsString('Lucía', (string) json_encode([$export->data, $export->records], JSON_UNESCAPED_UNICODE));
+
+        // Whoever has the account still gets it, whatever the address of the record
+        $own = $this->source()->exportFor(PersonalDataSubject::forAccount((string) $child->id));
+        $this->assertSame('Lucía', $own->data['members'][0]['first_name'] ?? null);
+    }
+
+    /**
+     * @param  array<string, mixed>  $account
+     * @param  array<string, mixed>  $record
+     */
+    #[DataProvider('recordsOfAccountsThatNeverProvedTheAddress')]
+    public function test_an_address_alone_changes_nothing_of_an_account_that_never_proved_it(array $account, array $record = [], bool $deactivated = false): void
+    {
+        $child = $this->recordOfAChildWith($account, $record, $deactivated);
+        $before = $this->rows();
+
+        $erasure = DB::transaction(fn () => $this->source()->eraseFor(PersonalDataSubject::forEmail(self::EMAIL)));
+
+        $this->assertEquals($before, $this->rows());
+        $this->assertSame(PersonalDataErasureOutcome::RetainedByLaw, $erasure->outcome);
+        $this->assertStringStartsWith('No podemos confirmar qué datos son tuyos con este email', (string) $erasure->retentionReason);
+
+        // Whoever has the account can still ask for it
+        $this->erase(PersonalDataSubject::forAccount((string) $child->id));
+        $this->assertNull($this->stored($this->lucia)->user_id);
+    }
+
+    /** @return iterable<string, array{0: array<string, mixed>, 1?: array<string, mixed>, 2?: bool}> */
+    public static function recordsOfAccountsThatNeverProvedTheAddress(): iterable
+    {
+        yield 'another address' => [[]];
+        yield 'another address, not verified' => [['email_verified_at' => null]];
+        yield 'the same address, not verified' => [['email' => self::EMAIL, 'email_verified_at' => null]];
+        yield 'a deactivated account' => [[], [], true];
+        yield 'a blocked record' => [[], ['status' => 'inactive', 'left_on' => '2025-06-01']];
+        // The nightly run would empty it, but nobody else may ask for it
+        yield 'a blocked record past its period' => [[], ['status' => 'inactive', 'left_on' => '2010-01-01']];
+        yield 'a record marked as shared' => [[], ['email_is_shared' => true]];
+    }
+
+    /** Whoever has the address is the one of the account, also of a deactivated one: it proved it */
+    #[DataProvider('ownersOfTheAddress')]
+    public function test_an_address_alone_gets_the_record_of_who_proved_it_or_has_no_account(bool $hasAccount, bool $deactivated): void
+    {
+        $this->parent->update(['email' => 'Familia@Example.test']);
+        $this->onlyRecordOf($this->parent);
+
+        if (! $hasAccount) {
+            $this->lucia->update(['user_id' => null]);
+        }
+
+        if ($deactivated) {
+            $this->parent->delete();
+        }
+
+        $subject = PersonalDataSubject::forEmail(self::EMAIL);
+        $export = $this->source()->exportFor($subject);
+        $kept = DB::transaction(fn () => $this->source()->eraseFor($subject));
+        $this->lucia->update(['status' => 'inactive', 'left_on' => '2010-01-01']);
+        $emptied = $this->erase($subject);
+
+        $this->assertSame('Lucía', $export->data['members'][0]['first_name'] ?? null);
+        $this->assertStringStartsWith('La asociación mantiene tu ficha', (string) $kept->retentionReason);
+        $this->assertSame(PersonalDataErasureOutcome::Anonymized, $emptied);
+        $this->assertNotNull($this->stored($this->lucia)->anonymized_at);
+    }
+
+    /** @return iterable<string, array{bool, bool}> */
+    public static function ownersOfTheAddress(): iterable
+    {
+        yield 'an account that verified it' => [true, false];
+        yield 'a deactivated account that verified it' => [true, true];
+        yield 'no account' => [false, false];
+    }
+
     /** Not even one that would be anonymized tonight */
     public function test_a_marked_record_past_its_period_is_not_changed_for_who_asks(): void
     {
@@ -452,6 +543,26 @@ final class SharedAddressTest extends ModuleTestCase
         $this->marta->forceDelete();
         $this->lucia->refresh()->update(['email_is_shared' => false, 'user_id' => $account->id]);
         $this->assertFalse($this->stored($this->lucia)->email_is_shared);
+    }
+
+    /**
+     * The one record with the address, linked to the account of somebody else
+     *
+     * @param  array<string, mixed>  $account
+     * @param  array<string, mixed>  $record
+     */
+    private function recordOfAChildWith(array $account, array $record, bool $deactivated): UserModel
+    {
+        $this->parent->update(['email' => 'eva@example.test']);
+        $child = UserModel::factory()->create(['email' => 'lucia@example.test', 'email_verified_at' => now(), ...$account]);
+        $this->onlyRecordOf($child);
+        $this->lucia->update($record);
+
+        if ($deactivated) {
+            $child->delete();
+        }
+
+        return $child;
     }
 
     private function assertNobodyIsHandedOverNorChanged(): void

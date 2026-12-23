@@ -61,6 +61,12 @@ final class SharedAddresses
         return $account?->email_verified_at === null ? null : $account->email;
     }
 
+    /** Whether the record of an account has an address that account, deactivated or not, never proved its own */
+    public static function neverProvedBy(string $accountId, #[SensitiveParameter] ?string $email): bool
+    {
+        return self::isOfSomebodyElse($email, self::verifiedBy(UserModel::withTrashed()->whereKey($accountId)->first()));
+    }
+
     /** An account is about to be deleted for good: the database takes the link off its records, with no model event */
     public static function accountGoes(UserModel $account): void
     {
