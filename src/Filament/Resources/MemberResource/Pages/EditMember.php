@@ -10,11 +10,13 @@ use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\RestoreAction;
 use Filament\Resources\Pages\EditRecord;
+use Filament\Support\Components\Attributes\Exposed;
 use Modules\Memberships\Filament\Actions\EmptyRecordAction;
 use Modules\Memberships\Filament\Actions\ReactivateMemberAction;
 use Modules\Memberships\Filament\Actions\SharedAddressActions;
 use Modules\Memberships\Filament\Concerns\AsksBeforeSavingMember;
 use Modules\Memberships\Filament\Concerns\RefusesStaleRecord;
+use Modules\Memberships\Filament\Concerns\TellsWhyRecordStays;
 use Modules\Memberships\Filament\RelationManagers\FeesRelationManager;
 use Modules\Memberships\Filament\RelationManagers\MembershipsRelationManager;
 use Modules\Memberships\Filament\Resources\MemberResource;
@@ -29,6 +31,7 @@ class EditMember extends EditRecord
     use RefusesStaleRecord {
         beforeSave as private refuseStale;
     }
+    use TellsWhyRecordStays;
 
     protected static string $resource = MemberResource::class;
 
@@ -40,6 +43,22 @@ class EditMember extends EditRecord
         return $this->isBlocked()
             ? __('memberships::memberships.pages.blocked_member')
             : __('memberships::memberships.pages.edit_member');
+    }
+
+    /**
+     * @param  array<string, mixed>  $arguments
+     */
+    #[Exposed]
+    public function callMountedAction(array $arguments = []): mixed
+    {
+        if ($this->toldWhyRecordStays()) {
+            // What the page shows is no longer so
+            $this->redirect(MemberResource::getUrl('edit', ['record' => $this->getRecord()]));
+
+            return null;
+        }
+
+        return parent::callMountedAction($arguments);
     }
 
     /** Of a blocked record, when it loses its data */

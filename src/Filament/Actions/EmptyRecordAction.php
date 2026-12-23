@@ -83,7 +83,7 @@ final class EmptyRecordAction
         ];
     }
 
-    private static function tell(RecordEmptyingOutcome $outcome): void
+    public static function tell(RecordEmptyingOutcome $outcome): void
     {
         $notice = Notification::make()
             ->title(__(self::TEXTS.'outcomes.'.$outcome->value.'.title'))

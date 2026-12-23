@@ -286,7 +286,7 @@ class MemberResource extends BaseResource
                 ->visible($left),
 
             Checkbox::make('retention_over')
-                ->label(__('memberships::memberships.fields.retention_over'))
+                ->label(static fn (FormerMemberTexts $texts): string => $texts->retentionOver())
                 ->visible(fn (Get $get, ?MemberModel $record): bool => $left($get)
                     && $record?->isBlocked() !== true
                     && is_string($get('left_on')) && $get('left_on') !== ''

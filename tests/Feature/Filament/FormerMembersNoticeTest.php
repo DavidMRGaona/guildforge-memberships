@@ -108,7 +108,7 @@ final class FormerMembersNoticeTest extends ModuleTestCase
         // No figure, and never taken for a period that is off
         $this->policy(FakeRetentionPolicy::failing());
         $this->list(self::SECRETARY)
-            ->assertSee('no se puede leer cuánto dura ese plazo')
+            ->assertSee(['no se puede leer si tienen un plazo', 'Si lo tienen'])
             ->assertDontSee(['sin fecha de fin', '6 años']);
     }
 
@@ -127,12 +127,12 @@ final class FormerMembersNoticeTest extends ModuleTestCase
         $page()->assertSee('Se conserva sin fecha de fin');
 
         $this->policy(FakeRetentionPolicy::failing());
-        $page()->assertSee('no se puede leer hasta cuándo se conserva')->assertDontSee('sin fecha de fin');
+        $page()->assertSee('no se puede leer si tiene una fecha de fin')->assertDontSee('sin fecha de fin');
 
-        // Its period has not begun
-        $this->policy(FakeRetentionPolicy::defaults());
+        // A membership that has not ended puts it off
+        $this->policy(FakeRetentionPolicy::defaults()->with(RetentionPeriodKey::FormerMembers, 1));
         $this->periodOf($member, '2026-01-01', '2026-12-31');
-        $page()->assertDontSee(['Perderá sus datos', 'próxima revisión nocturna']);
+        $page()->assertSee('Perderá sus datos personales el 01/01/2027')->assertDontSee('próxima revisión nocturna');
     }
 
     public function test_a_member_and_an_empty_record_say_nothing_of_it(): void

@@ -68,13 +68,18 @@ final class MemberPolicy
             && $this->update($user, $member);
     }
 
+    /** The permissions to empty records of former members, whichever they are */
+    public function emptyRecords(UserModel $user): bool
+    {
+        return $this->viewBlocked($user) && $this->authorize($user, self::ANONYMIZE);
+    }
+
     /** Empties a record that still has something, never a member's; whether a membership stops it is said when asked */
     public function emptyRecord(UserModel $user, MemberModel $member): bool
     {
         return $member->isBlocked()
             && $member->anonymized_at === null
-            && $this->viewBlocked($user)
-            && $this->authorize($user, self::ANONYMIZE);
+            && $this->emptyRecords($user);
     }
 
     /** Whether several people use the address of a blocked record, whose form can only be read (memberships#139) */

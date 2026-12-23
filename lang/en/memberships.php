@@ -72,6 +72,7 @@ return [
         'left_on_help' => 'If you leave it empty, today is saved. The retention period counts from it.',
         'left_on_before_joining' => 'The leaving date cannot be before the joining date.',
         'retention_over' => 'I understand that the retention period of this record is already over: it will be anonymized in the next nightly run, unless it has a membership that has not ended, and its data cannot be recovered.',
+        'retention_over_unreadable' => 'Right now it cannot be read whether there is a retention period. I understand that, if there is and it is already over for somebody who left that day, the record will be anonymized in the next nightly run, unless it has a membership that has not ended, and its data cannot be recovered.',
         'retention_over_required' => 'Tick the box to go on, or change the leaving date.',
         'blocked' => 'Blocked record',
         'created_at' => 'Created',
@@ -346,6 +347,8 @@ return [
         'delete_description' => 'The record will be blocked: whoever lacks the "View blocked records" permission will no longer see it, and its retention period begins. When it ends, the record is anonymized. Restoring it before brings it back with its history.',
         'description_no_end' => 'The record will be blocked: whoever lacks the "View blocked records" permission will no longer see it. It will be kept without an end date, because the period of former members is off. Reactivating it brings it back with its history.',
         'delete_description_no_end' => 'The record will be blocked: whoever lacks the "View blocked records" permission will no longer see it. It will be kept without an end date, because the period of former members is off. Restoring it brings it back with its history.',
+        'description_unreadable' => 'The record will be blocked: whoever lacks the "View blocked records" permission will no longer see it. Right now it cannot be read whether it will have a retention period. If it does, the record is anonymized when it ends. Reactivating it before brings it back with its history.',
+        'delete_description_unreadable' => 'The record will be blocked: whoever lacks the "View blocked records" permission will no longer see it. Right now it cannot be read whether it will have a retention period. If it does, the record is anonymized when it ends. Restoring it before brings it back with its history.',
     ],
 
     'former_members' => [
@@ -359,7 +362,7 @@ return [
         ],
         'period' => 'They are kept for :period after leaving. Then each record keeps its number, dates and fees, without name, contact details or other personal data, and it cannot be undone.',
         'no_end' => 'They are kept without an end date, because the period of former members is off.',
-        'unreadable' => 'When their retention period ends, each record keeps its number, dates and fees, without name, contact details or other personal data, and it cannot be undone. Right now the length of that period cannot be read.',
+        'unreadable' => 'Right now it cannot be read whether they have a retention period, nor how long it is. If they do, when it ends each record keeps its number, dates and fees, without name, contact details or other personal data, and it cannot be undone.',
         'units' => [
             'days' => '{1} :count day|[2,*] :count days',
             'years' => '{1} :count year|[2,*] :count years',
@@ -373,7 +376,7 @@ return [
             'day' => 'It will lose its personal data on :day.',
             'over' => 'Its retention period has ended: it will lose its personal data in the next nightly run.',
             'no_end' => 'It is kept without an end date.',
-            'unreadable' => 'Right now it cannot be read until when it is kept.',
+            'unreadable' => 'Right now it cannot be read whether it has an end date.',
         ],
     ],
 
@@ -455,7 +458,7 @@ return [
         'unpaid' => 'Unpaid',
         'blocked_reason' => 'Blocked because you are no longer a member (art. 32 of Organic Law 3/2018).',
         'blocked_until' => 'It is kept until :day and then anonymized.',
-        'blocked_until_unknown' => 'It is kept until the legal period ends.',
+        'blocked_until_unknown' => 'Right now we cannot tell you until when it is kept. If the association has a period for these records, it is anonymized when it ends.',
         'blocked_without_end' => 'The association keeps it without an end date.',
         'notice' => 'Notice',
         'shared' => [

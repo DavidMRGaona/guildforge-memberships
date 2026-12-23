@@ -255,7 +255,15 @@ final class BlockedMembersPanelTest extends ModuleTestCase
 
         Livewire::test(EditMember::class, ['record' => $stays->getRouteKey()])
             ->fillForm(['status' => 'expelled', 'left_on' => now()->subDay()->toDateString()])
-            ->assertFormFieldVisible('retention_over');
+            ->assertFormFieldVisible('retention_over')
+            // There may be no period at all: nothing says that there is one
+            ->assertSee('si lo hay y ya ha terminado')
+            ->assertDontSee('ya ha terminado: la ficha')
+            ->fillForm(['retention_over' => true])
+            ->call('save')
+            ->assertActionMounted('confirmLeaving')
+            ->assertMountedActionModalSee('Si lo tiene, al terminar se anonimiza')
+            ->assertMountedActionModalDontSee('empezará a contar');
     }
 
     /** memberships#145: no night will empty it, so there is nothing to accept */

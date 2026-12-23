@@ -72,6 +72,7 @@ return [
         'left_on_help' => 'Si la dejas vacía, se guarda la de hoy. Desde ella se cuenta el plazo de conservación.',
         'left_on_before_joining' => 'La fecha de baja no puede ser anterior a la de alta.',
         'retention_over' => 'Entiendo que el plazo de conservación de esta baja ya ha terminado: la ficha se anonimizará en la próxima revisión nocturna, salvo que tenga una cuota sin terminar, y sus datos no se podrán recuperar.',
+        'retention_over_unreadable' => 'Ahora mismo no se puede leer si hay un plazo de conservación. Entiendo que, si lo hay y ya ha terminado para esta baja, la ficha se anonimizará en la próxima revisión nocturna, salvo que tenga una cuota sin terminar, y sus datos no se podrán recuperar.',
         'retention_over_required' => 'Marca la casilla para continuar o cambia la fecha de baja.',
         'blocked' => 'Ficha bloqueada',
         'created_at' => 'Creado',
@@ -346,6 +347,8 @@ return [
         'delete_description' => 'La ficha se bloqueará: dejará de verse para quien no tenga el permiso "Ver fichas bloqueadas" y empezará a contar su plazo de conservación. Al terminar, se anonimiza. Restaurarla antes la recupera con su historial.',
         'description_no_end' => 'La ficha se bloqueará: dejará de verse para quien no tenga el permiso "Ver fichas bloqueadas". Se conservará sin fecha de fin, porque el plazo de los exsocios está desactivado. Reactivarla la recupera con su historial.',
         'delete_description_no_end' => 'La ficha se bloqueará: dejará de verse para quien no tenga el permiso "Ver fichas bloqueadas". Se conservará sin fecha de fin, porque el plazo de los exsocios está desactivado. Restaurarla la recupera con su historial.',
+        'description_unreadable' => 'La ficha se bloqueará: dejará de verse para quien no tenga el permiso "Ver fichas bloqueadas". Ahora mismo no se puede leer si tendrá un plazo de conservación. Si lo tiene, al terminar se anonimiza. Reactivarla antes la recupera con su historial.',
+        'delete_description_unreadable' => 'La ficha se bloqueará: dejará de verse para quien no tenga el permiso "Ver fichas bloqueadas". Ahora mismo no se puede leer si tendrá un plazo de conservación. Si lo tiene, al terminar se anonimiza. Restaurarla antes la recupera con su historial.',
     ],
 
     'former_members' => [
@@ -359,7 +362,7 @@ return [
         ],
         'period' => 'Se conservan :period desde la baja. Después, cada ficha se queda con su número, sus fechas y sus cuotas, sin nombre, datos de contacto ni otros datos personales, y no se puede deshacer.',
         'no_end' => 'Se conservan sin fecha de fin, porque el plazo de los exsocios está desactivado.',
-        'unreadable' => 'Al terminar su plazo de conservación, cada ficha se queda con su número, sus fechas y sus cuotas, sin nombre, datos de contacto ni otros datos personales, y no se puede deshacer. Ahora mismo no se puede leer cuánto dura ese plazo.',
+        'unreadable' => 'Ahora mismo no se puede leer si tienen un plazo de conservación ni cuánto dura. Si lo tienen, al terminar cada ficha se queda con su número, sus fechas y sus cuotas, sin nombre, datos de contacto ni otros datos personales, y no se puede deshacer.',
         'units' => [
             'days' => '{1} :count día|[2,*] :count días',
             'years' => '{1} :count año|[2,*] :count años',
@@ -373,7 +376,7 @@ return [
             'day' => 'Perderá sus datos personales el :day.',
             'over' => 'Su plazo de conservación ha terminado: perderá sus datos personales en la próxima revisión nocturna.',
             'no_end' => 'Se conserva sin fecha de fin.',
-            'unreadable' => 'Ahora mismo no se puede leer hasta cuándo se conserva.',
+            'unreadable' => 'Ahora mismo no se puede leer si tiene una fecha de fin.',
         ],
     ],
 
@@ -455,7 +458,7 @@ return [
         'unpaid' => 'Sin pagar',
         'blocked_reason' => 'Bloqueada porque ya no eres socio (art. 32 de la Ley Orgánica 3/2018).',
         'blocked_until' => 'Se conserva hasta el :day y después se anonimiza.',
-        'blocked_until_unknown' => 'Se conserva hasta que termine el plazo legal.',
+        'blocked_until_unknown' => 'Ahora mismo no podemos decirte hasta cuándo se conserva. Si la asociación tiene un plazo para estas fichas, al terminar se anonimiza.',
         'blocked_without_end' => 'La asociación la conserva sin fecha de fin.',
         'notice' => 'Aviso',
         'shared' => [

@@ -14,12 +14,14 @@ use Filament\Schemas\Schema;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Validation\ValidationException;
 use Modules\Memberships\Filament\Actions\ImportMembersAction;
+use Modules\Memberships\Filament\Concerns\TellsWhyRecordStays;
 use Modules\Memberships\Filament\Resources\MemberResource;
 use Modules\Memberships\Filament\Support\FormerMembersNotice;
 
 class ListMembers extends ListRecords
 {
     use HasKnowledgeGuideAction;
+    use TellsWhyRecordStays;
 
     protected static string $resource = MemberResource::class;
 
@@ -43,6 +45,10 @@ class ListMembers extends ListRecords
      */
     public function callMountedAction(array $arguments = []): mixed
     {
+        if ($this->toldWhyRecordStays()) {
+            return null;
+        }
+
         try {
             return parent::callMountedAction($arguments);
         } catch (ValidationException $exception) {

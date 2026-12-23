@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Memberships\Tests\Feature\Filament;
 
+use App\Application\Authorization\Services\AuthorizationServiceInterface;
 use App\Application\Privacy\Services\RetentionPolicyInterface;
 use App\Domain\Impersonation\Enums\ImpersonationMode;
 use App\Domain\Privacy\Enums\RetentionPeriodKey;
@@ -202,6 +203,69 @@ final class EmptyFormerMemberRecordTest extends ModuleTestCase
         $gone = $this->formerMember();
         $gone->forceDelete();
         $this->assertSame(RecordEmptyingOutcome::Gone, $this->ask($gone));
+    }
+
+    /** The row goes away from the list of former members, as if it had been emptied: say that it was not */
+    #[DataProvider('changesMeanwhile')]
+    public function test_confirming_always_says_why_the_record_stays(string $change, string $said): void
+    {
+        $this->actingAsEmptier();
+        $change = static fn (MemberModel $member) => match ($change) {
+            'reactivated' => $member->update(['status' => 'active']),
+            'emptied' => $member->forceFill(['anonymized_at' => now()])->saveQuietly(),
+            default => $member->forceDelete(),
+        };
+
+        foreach (['1', '0'] as $filter) {
+            $member = $this->formerMember();
+            $list = Livewire::test(ListMembers::class)
+                ->filterTable('blocked', (bool) $filter)
+                ->mountAction(TestAction::make('emptyRecord')->table($member))
+                ->setActionData(self::CONFIRMED);
+            $change($this->stored($member));
+            $list->call('callMountedAction')->assertNotified($said)->assertNotNotified('Ficha vaciada')->assertActionNotMounted();
+        }
+
+        if ($said !== 'La ficha ya no existe') {
+            $member = $this->formerMember();
+            $page = Livewire::test(EditMember::class, ['record' => $member->getRouteKey()])->mountAction('emptyRecord')->setActionData(self::CONFIRMED);
+            $change($this->stored($member));
+            $page->call('callMountedAction')
+                ->assertNotified($said)
+                ->assertNotNotified('Ficha vaciada')
+                ->assertRedirect(MemberResource::getUrl('edit', ['record' => $member]));
+            $this->assertSame('Lucía', $this->stored($member)->first_name);
+        }
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function changesMeanwhile(): iterable
+    {
+        yield 'they came back' => ['reactivated', 'Esta persona es socia'];
+        yield 'somebody emptied it first' => ['emptied', 'La ficha ya estaba vacía'];
+        yield 'it was deleted for good' => ['deleted', 'La ficha ya no existe'];
+    }
+
+    /** Losing the permission meanwhile stops it, and says nothing of what became of the record */
+    public function test_whoever_lost_the_permission_is_told_nothing_of_the_record(): void
+    {
+        $user = $this->actingAsEmptier();
+        $member = $this->formerMember();
+        $list = Livewire::test(ListMembers::class)
+            ->filterTable('blocked', false)
+            ->mountAction(TestAction::make('emptyRecord')->table($member))
+            ->setActionData(self::CONFIRMED);
+        $user->roles()->detach();
+        $user->roles()->attach($this->viewerWith(self::GUARDIAN)->roles()->pluck('roles.id'));
+        app(AuthorizationServiceInterface::class)->invalidateCacheFor($user);
+        $this->stored($member)->update(['status' => 'active']);
+
+        $list->call('callMountedAction');
+
+        foreach (['Esta persona es socia', 'La ficha ya estaba vacía', 'La ficha ya no existe', 'Ficha vaciada'] as $said) {
+            $list->assertNotNotified($said);
+        }
+        $this->assertNull($this->stored($member)->anonymized_at);
     }
 
     #[DataProvider('modes')]
