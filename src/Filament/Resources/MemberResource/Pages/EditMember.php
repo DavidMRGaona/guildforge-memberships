@@ -11,20 +11,27 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\RestoreAction;
 use Filament\Resources\Pages\EditRecord;
 use Modules\Memberships\Filament\Actions\ReactivateMemberAction;
+use Modules\Memberships\Filament\Actions\SharedAddressActions;
 use Modules\Memberships\Filament\Concerns\AsksBeforeSavingMember;
 use Modules\Memberships\Filament\Concerns\RefusesStaleRecord;
 use Modules\Memberships\Filament\RelationManagers\FeesRelationManager;
 use Modules\Memberships\Filament\RelationManagers\MembershipsRelationManager;
 use Modules\Memberships\Filament\Resources\MemberResource;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
+use Modules\Memberships\Infrastructure\Privacy\SharedAddresses;
 
 class EditMember extends EditRecord
 {
     use AsksBeforeSavingMember;
     use HasKnowledgeGuideAction;
-    use RefusesStaleRecord;
+    use RefusesStaleRecord {
+        beforeSave as private refuseStale;
+    }
 
     protected static string $resource = MemberResource::class;
+
+    /** The box as it was stored before saving */
+    protected bool $wasShared = false;
 
     public function getTitle(): string
     {
@@ -51,6 +58,7 @@ class EditMember extends EditRecord
                 ->hidden(fn (): bool => $this->isBlocked()),
             RestoreAction::make(),
             ReactivateMemberAction::make(),
+            ...SharedAddressActions::make(),
             $this->knowledgeGuideAction('memberships.panel.memberships'),
         ]);
     }
@@ -61,6 +69,40 @@ class EditMember extends EditRecord
     protected function getFormActions(): array
     {
         return $this->isBlocked() ? [] : parent::getFormActions();
+    }
+
+    protected function beforeSave(): void
+    {
+        $member = $this->getRecord();
+
+        if ($member instanceof MemberModel) {
+            // Another address marks those left with this one
+            SharedAddresses::lockTogether([$member->id]);
+        }
+
+        $this->refuseStale();
+        $this->wasShared = $member instanceof MemberModel && $member->email_is_shared;
+    }
+
+    /**
+     * The record may have been marked by itself, when it lost its account, with the box still empty: saving
+     * again would take the mark off.
+     */
+    protected function afterSave(): void
+    {
+        $member = $this->getRecord();
+
+        if (! $member instanceof MemberModel) {
+            return;
+        }
+
+        $asked = (bool) ($this->data['email_is_shared'] ?? false);
+
+        if ($asked !== $this->wasShared && $asked === $member->email_is_shared) {
+            SharedAddressActions::log($member, $asked);
+        }
+
+        $this->refreshFormData(['email_is_shared']);
     }
 
     protected function saveConfirmed(): void

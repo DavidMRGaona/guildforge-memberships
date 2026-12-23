@@ -22,6 +22,11 @@ final readonly class FormerMemberAnonymizer
     /** The record comes locked, and its period over: deciding that is for the caller */
     public function anonymize(MemberModel $member): void
     {
+        // Quietly, so the model does not say it
+        SharedAddresses::leave($member->id, $member->getOriginal('email'));
+        // Another one anonymized just before may have marked it, once it was read
+        SharedAddresses::mark([$member->id], false);
+
         $periods = MembershipModel::query()->withBlocked()->where('member_id', $member->id);
 
         MembershipFeeModel::query()
@@ -36,6 +41,7 @@ final readonly class FormerMemberAnonymizer
             'first_name' => __('memberships::memberships.anonymous.first_name'),
             'last_name' => __('memberships::memberships.anonymous.last_name', ['number' => $member->member_number]),
             'email' => null,
+            'email_is_shared' => false,
             'phone' => null,
             'birth_date' => null,
             'address' => null,
@@ -51,6 +57,7 @@ final readonly class FormerMemberAnonymizer
     public function anonymizeIfOver(string $memberId, FormerMemberRetention $retention): bool
     {
         return DB::transaction(function () use ($memberId, $retention): bool {
+            SharedAddresses::lockTogether([$memberId]);
             $member = MemberModel::everyRecord()->whereKey($memberId)->lockForUpdate()->first();
 
             if (! $member instanceof MemberModel || $member->anonymized_at !== null || ! $retention->isOverForRecord($member)) {

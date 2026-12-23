@@ -26,6 +26,7 @@ use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Width;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
@@ -36,6 +37,7 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Modules\Memberships\Domain\Enums\MemberStatus;
 use Modules\Memberships\Domain\Enums\MemberType;
 use Modules\Memberships\Filament\Actions\ReactivateMemberAction;
+use Modules\Memberships\Filament\Actions\SharedAddressActions;
 use Modules\Memberships\Filament\Resources\MemberResource\Pages\CreateMember;
 use Modules\Memberships\Filament\Resources\MemberResource\Pages\EditMember;
 use Modules\Memberships\Filament\Resources\MemberResource\Pages\ListMembers;
@@ -192,6 +194,11 @@ class MemberResource extends BaseResource
                             ->tel()
                             ->maxLength(20)
                             ->nullable(),
+
+                        Checkbox::make('email_is_shared')
+                            ->label(__('memberships::memberships.fields.email_is_shared'))
+                            ->helperText(__('memberships::memberships.fields.email_is_shared_help'))
+                            ->columnSpanFull(),
 
                         Textarea::make('address')
                             ->label(__('memberships::memberships.fields.address'))
@@ -402,7 +409,10 @@ class MemberResource extends BaseResource
                         ->hidden(fn (MemberModel $record): bool => $record->isBlocked()),
                     RestoreAction::make(),
                     ReactivateMemberAction::make(),
-                ]),
+                    ...SharedAddressActions::make(),
+                ])
+                    // The default width cuts the labels of the shared address
+                    ->dropdownWidth(Width::ExtraSmall),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

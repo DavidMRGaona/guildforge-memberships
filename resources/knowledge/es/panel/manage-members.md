@@ -5,7 +5,7 @@ summary: Crea la ficha de un socio o impórtalos desde una hoja de cálculo, vin
 category: association
 audience: panel
 order: 20
-keywords: [importar, importar socios, carga masiva, csv, xlsx, excel, hoja de cálculo, plantilla, alta, dar de alta, nuevo socio, crear socio, añadir socio, inscribir socio, ficha, editar socio, datos del socio, vincular, usuario vinculado, cuenta, baja, dar de baja, suspender, expulsar, borrar socio, eliminar socio, exsocio, antiguo socio, ficha bloqueada, bloqueo, reactivar, restaurar, anonimizar, fecha de baja, número de socio, buscar socio]
+keywords: [importar, importar socios, carga masiva, csv, xlsx, excel, hoja de cálculo, plantilla, alta, dar de alta, nuevo socio, crear socio, añadir socio, inscribir socio, ficha, editar socio, datos del socio, vincular, usuario vinculado, cuenta, baja, dar de baja, suspender, expulsar, borrar socio, eliminar socio, exsocio, antiguo socio, ficha bloqueada, bloqueo, reactivar, restaurar, anonimizar, fecha de baja, número de socio, buscar socio, email compartido, mismo email, familia, menor, menores, padre, madre, descargar mis datos, copia de datos]
 related: [memberships.panel.memberships, memberships.panel.overview, memberships.panel.member-role, core.panel.manage-users]
 conditions:
   permissions:
@@ -38,6 +38,34 @@ En **Notas** puedes guardar lo que la asociación necesite recordar. La persona 
 - Si está activada la asignación automática, esa cuenta recibe el rol {{association_role}} mientras la ficha lo cumpla. Un socio sin cuenta vinculada no recibe ningún rol.
 
 Al cambiar o quitar la cuenta vinculada, se revisa el rol de la cuenta anterior y el de la nueva.
+
+## Cuando varias personas usan el mismo email
+
+En una familia es normal que varias fichas tengan el mismo email, o que la de un menor tenga el de su padre o su madre. Quien usa ese email podría pedir en la web los datos de otra persona. Por eso, si alguien pide sus datos y solo se le puede reconocer por el email, no se entrega ni se cambia nada en estos dos casos:
+
+- El email está en varias fichas, también si alguna está bloqueada.
+- La ficha tiene marcada la casilla **Este email lo usan varias personas**, en **Datos de contacto**.
+
+A quien lo pide se le dice que escriba a la asociación, sin contarle que hay otras fichas. La ficha vinculada a su cuenta se le entrega siempre, esté marcada o no. La casilla tampoco cambia los correos ni el rol de socio.
+
+La casilla se marca sola en dos casos:
+
+- En las fichas que quedan cuando otra con el mismo email se borra, se anonimiza o cambia de email.
+- En una ficha que pierde su cuenta vinculada, si el email de la ficha no es el que esa cuenta tenía verificado. Pasa al borrar la cuenta y al quitarla de **Usuario vinculado** o cambiarla por otra. Si el email es solo de esa persona, puedes desmarcarla.
+
+Márcala tú si el email es de otra persona, aunque no esté en ninguna otra ficha. Al cambiar el email de una ficha, la casilla se queda como estaba. Desmárcala si el nuevo es solo de esa persona.
+
+Una ficha bloqueada no se puede editar, así que en ella la casilla solo se puede leer. Para marcarla, elige **Este email lo usan varias personas** en el menú **⋯** de su fila o dentro de la ficha. Para quitarlo, elige **Este email es solo de esta persona**. Necesitas los permisos **Editar socio** y **Ver fichas bloqueadas**.
+
+Si alguien te escribe porque no ha podido pedir sus datos:
+
+1. Comprueba quién es y cuál es su ficha.
+2. Si tiene cuenta en la web y la ficha es suya, elígela en **Usuario vinculado**. Ya puede volver a pedirlos.
+3. Si ya ha borrado su cuenta y el email de su ficha no era el de la cuenta, comprueba que ese email es solo suyo y quita la marca. Si no lo es, atiende tú la petición.
+4. Si no tiene cuenta, o si la ficha está bloqueada o es de un menor, atiende tú la petición.
+
+> [!IMPORTANT]
+> Las fichas que ya compartían email antes de existir esta casilla están protegidas mientras sean varias, y se marcan solas cuando una deja de tenerlo. Si una ya se había quedado sola con el email, no está marcada. Tampoco lo está la de quien borró su cuenta antes. Revisa las de menores y las de familias en las que alguien cambió de email, también las bloqueadas, y márcalas a mano.
 
 ## Editar un socio
 

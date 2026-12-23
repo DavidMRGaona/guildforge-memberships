@@ -65,6 +65,15 @@ final class MemberPolicy
             && $this->update($user, $member);
     }
 
+    /** Whether several people use the address of a blocked record, whose form can only be read (memberships#139) */
+    public function markSharedAddress(UserModel $user, MemberModel $member): bool
+    {
+        return $member->isBlocked()
+            && $member->anonymized_at === null
+            && trim((string) $member->email) !== ''
+            && $this->update($user, $member);
+    }
+
     private function authorizeOn(UserModel $user, MemberModel $member, string $permission): bool
     {
         return $this->authorize($user, $permission)

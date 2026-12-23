@@ -55,6 +55,8 @@ return [
         'last_name' => 'Apellidos',
         'full_name' => 'Nombre completo',
         'email' => 'Email',
+        'email_is_shared' => 'Este email lo usan varias personas',
+        'email_is_shared_help' => 'Márcalo si es de la familia, o de un padre o una madre. Así no se entregan ni se borran los datos de esta ficha a quien los pida solo con ese email.',
         'phone' => 'Teléfono',
         'birth_date' => 'Fecha de nacimiento',
         'address' => 'Dirección',
@@ -383,11 +385,26 @@ return [
         'blocked_until' => 'Se conserva hasta el :day y después se anonimiza.',
         'blocked_until_unknown' => 'Se conserva hasta que termine el plazo legal.',
         'notice' => 'Aviso',
-        'several' => 'Hay más de una ficha de socio con este email y no se puede saber cuál es la tuya. Pide tu copia a la asociación.',
+        'shared' => [
+            'copy' => 'No podemos confirmar qué datos son tuyos con este email. Escribe a la asociación para pedir tu copia.',
+            'erasure' => 'No podemos confirmar qué datos son tuyos con este email, así que no se cambia nada. Escribe a la asociación para que lo revise. La fecha es el plazo que tiene para responderte (art. 12.3 del RGPD).',
+        ],
         'retained' => [
-            'several' => 'Hay más de una ficha de socio con este email y no se puede saber cuál es la tuya, así que no se cambia ninguna y la fecha no cuenta. Escribe a la asociación para que lo revise.',
             'member' => 'La asociación mantiene tu ficha porque sigues figurando como socio, y debe llevar la relación de sus socios (Ley Orgánica 1/2002, art. 14) y sus cuentas. Para darte de baja como socio tienes que pedirlo a la asociación. La fecha es la que correspondería si te dieras de baja como socio hoy.',
             'former' => 'La asociación debe conservar la relación de sus socios (Ley Orgánica 1/2002, art. 14) y sus cuentas, también de quien ya no lo es. Tu ficha sigue bloqueada y se anonimiza al terminar el plazo.',
+        ],
+    ],
+
+    'shared_address' => [
+        'mark' => [
+            'label' => 'Este email lo usan varias personas',
+            'description' => 'Quien pida sus datos solo con este email no recibirá los de esta ficha, ni se borrarán. Se le dirá que escriba a la asociación.',
+            'done' => 'Email marcado como compartido',
+        ],
+        'unmark' => [
+            'label' => 'Este email es solo de esta persona',
+            'description' => 'Hazlo solo si has comprobado que nadie más usa este email. Quien lo tenga verificado en su cuenta podrá pedir una copia de los datos de esta ficha.',
+            'done' => 'El email ya no está marcado como compartido',
         ],
     ],
 
