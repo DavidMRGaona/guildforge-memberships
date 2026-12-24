@@ -43,7 +43,8 @@ use Modules\Memberships\Infrastructure\Services\CalendarDate;
  * @property string|null $user_id
  * @property string|null $notes
  * @property Carbon $joined_at
- * @property Carbon|null $left_on
+ * @property Carbon|null $left_on the day they left, or the latest it may have been when left_by is set
+ * @property Carbon|null $left_by only when nobody kept the day they left: they had by this one
  * @property Carbon|null $anonymized_at
  * @property Carbon|null $created_at
  * @property Carbon $updated_at
@@ -79,9 +80,10 @@ final class MemberModel extends Model
         // The day they left goes with the status that says so, and away with it
         self::saving(function (MemberModel $member): void {
             if ($member->isBlocked()) {
-                $member->left_on ??= $member->dayOfLeaving();
+                $member->keepDayOfLeaving();
             } else {
                 $member->left_on = null;
+                $member->left_by = null;
             }
         });
 
@@ -107,9 +109,12 @@ final class MemberModel extends Model
         // Deleting writes its own columns only
         self::deleting(function (MemberModel $member): void {
             if (! $member->isForceDeleting() && $member->left_on === null) {
-                $member->left_on = $member->dayOfLeaving();
-                $member->newQueryWithoutScopes()->whereKey($member->getKey())->update(['left_on' => $member->left_on->toDateString()]);
-                $member->syncOriginalAttribute('left_on');
+                $member->keepDayOfLeaving();
+                $member->newQueryWithoutScopes()->whereKey($member->getKey())->update([
+                    'left_on' => $member->left_on?->toDateString(),
+                    'left_by' => $member->left_by?->toDateString(),
+                ]);
+                $member->syncOriginalAttributes(['left_on', 'left_by']);
             }
         });
     }
@@ -153,6 +158,7 @@ final class MemberModel extends Model
             'status' => MemberStatus::class,
             'joined_at' => 'datetime',
             'left_on' => 'date',
+            'left_by' => 'date',
             'anonymized_at' => 'datetime',
         ];
     }
@@ -198,6 +204,67 @@ final class MemberModel extends Model
         return $this->isBlocked() && $this->left_on === null ? $this->lastKnownDay() : $this->leftOn();
     }
 
+    /**
+     * The first day they were surely no longer a member; null while it is not blocked. The one they left when
+     * it is known (knowsWhenTheyLeft()) and, when it is not, the one the record already said so.
+     *
+     * Deleting the record of a member is how they left: nothing later counts. Before left_by was kept, writing
+     * on one of those filled left_on with the end of their last membership.
+     */
+    public function goneBy(): ?DateTimeImmutable
+    {
+        if (! $this->isBlocked()) {
+            return null;
+        }
+
+        $kept = $this->left_by ?? $this->left_on;
+        $day = $kept !== null ? CalendarDate::parse($kept->toDateString()) : $this->dayLastWritten();
+
+        return $this->deleted_at !== null && ! $this->status->hasLeft()
+            ? min($day, CalendarDate::of($this->deleted_at))
+            : $day;
+    }
+
+    /**
+     * Whether goneBy() is the day they left. Of a record deleted while its status was still that of a
+     * member it always is: deleting it is how they left.
+     */
+    public function knowsWhenTheyLeft(): bool
+    {
+        return ! $this->status->hasLeft() || ($this->left_on !== null && $this->left_by === null);
+    }
+
+    /**
+     * Sets on a blocked record the day they left, before it is written: today when they are leaving now. When
+     * they had left already and nobody kept the day, the latest it may have been, with left_by saying so, or
+     * it would pass for the day itself (memberships#117). Giving another day makes it known.
+     */
+    public function keepDayOfLeaving(): void
+    {
+        if (! $this->hadLeft()) {
+            $this->left_on ??= Carbon::parse(CalendarDate::today()->format('Y-m-d'));
+            $this->left_by = null;
+
+            return;
+        }
+
+        if ($this->left_on !== null && $this->getRawOriginal('left_on') !== null) {
+            $this->left_by = $this->isDirty('left_on') ? null : $this->left_by;
+
+            return;
+        }
+
+        $latest = $this->dayItHadLeft()->format('Y-m-d');
+        // The panel shows the latest day it may have been: getting it back is nobody giving the day
+        $isGiven = $this->left_on !== null && $this->left_on->toDateString() !== $latest;
+
+        if (! $isGiven) {
+            $this->left_on = Carbon::parse($latest);
+        }
+
+        $this->left_by = $isGiven ? null : ($this->left_by ?? Carbon::parse($this->dayLastWritten()->format('Y-m-d')));
+    }
+
     /** With a membership, active or waiting, that has not ended: nobody anonymizes them meanwhile */
     public function hasUnfinishedMembership(): bool
     {
@@ -215,13 +282,12 @@ final class MemberModel extends Model
         return is_string($end) ? CalendarDate::parse($end) : null;
     }
 
-    /** What to save as the day they left: today, or for a record that had left already, that day */
-    private function dayOfLeaving(): Carbon
+    /** Whether the record, as it is stored, was already of somebody who had left */
+    private function hadLeft(): bool
     {
-        $stored = $this->exists ? MemberStatus::tryFrom((string) $this->getRawOriginal('status')) : null;
-        $hadLeft = ($stored?->hasLeft() ?? false) || ($this->exists && $this->getRawOriginal('deleted_at') !== null);
-
-        return Carbon::parse(($hadLeft ? $this->dayItHadLeft() : CalendarDate::today())->format('Y-m-d'));
+        return $this->exists
+            && ((MemberStatus::tryFrom((string) $this->getRawOriginal('status'))?->hasLeft() ?? false)
+                || $this->getRawOriginal('deleted_at') !== null);
     }
 
     /** The day a record left before that day was kept, never a day to come */
@@ -236,11 +302,18 @@ final class MemberModel extends Model
      */
     private function lastKnownDay(): DateTimeImmutable
     {
-        $written = $this->getOriginal('deleted_at') ?? $this->getOriginal('updated_at');
         $lastEnd = $this->memberships()->where('status', '!=', MembershipStatus::Cancelled->value)->max('end_date');
-        $day = $written instanceof DateTimeInterface ? CalendarDate::of($written) : CalendarDate::today();
+        $day = $this->dayLastWritten();
 
         return is_string($lastEnd) ? max($day, CalendarDate::parse($lastEnd)) : $day;
+    }
+
+    /** The day the record was deleted or else last written, as stored */
+    private function dayLastWritten(): DateTimeImmutable
+    {
+        $written = $this->getOriginal('deleted_at') ?? $this->getOriginal('updated_at');
+
+        return $written instanceof DateTimeInterface ? CalendarDate::of($written) : CalendarDate::today();
     }
 
     /**

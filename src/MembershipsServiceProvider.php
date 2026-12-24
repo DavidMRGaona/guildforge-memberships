@@ -55,6 +55,7 @@ use Modules\Memberships\Filament\Widgets\OverdueFeesWidget;
 use Modules\Memberships\Infrastructure\Activity\MemberYearActivitySource;
 use Modules\Memberships\Infrastructure\Association\MembershipFeeScheduleProvider;
 use Modules\Memberships\Infrastructure\Association\MembersRegisterCount;
+use Modules\Memberships\Infrastructure\Association\MembersRegisterHistory;
 use Modules\Memberships\Infrastructure\Knowledge\HasMemberRecordCapability;
 use Modules\Memberships\Infrastructure\Payments\FeePaymentSource;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\FeeStructureModel;
@@ -591,6 +592,14 @@ final class MembershipsServiceProvider extends ModuleServiceProvider
     public function registerAssociationMemberCountProvider(): string
     {
         return MembersRegisterCount::class;
+    }
+
+    /**
+     * Who was a member on a past day and the members of a period, for the core's member history.
+     */
+    public function registerAssociationMemberHistoryProvider(): string
+    {
+        return MembersRegisterHistory::class;
     }
 
     /**
