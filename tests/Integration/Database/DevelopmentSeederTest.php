@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Memberships\Tests\Integration\Database;
 
 use App\Application\Authorization\Services\AssociationMembershipServiceInterface;
+use App\Application\Services\TimezoneServiceInterface;
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -24,9 +25,12 @@ use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipFee
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipModel;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Modules\ModuleTestCase;
+use Tests\Support\Time\UsesUtcStorage;
 
 final class DevelopmentSeederTest extends ModuleTestCase
 {
+    use UsesUtcStorage;
+
     protected ?string $moduleName = 'memberships';
 
     protected bool $autoEnableModule = true;
@@ -130,6 +134,61 @@ final class DevelopmentSeederTest extends ModuleTestCase
         Event::assertNotDispatched(FeePaymentOverdue::class);
         Mail::assertNothingSent();
         Notification::assertNothingSent();
+    }
+
+    /**
+     * The site's days start before the UTC ones, so the first minutes of a year or a day are still
+     * the previous one in UTC (memberships#156).
+     */
+    public function test_in_the_first_hour_of_the_year_it_seeds_the_year_that_starts(): void
+    {
+        $this->useUtcStorage();
+        $this->travelTo(Carbon::parse('2026-12-31 23:10:00', 'UTC'));
+        $this->app['env'] = 'local';
+        config()->set('modules.settings.memberships.enable_role_assignment', true);
+
+        $this->runSeeder();
+
+        $this->assertSame(['2027-01-01'], FeeStructureModel::all()->map(fn (FeeStructureModel $structure): string => $structure->valid_from->toDateString())->unique()->values()->all());
+        $this->assertSame(
+            [['2026-01-01', '2026-12-31', 'expired'], ['2027-01-01', '2027-12-31', 'active']],
+            $this->membershipsOf('john.doe@example.local'),
+        );
+        $this->assertSame([['2027-01-01', '2027-12-31', 'active']], $this->membershipsOf('richard.roe@example.local'));
+        $this->assertSame([['2027-01-01', '2027-12-31', 'active']], $this->membershipsOf('mary.major@example.local'));
+
+        $role = app(AssociationMembershipServiceInterface::class)->roleName();
+        $this->assertSame(4, UserModel::whereHas('roles', fn (Builder $query): Builder => $query->where('name', $role))->count());
+    }
+
+    public function test_after_midnight_it_counts_from_the_day_of_the_site(): void
+    {
+        $this->useUtcStorage();
+        $this->travelTo(Carbon::parse('2026-07-14 22:30:00', 'UTC'));
+        $this->app['env'] = 'local';
+
+        $this->runSeeder();
+
+        $this->assertSame([['2025-07-31', '2026-07-30', 'active']], $this->membershipsOf('jane.doe@example.local'));
+        $this->assertSame('2026-06-20', MembershipFeeModel::whereNull('paid_at')->sole()->due_date->toDateString());
+        $joined = MemberModel::where('email', 'john.doe@example.local')->sole()->joined_at;
+        $this->assertSame('2024-07-15 00:00', app(TimezoneServiceInterface::class)->format($joined, 'Y-m-d H:i'));
+    }
+
+    /**
+     * @return list<array{string, string, string}>
+     */
+    private function membershipsOf(string $email): array
+    {
+        return array_values(MembershipModel::where('member_id', MemberModel::where('email', $email)->sole()->id)
+            ->orderBy('start_date')
+            ->get()
+            ->map(fn (MembershipModel $membership): array => [
+                $membership->start_date->toDateString(),
+                $membership->end_date->toDateString(),
+                $membership->status->value,
+            ])
+            ->all());
     }
 
     /**
