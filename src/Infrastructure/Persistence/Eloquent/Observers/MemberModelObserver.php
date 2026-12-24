@@ -20,8 +20,8 @@ use WeakMap;
  * years begin the day they joined, and never change the years its periods were in force.
  *
  * Mass updates (MemberModel::query()->update()) fire no model events. The module only uses them for
- * columns that change neither the role nor the years: `left_on` when a record is deleted (MemberModel)
- * and `email_is_shared` (SharedAddresses).
+ * columns that change neither the role nor the years: `left_on` and `left_by` when a record is deleted
+ * (MemberModel) and `email_is_shared` (SharedAddresses).
  */
 final class MemberModelObserver
 {

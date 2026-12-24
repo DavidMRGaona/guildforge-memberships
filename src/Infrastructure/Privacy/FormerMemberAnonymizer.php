@@ -36,8 +36,8 @@ final readonly class FormerMemberAnonymizer
             ->update(['notes' => null, 'transaction_reference' => null]);
         $periods->whereNotNull('notes')->update(['notes' => null]);
 
+        $member->keepDayOfLeaving();
         $member->forceFill([
-            'left_on' => $member->leftOn()?->format('Y-m-d'),
             'first_name' => __('memberships::memberships.anonymous.first_name'),
             'last_name' => __('memberships::memberships.anonymous.last_name', ['number' => $member->member_number]),
             'email' => null,

@@ -20,7 +20,8 @@ use Modules\Memberships\Infrastructure\Services\CalendarDate;
  * zone, written `Y-m-d`, which compare as text.
  *
  * Past days come from its memberships and, for a permanent type, from the day it joined, up to the day
- * before it left. Never from its status today, which keeps no history: who is suspended still belongs to
+ * before it left. When nobody kept that day, only a membership that was over by the time the record said
+ * they had left tells until when: the days of the one in course, and of a permanent type, are unknown. Never from its status today, which keeps no history: who is suspended still belongs to
  * the association, so they count on past days. Today follows the rule of today's count instead
  * (MembersRegisterCount), so both always say the same.
  *
@@ -34,11 +35,11 @@ final readonly class MemberDays
 {
     /**
      * @param  list<array{string, string}>  $member  first and last day of each stretch as a member
-     * @param  array{string, string}|null  $unsure  first and last day of the one nobody can tell, but for the days above
+     * @param  list<array{string, string}>  $unsure  the same of what nobody can tell, but for the days above
      */
     private function __construct(
         private array $member,
-        private ?array $unsure,
+        private array $unsure,
     ) {}
 
     /**
@@ -47,27 +48,33 @@ final readonly class MemberDays
      */
     public static function of(MemberModel $member, array $permanentTypes, DateTimeImmutable $today): self
     {
-        $last = self::dayBefore(min($today, $member->leftOn() ?? $today));
+        $last = self::dayBefore(min($today, $member->goneBy() ?? $today));
+        $isKnown = $member->knowsWhenTheyLeft();
         $days = [];
-        $unsure = null;
+        $unsure = [];
 
         foreach ($member->memberships as $membership) {
+            $start = $membership->start_date->toDateString();
             $end = self::lastDayInForce($membership);
 
-            if ($end !== null) {
-                $days[] = [$membership->start_date->toDateString(), min($last, $end)];
+            if ($end === null) {
+                continue;
+            }
+
+            if ($isKnown || $end <= $last) {
+                $days[] = [$start, min($last, $end)];
+            } else {
+                $unsure[] = [$start, $last];
             }
         }
 
         if (in_array($member->member_type, $permanentTypes, true)) {
             $sinceJoining = [CalendarDate::of($member->joined_at)->format('Y-m-d'), $last];
 
-            // Without memberships nothing else tells when they left, and what leftOn() answers then is only
-            // the latest it may have been
-            if ($member->status->hasLeft() && $member->left_on === null) {
-                $unsure = $sinceJoining;
-            } else {
+            if ($isKnown) {
                 $days[] = $sinceJoining;
+            } else {
+                $unsure[] = $sinceJoining;
             }
         }
 
@@ -88,7 +95,7 @@ final readonly class MemberDays
     {
         return match (true) {
             array_any($this->member, static fn (array $days): bool => self::overlap($days, $period)) => AssociationMembershipStatus::Member,
-            $this->unsure !== null && self::overlap($this->unsure, $period) => AssociationMembershipStatus::Unknown,
+            array_any($this->unsure, static fn (array $days): bool => self::overlap($days, $period)) => AssociationMembershipStatus::Unknown,
             default => AssociationMembershipStatus::NotMember,
         };
     }

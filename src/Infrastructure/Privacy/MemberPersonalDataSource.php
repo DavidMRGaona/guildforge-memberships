@@ -126,7 +126,7 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
             if ($member->user_id !== null && strtolower($member->user_id) === $subject->userId()) {
                 if ($member->isBlocked()) {
                     // Kept before anything is written, which would move the day of a record that has none
-                    $member->setAttribute('left_on', $member->leftOn()?->format('Y-m-d'));
+                    $member->keepDayOfLeaving();
                 }
 
                 $member->user_id = null;

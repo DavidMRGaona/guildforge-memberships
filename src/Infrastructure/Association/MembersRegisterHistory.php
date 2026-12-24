@@ -30,8 +30,8 @@ use Modules\Memberships\Infrastructure\Services\MembershipSettingsReader;
  */
 final readonly class MembersRegisterHistory implements AssociationMemberHistoryProviderInterface
 {
-    /** What MemberDays and MemberModel::leftOn() need of a record */
-    private const array MEMBER_COLUMNS = ['id', 'user_id', 'member_type', 'status', 'joined_at', 'left_on', 'anonymized_at', 'deleted_at', 'updated_at'];
+    /** What MemberDays needs of a record */
+    private const array MEMBER_COLUMNS = ['id', 'user_id', 'member_type', 'status', 'joined_at', 'left_on', 'left_by', 'anonymized_at', 'deleted_at', 'updated_at'];
 
     private const string MEMBERSHIPS = 'memberships:id,member_id,start_date,end_date,status,expired_at';
 

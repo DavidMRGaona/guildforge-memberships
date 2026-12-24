@@ -9,8 +9,10 @@ use App\Domain\Authorization\Enums\AssociationMembershipStatus;
 use App\Domain\Authorization\ValueObjects\AgeBands;
 use App\Domain\Authorization\ValueObjects\MembershipDay;
 use App\Domain\Authorization\ValueObjects\MembershipPeriod;
+use App\Domain\PersonalData\ValueObjects\PersonalDataSubject;
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +25,7 @@ use Modules\Memberships\Infrastructure\Association\MembersRegisterHistory;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipModel;
 use Modules\Memberships\Infrastructure\Privacy\FormerMemberAnonymizer;
+use Modules\Memberships\Infrastructure\Privacy\MemberPersonalDataSource;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Authorization\AssociationMemberHistoryProviderTestCase;
 
@@ -178,19 +181,159 @@ final class MemberHistoryProviderTest extends AssociationMemberHistoryProviderTe
         $this->assertMovement([1, 0, 1, 0]);
     }
 
-    public function test_the_day_they_left_is_the_same_with_the_memberships_already_read(): void
+    /** The membership in course says nothing of when they left, and the record only that they had by then */
+    #[DataProvider('statusesOfWhoLeft')]
+    public function test_the_membership_in_course_is_unknown_when_the_day_of_leaving_was_not_kept(string $status): void
     {
-        $member = $this->member(['status' => 'inactive']);
+        $member = $this->member(['status' => $status]);
         $this->membership($member, '2025-01-01', '2025-12-31', 'expired');
-        $this->membership($member, '2026-01-01', '2026-03-31', 'expired');
-        $this->membership($member, '2026-04-01', '2026-09-30', 'cancelled');
-        $this->forgetLeavingDay($member, '2026-02-10 10:00:00');
-        $stored = MemberModel::everyRecord()->findOrFail($member->id);
+        $this->membership($member, '2026-01-01', '2026-12-31');
+        // Paid ahead: they had already left when it began
+        $this->membership($member, '2026-06-01', '2027-05-31');
+        $this->forgetLeavingDay($member, '2026-03-10 10:00:00');
 
-        $this->assertSame('2026-03-31', $stored->leftOn()?->format('Y-m-d'));
-        $this->assertSame('2026-03-31', $stored->load('memberships')->leftOn()?->format('Y-m-d'));
-        // Already out when their last membership ended
-        $this->assertDays($member, ['2026-03-30' => true, '2026-03-31' => false]);
+        $this->assertDays($member, [
+            '2025-12-31' => true,
+            '2026-01-01' => null,
+            '2026-03-09' => null,
+            '2026-03-10' => false,
+            '2026-10-01' => false,
+            self::TODAY => false,
+        ]);
+        $this->assertMovement([0, 1, 0, 1], '2025-01-01', '2025-12-31');
+        // A member at the start and not at the close, whatever the days between
+        $this->assertMovement([1, 0, 1, 0]);
+        $this->assertMovement([null, null, null, null], '2026-01-01', '2026-02-28');
+        $this->assertMovement([null, null, null, 0], '2026-02-01', '2026-11-30');
+    }
+
+    public function test_a_membership_ending_the_day_before_the_record_said_they_had_left_counts_whole(): void
+    {
+        $ended = $this->member(['status' => 'inactive']);
+        $this->membership($ended, '2025-03-10', '2026-03-09', 'expired');
+        $this->forgetLeavingDay($ended, '2026-03-10 10:00:00');
+        $inCourse = $this->member(['status' => 'inactive']);
+        $this->membership($inCourse, '2025-03-11', '2026-03-10', 'expired');
+        $this->forgetLeavingDay($inCourse, '2026-03-10 10:00:00');
+
+        $this->assertDays($ended, ['2026-03-09' => true, '2026-03-10' => false]);
+        $this->assertDays($inCourse, ['2026-03-09' => null, '2026-03-10' => false]);
+    }
+
+    /** Deleted while still a member: the deletion is the day they left, whatever their membership had left */
+    public function test_a_record_deleted_before_the_day_was_kept_left_that_day(): void
+    {
+        $member = $this->member();
+        $this->membership($member, '2026-01-01', '2026-12-31');
+        $honorary = $this->member(['member_type' => 'honorary', 'joined_at' => '2025-01-01 10:00:00']);
+
+        foreach ([$member, $honorary] as $deleted) {
+            $deleted->delete();
+            DB::table('memberships_members')->where('id', $deleted->id)->update(['left_on' => null, 'deleted_at' => '2026-04-10 10:00:00']);
+            $this->assertDays($deleted, ['2026-04-09' => true, '2026-04-10' => false, '2026-10-01' => false]);
+        }
+
+        $this->assertMovement([1, 1, 2, 0]);
+    }
+
+    /**
+     * What writes on a record keeps the day leftOn() says, which for these is only the latest it may have been.
+     */
+    #[DataProvider('waysToWriteOnARecord')]
+    public function test_writing_on_a_record_never_turns_what_is_unknown_into_a_figure(Closure $write): void
+    {
+        $regular = $this->member(['status' => 'inactive']);
+        $this->membership($regular, '2025-01-01', '2025-12-31', 'expired');
+        $this->membership($regular, '2026-01-01', '2026-12-31');
+        $honorary = $this->member(['member_type' => 'honorary', 'status' => 'expelled', 'joined_at' => '2025-03-01 10:00:00']);
+        $deleted = $this->member();
+        $this->membership($deleted, '2025-01-01', '2026-12-31');
+        $deleted->delete();
+        $accounts = [];
+
+        foreach ([$regular, $honorary, $deleted] as $member) {
+            $accounts[$member->id] = UserModel::factory()->create()->id;
+            $this->forgetLeavingDay($member, '2026-03-10 10:00:00');
+            DB::table('memberships_members')->where('id', $member->id)->update(['user_id' => $accounts[$member->id]]);
+        }
+
+        DB::table('memberships_members')->where('id', $deleted->id)->update(['deleted_at' => '2026-05-10 10:00:00']);
+        $before = $this->everythingTold($accounts);
+        $this->assertSame([null, null], [$before['2025-01-01'][0], $before[$honorary->id.' 2026-02-01']], 'Something is unknown to begin with');
+
+        foreach ([$regular, $honorary, $deleted] as $member) {
+            $write(MemberModel::everyRecord()->findOrFail($member->id));
+            // The link goes with the data, and the days are asked by account
+            DB::table('memberships_members')->where('id', $member->id)->update(['user_id' => $accounts[$member->id]]);
+        }
+
+        $this->assertSame($before, $this->everythingTold($accounts));
+    }
+
+    /**
+     * @return iterable<string, array{Closure}>
+     */
+    public static function waysToWriteOnARecord(): iterable
+    {
+        yield 'saving it as it is' => [static fn (MemberModel $member) => $member->update(['notes' => 'Algo'])];
+        yield 'saving the day shown as it is' => [static fn (MemberModel $member) => $member->update(['notes' => 'Algo', 'left_on' => $member->leftOn()?->format('Y-m-d')])];
+        yield 'saving it twice' => [static function (MemberModel $member): void {
+            $member->update(['notes' => 'Algo']);
+            MemberModel::everyRecord()->findOrFail($member->id)->update(['notes' => null, 'left_on' => $member->leftOn()?->format('Y-m-d')]);
+        }];
+        yield 'deleting it' => [static fn (MemberModel $member) => $member->trashed() ? null : $member->delete()];
+        yield 'anonymizing it' => [static fn (MemberModel $member) => app(FormerMemberAnonymizer::class)->anonymize($member)];
+        yield 'saving, deleting and anonymizing it' => [static function (MemberModel $member): void {
+            $member->update(['notes' => 'Algo']);
+            $member->trashed() ?: $member->delete();
+            app(FormerMemberAnonymizer::class)->anonymize(MemberModel::everyRecord()->findOrFail($member->id));
+        }];
+        yield 'erasing the data of the account' => [static fn (MemberModel $member) => app(MemberPersonalDataSource::class)->eraseFor(PersonalDataSubject::forAccount((string) $member->user_id))];
+    }
+
+    public function test_restoring_a_deleted_record_that_had_left_keeps_what_is_unknown(): void
+    {
+        $member = $this->permanentWhoLeftSomeDay(joinedOn: '2024-03-01', writtenOn: '2026-06-15');
+        DB::table('memberships_members')->where('id', $member->id)->update(['deleted_at' => '2026-07-01 10:00:00']);
+
+        MemberModel::everyRecord()->findOrFail($member->id)->restore();
+
+        $this->assertDays($member, ['2024-02-29' => false, '2026-05-01' => null, '2026-06-30' => null, '2026-07-01' => false]);
+    }
+
+    public function test_a_day_somebody_gives_makes_it_known(): void
+    {
+        $member = $this->permanentWhoLeftSomeDay(joinedOn: '2024-03-01', writtenOn: '2026-06-15');
+        // Kept as the latest it may have been
+        $member = MemberModel::everyRecord()->findOrFail($member->id);
+        $member->update(['notes' => 'Algo']);
+        $this->assertDays($member, ['2026-05-01' => null]);
+
+        MemberModel::everyRecord()->findOrFail($member->id)->update(['left_on' => '2026-05-01']);
+
+        $this->assertDays($member, ['2026-04-30' => true, '2026-05-01' => false]);
+        $this->assertMovement([1, 0, 1, 0]);
+    }
+
+    /** What the panel allows today to put it right: a blocked record cannot be edited */
+    public function test_coming_back_and_leaving_again_with_the_real_day_makes_it_known(): void
+    {
+        $member = $this->permanentWhoLeftSomeDay(joinedOn: '2024-03-01', writtenOn: '2026-06-15');
+
+        MemberModel::everyRecord()->findOrFail($member->id)->update(['status' => MemberStatus::Active]);
+        $this->assertDays($member, ['2026-05-01' => true, self::TODAY => true]);
+        MemberModel::everyRecord()->findOrFail($member->id)->update(['status' => MemberStatus::Inactive, 'left_on' => '2026-05-01']);
+
+        $this->assertDays($member, ['2026-04-30' => true, '2026-05-01' => false, self::TODAY => false]);
+    }
+
+    public function test_a_membership_counts_from_its_first_day_whenever_they_joined(): void
+    {
+        $member = $this->member(['joined_at' => '2026-03-15 10:00:00']);
+        $this->membership($member, '2026-01-01', '2026-12-31');
+
+        $this->assertDays($member, ['2025-12-31' => false, '2026-01-01' => true, '2026-03-14' => true]);
+        $this->assertMovement([0, 1, 0, 1]);
     }
 
     public function test_a_deleted_record_counts_until_the_day_before_it_was(): void
@@ -545,6 +688,33 @@ final class MemberHistoryProviderTest extends AssociationMemberHistoryProviderTe
     public static function unreadableTables(): array
     {
         return ['the records' => ['memberships_members'], 'their memberships' => ['memberships_memberships']];
+    }
+
+    /**
+     * @param  array<string, string>  $accounts  record => account
+     * @return array<string, mixed> the figures of some periods, and whether each one was a member some days
+     */
+    private function everythingTold(array $accounts): array
+    {
+        $history = $this->associationMemberHistoryProvider();
+        $told = [];
+
+        foreach (['2025-01-01' => '2026-02-28', '2025-02-01' => '2025-12-31', '2026-01-01' => '2026-11-30', '2026-06-01' => '2026-11-30'] as $first => $last) {
+            $movement = $history->movement($this->period($first, $last), null);
+            $told[$first] = [$movement->opening, $movement->joined, $movement->left, $movement->closing];
+        }
+
+        foreach (['2025-06-01', '2026-02-01', '2026-03-09', '2026-03-10', '2026-05-09', '2026-05-10', '2026-10-01', self::TODAY] as $day) {
+            foreach ($history->membersOn(MembershipDay::fromString($day), array_values($accounts))->statuses as $account => $status) {
+                $told[array_search($account, $accounts, true).' '.$day] = match ($status) {
+                    AssociationMembershipStatus::Member => true,
+                    AssociationMembershipStatus::NotMember => false,
+                    AssociationMembershipStatus::Unknown => null,
+                };
+            }
+        }
+
+        return $told;
     }
 
     /**
