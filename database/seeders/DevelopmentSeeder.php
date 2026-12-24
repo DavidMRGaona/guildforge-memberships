@@ -20,6 +20,7 @@ use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\FeeStructureM
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipFeeModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipModel;
+use Modules\Memberships\Infrastructure\Services\CalendarDate;
 use Modules\Memberships\Infrastructure\Services\MemberRoleSynchronizer;
 
 final class DevelopmentSeeder extends Seeder
@@ -59,7 +60,7 @@ final class DevelopmentSeeder extends Seeder
                 [
                     'amount' => $amount,
                     'currency' => 'EUR',
-                    'valid_from' => now()->startOfYear()->toDateString(),
+                    'valid_from' => $this->today()->startOfYear()->toDateString(),
                     'description' => $description,
                     'is_default' => true,
                 ],
@@ -79,19 +80,19 @@ final class DevelopmentSeeder extends Seeder
      */
     private function seedMembers(array $people): void
     {
-        $yearStart = now()->startOfYear();
-        $yearEnd = now()->endOfYear();
+        $yearStart = $this->today()->startOfYear();
+        $yearEnd = $this->today()->endOfYear();
 
         $john = $this->member($people['john'], MemberType::Regular, 'Cuenta de ejemplo con la cuota al día.');
         $this->membership($john, MembershipPeriodType::CalendarYear, $yearStart->copy()->subYear(), $yearEnd->copy()->subYear(), MembershipStatus::Expired);
         $this->fee($this->membership($john, MembershipPeriodType::CalendarYear, $yearStart, $yearEnd, MembershipStatus::Active), 60, $yearStart->copy()->addDays(30), paid: true);
 
         $jane = $this->member($people['jane'], MemberType::Student, 'Su membresía caduca pronto.');
-        $janeEnd = now()->addDays(15)->startOfDay();
+        $janeEnd = $this->today()->addDays(15);
         $this->fee($this->membership($jane, MembershipPeriodType::Rolling, $janeEnd->copy()->subYear()->addDay(), $janeEnd, MembershipStatus::Active), 30, $janeEnd->copy()->subYear()->addDays(30), paid: true);
 
         $richard = $this->member($people['richard'], MemberType::Senior, 'Tiene una cuota pendiente de pago.');
-        $this->fee($this->membership($richard, MembershipPeriodType::CalendarYear, $yearStart, $yearEnd, MembershipStatus::Active), 30, now()->subDays(25)->startOfDay(), paid: false);
+        $this->fee($this->membership($richard, MembershipPeriodType::CalendarYear, $yearStart, $yearEnd, MembershipStatus::Active), 30, $this->today()->subDays(25), paid: false);
 
         $mary = $this->member($people['mary'], MemberType::Honorary, 'Socia honoraria: permanente, sin cuota.');
         $this->membership($mary, MembershipPeriodType::CalendarYear, $yearStart, $yearEnd, MembershipStatus::Active);
@@ -103,6 +104,12 @@ final class DevelopmentSeeder extends Seeder
         }
     }
 
+    /** Midnight of the site's current day, the one that decides which memberships are in force. */
+    private function today(): Carbon
+    {
+        return Carbon::instance(CalendarDate::today());
+    }
+
     private function member(UserModel $user, MemberType $type, string $notes): MemberModel
     {
         [$firstName, $lastName] = explode(' ', $user->name, 2);
@@ -110,7 +117,7 @@ final class DevelopmentSeeder extends Seeder
         // The number is given here: the core's seeders silence the model event that gives it
         return MemberModel::everyRecord()->firstOrCreate(
             ['email' => $user->email],
-            static fn (): array => [
+            fn (): array => [
                 'member_number' => app(MemberNumberGeneratorInterface::class)->generate()->value,
                 'first_name' => $firstName,
                 'last_name' => $lastName,
@@ -118,7 +125,7 @@ final class DevelopmentSeeder extends Seeder
                 'status' => MemberStatus::Active->value,
                 'user_id' => $user->id,
                 'notes' => $notes,
-                'joined_at' => now()->subYears(2)->startOfDay(),
+                'joined_at' => $this->today()->subYears(2),
             ],
         );
     }
