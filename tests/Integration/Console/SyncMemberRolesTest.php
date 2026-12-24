@@ -9,11 +9,13 @@ use App\Application\Authorization\Services\AuthorizationServiceInterface;
 use App\Application\Services\SettingsServiceInterface;
 use App\Infrastructure\Persistence\Eloquent\Models\RoleModel;
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Str;
 use Modules\Memberships\Console\Commands\SyncMemberRoles;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipModel;
+use Modules\Memberships\Infrastructure\Services\CalendarDate;
 use Modules\Memberships\Infrastructure\Services\MemberRoleSynchronizer;
 use Tests\Support\Modules\ModuleTestCase;
 
@@ -196,6 +198,12 @@ final class SyncMemberRolesTest extends ModuleTestCase
         $this->assertTrue($this->authorization()->hasRole($user, 'member'));
     }
 
+    /** The day it is where the site is: around midnight it is not the one now() has, in UTC */
+    private function today(): CarbonImmutable
+    {
+        return CarbonImmutable::instance(CalendarDate::today());
+    }
+
     /**
      * @param  array<string, mixed>  $options
      * @return array{int, string}
@@ -255,8 +263,8 @@ final class SyncMemberRolesTest extends ModuleTestCase
             'id' => (string) Str::uuid(),
             'member_id' => $member->id,
             'period_type' => 'calendar_year',
-            'start_date' => now()->startOfYear(),
-            'end_date' => now()->endOfYear(),
+            'start_date' => $this->today()->startOfYear(),
+            'end_date' => $this->today()->endOfYear(),
             'status' => $status,
         ]);
     }
