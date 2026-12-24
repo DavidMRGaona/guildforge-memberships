@@ -146,6 +146,10 @@ final class ChangesDuringProcessExpiredTest extends ModuleTestCase
 
     public function test_each_record_is_read_with_its_row_locked(): void
     {
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Only PostgreSQL locks rows: SQLite has none, and the query does not ask for it.');
+        }
+
         $this->createFee($this->createPeriod($this->numberedMember()), paidAt: null);
         $this->createPeriod($this->numberedMember(), '2026-01-01', '2026-12-31');
         DB::enableQueryLog();

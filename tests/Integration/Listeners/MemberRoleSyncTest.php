@@ -9,6 +9,7 @@ use App\Application\Authorization\Services\AuthorizationServiceInterface;
 use App\Application\Services\SettingsServiceInterface;
 use App\Infrastructure\Persistence\Eloquent\Models\RoleModel;
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
@@ -21,6 +22,7 @@ use Modules\Memberships\Domain\Repositories\MembershipRepositoryInterface;
 use Modules\Memberships\Domain\ValueObjects\MembershipId;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipModel;
+use Modules\Memberships\Infrastructure\Services\CalendarDate;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Modules\ModuleTestCase;
 
@@ -125,7 +127,7 @@ final class MemberRoleSyncTest extends ModuleTestCase
         $this->membership('active');
         $this->assertTrue($this->authorization()->hasRole($this->user, 'socio'));
 
-        $this->travelTo(now()->addYear()->startOfYear()->addDay());
+        $this->travelTo($this->today()->addYear()->startOfYear()->addDay());
         $this->assertSame(0, $this->app->make(Kernel::class)->call('memberships:process-expired'));
 
         $this->assertFalse($this->authorization()->hasRole($this->user, 'socio'));
@@ -135,7 +137,7 @@ final class MemberRoleSyncTest extends ModuleTestCase
     public function test_expiry_by_the_command_is_dispatched_once(): void
     {
         Event::fake([MembershipExpired::class]);
-        $this->membership('active', now()->subYear()->startOfYear(), now()->subYear()->endOfYear());
+        $this->membership('active', $this->today()->subYear()->startOfYear(), $this->today()->subYear()->endOfYear());
 
         $this->assertSame(0, $this->app->make(Kernel::class)->call('memberships:process-expired'));
 
@@ -155,8 +157,8 @@ final class MemberRoleSyncTest extends ModuleTestCase
 
     public function test_the_role_is_kept_while_another_membership_is_active(): void
     {
-        $this->membership('active', now()->startOfYear(), now()->endOfYear());
-        $expiring = $this->membership('active', now()->subYear()->startOfYear(), now()->subYear()->endOfYear());
+        $this->membership('active', $this->today()->startOfYear(), $this->today()->endOfYear());
+        $expiring = $this->membership('active', $this->today()->subYear()->startOfYear(), $this->today()->subYear()->endOfYear());
 
         $expiring->update(['status' => 'expired']);
 
@@ -425,8 +427,8 @@ final class MemberRoleSyncTest extends ModuleTestCase
             'id' => (string) Str::uuid(),
             'member_id' => $other->id,
             'period_type' => 'calendar_year',
-            'start_date' => now()->startOfYear(),
-            'end_date' => now()->endOfYear(),
+            'start_date' => $this->today()->startOfYear(),
+            'end_date' => $this->today()->endOfYear(),
             'status' => 'active',
         ]);
 
@@ -443,8 +445,8 @@ final class MemberRoleSyncTest extends ModuleTestCase
             'id' => (string) Str::uuid(),
             'member_id' => $suspended->id,
             'period_type' => 'calendar_year',
-            'start_date' => now()->startOfYear(),
-            'end_date' => now()->endOfYear(),
+            'start_date' => $this->today()->startOfYear(),
+            'end_date' => $this->today()->endOfYear(),
             'status' => 'active',
         ]);
 
@@ -534,8 +536,8 @@ final class MemberRoleSyncTest extends ModuleTestCase
 
     public function test_moving_a_membership_keeps_the_role_of_a_member_with_another_active_one(): void
     {
-        $this->membership('active', now()->startOfYear(), now()->endOfYear());
-        $moved = $this->membership('active', now()->subMonth(), now()->addMonth());
+        $this->membership('active', $this->today()->startOfYear(), $this->today()->endOfYear());
+        $moved = $this->membership('active', $this->today()->subMonth(), $this->today()->addMonth());
         $otherUser = UserModel::factory()->create();
         $otherMember = $this->linkedMember($otherUser);
 
@@ -543,6 +545,12 @@ final class MemberRoleSyncTest extends ModuleTestCase
 
         $this->assertTrue($this->authorization()->hasRole($this->user, 'socio'));
         $this->assertTrue($this->authorization()->hasRole($otherUser, 'socio'));
+    }
+
+    /** The day it is where the site is: around midnight it is not the one now() has, in UTC */
+    private function today(): CarbonImmutable
+    {
+        return CarbonImmutable::instance(CalendarDate::today());
     }
 
     private function linkedMember(UserModel $user, string $type = 'regular'): MemberModel
@@ -567,8 +575,8 @@ final class MemberRoleSyncTest extends ModuleTestCase
             'id' => (string) Str::uuid(),
             'member_id' => $this->member->id,
             'period_type' => 'calendar_year',
-            'start_date' => $start ?? now()->startOfYear(),
-            'end_date' => $end ?? now()->endOfYear(),
+            'start_date' => $start ?? $this->today()->startOfYear(),
+            'end_date' => $end ?? $this->today()->endOfYear(),
             'status' => $status,
         ]);
     }
