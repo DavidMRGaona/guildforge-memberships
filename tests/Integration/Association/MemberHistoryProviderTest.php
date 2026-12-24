@@ -793,8 +793,8 @@ final class MemberHistoryProviderTest extends AssociationMemberHistoryProviderTe
         }
 
         foreach (['2025-06-01', '2026-02-01', '2026-03-09', '2026-03-10', '2026-05-09', '2026-05-10', '2026-10-01', self::TODAY] as $day) {
-            foreach ($history->membersOn(MembershipDay::fromString($day), array_values($accounts))->statuses as $account => $status) {
-                $told[array_search($account, $accounts, true).' '.$day] = match ($status) {
+            foreach ($accounts as $record => $account) {
+                $told[$record.' '.$day] = match ($history->membersOn(MembershipDay::fromString($day), [$account])->statuses[$account]) {
                     AssociationMembershipStatus::Member => true,
                     AssociationMembershipStatus::NotMember => false,
                     AssociationMembershipStatus::Unknown => null,
