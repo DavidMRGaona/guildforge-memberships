@@ -14,6 +14,7 @@ use App\Domain\Authorization\ValueObjects\MembershipDay;
 use App\Domain\Authorization\ValueObjects\MembershipPeriod;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Modules\Memberships\Domain\Enums\MemberStatus;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Services\CalendarDate;
 use Modules\Memberships\Infrastructure\Services\MembershipSettingsReader;
@@ -42,23 +43,30 @@ final readonly class MembersRegisterHistory implements AssociationMemberHistoryP
     /**
      * An account linked to several records was a member when any of them says so, and it is unknown when
      * none does and one cannot tell.
+     *
+     * Somebody suspended is unknown today, whatever their memberships: they still belong to the association,
+     * and the core deactivates the accounts nobody uses of whoever is not a member. The figures do not see
+     * it: they leave them out today, as today's count does.
      */
     public function membersOn(MembershipDay $day, array $accountIds): ProvidedAccountMembershipsDTO
     {
         $today = CalendarDate::today();
         $permanentTypes = $this->settings->permanentMemberTypes();
+        $isToday = $day->value === $today->format('Y-m-d');
         $statuses = array_fill_keys($accountIds, AssociationMembershipStatus::NotMember);
 
         foreach ($this->records(static fn (Builder $query): Builder => $query->whereIn('user_id', $accountIds)) as $member) {
             $account = strtolower((string) $member->user_id);
-            $status = MemberDays::of($member, $permanentTypes, $today)->statusOn($day);
+            $status = $isToday && $member->status === MemberStatus::Suspended && ! $member->isBlocked()
+                ? AssociationMembershipStatus::Unknown
+                : MemberDays::of($member, $permanentTypes, $today)->statusOn($day);
 
             if ($status === AssociationMembershipStatus::Member || $statuses[$account] === AssociationMembershipStatus::NotMember) {
                 $statuses[$account] = $status;
             }
         }
 
-        return new ProvidedAccountMembershipsDTO($statuses, approximate: $day->value !== $today->format('Y-m-d'));
+        return new ProvidedAccountMembershipsDTO($statuses, approximate: ! $isToday);
     }
 
     public function movement(MembershipPeriod $period, ?AgeBands $bands): ProvidedMemberMovementDTO

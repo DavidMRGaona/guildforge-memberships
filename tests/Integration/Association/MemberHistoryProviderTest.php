@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Modules\Memberships\Tests\Integration\Association;
 
 use App\Application\Authorization\Contracts\AssociationMemberHistoryProviderInterface;
+use App\Application\Authorization\Services\AssociationMemberHistoryInterface;
+use App\Domain\Authorization\Enums\AssociationMemberCountSource;
 use App\Domain\Authorization\Enums\AssociationMembershipStatus;
 use App\Domain\Authorization\ValueObjects\AgeBands;
 use App\Domain\Authorization\ValueObjects\MembershipDay;
@@ -383,8 +385,94 @@ final class MemberHistoryProviderTest extends AssociationMemberHistoryProviderTe
         $this->assertMovement([2, 0, 2, 0], '2026-01-01', self::TODAY);
 
         foreach ([$member, $honorary] as $suspended) {
-            $this->assertDays($suspended, ['2025-06-01' => true, '2026-12-21' => true, self::TODAY => false]);
+            $this->assertDays($suspended, ['2025-06-01' => true, '2026-12-21' => true, self::TODAY => null]);
         }
+    }
+
+    /** They still belong to the association, so nobody may take the answer of today for a no */
+    public function test_an_account_of_a_suspended_member_is_unknown_today_whatever_their_memberships(): void
+    {
+        $without = $this->member(['status' => 'suspended']);
+        $ended = $this->member(['status' => 'suspended']);
+        $this->membership($ended, '2025-01-01', '2025-12-31', 'expired');
+
+        // Past days are told by their memberships alone
+        $this->assertDays($without, ['2026-12-21' => false, self::TODAY => null]);
+        $this->assertDays($ended, ['2025-12-31' => true, '2026-12-21' => false, self::TODAY => null]);
+    }
+
+    public function test_a_suspended_member_leaves_every_figure_known_and_is_not_counted_today(): void
+    {
+        $this->membership($this->member(['status' => 'suspended', 'birth_date' => '1990-01-01']), '2026-01-01', '2026-12-31');
+        $this->membership($this->member(['birth_date' => '1990-01-01']), '2026-01-01', '2026-12-31');
+
+        $this->assertMovement([0, 2, 1, 1], '2026-01-01', self::TODAY);
+        $this->assertAges([0, 1], 0, self::TODAY);
+        $this->assertSame(1, $this->app->make(MembersRegisterCount::class)->currentCount());
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    #[DataProvider('whoeverIsNoMemberToday')]
+    public function test_only_a_suspended_member_who_still_belongs_is_unknown_today(array $attributes, bool $isDeleted): void
+    {
+        $member = $this->member($attributes);
+        $this->membership($member, '2025-01-01', '2025-12-31', 'expired');
+
+        if ($isDeleted) {
+            $member->delete();
+        }
+
+        $this->assertDays($member, [self::TODAY => false]);
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, bool}>
+     */
+    public static function whoeverIsNoMemberToday(): array
+    {
+        return [
+            'active without a membership in force' => [['status' => 'active'], false],
+            'who left' => [['status' => 'inactive'], false],
+            'expelled' => [['status' => 'expelled'], false],
+            'suspended and deleted' => [['status' => 'suspended'], true],
+            'suspended and anonymized' => [['status' => 'suspended', 'anonymized_at' => '2026-12-01 10:00:00', 'left_on' => '2026-12-01'], false],
+        ];
+    }
+
+    public function test_an_account_with_a_suspended_record_is_a_member_today_when_another_says_so(): void
+    {
+        $member = UserModel::factory()->create()->id;
+        $this->member(['user_id' => $member, 'status' => 'suspended']);
+        $this->membership($this->member(['user_id' => $member]), '2026-01-01', '2026-12-31');
+        $unknown = UserModel::factory()->create()->id;
+        $this->member(['user_id' => $unknown, 'status' => 'inactive']);
+        $this->member(['user_id' => $unknown, 'status' => 'suspended']);
+        $this->member(['user_id' => $unknown]);
+
+        $this->assertAccount($member, [self::TODAY => true]);
+        $this->assertAccount($unknown, [self::TODAY => null]);
+    }
+
+    /** What the core reads before deactivating an account nobody uses */
+    public function test_the_core_is_told_that_a_suspended_member_is_unknown_today(): void
+    {
+        $accounts = [];
+
+        foreach (['suspended', 'inactive', 'active'] as $status) {
+            $accounts[$status] = UserModel::factory()->create()->id;
+            $this->member(['user_id' => $accounts[$status], 'status' => $status]);
+        }
+
+        $answer = $this->app->make(AssociationMemberHistoryInterface::class)->membersOn(MembershipDay::fromString(self::TODAY), array_values($accounts));
+
+        $this->assertSame(AssociationMemberCountSource::Register, $answer->source);
+        $this->assertSame(
+            [AssociationMembershipStatus::Unknown, AssociationMembershipStatus::NotMember, AssociationMembershipStatus::NotMember],
+            array_map($answer->statusOf(...), array_values($accounts)),
+        );
+        $this->assertFalse($answer->approximate);
     }
 
     // Permanent types
