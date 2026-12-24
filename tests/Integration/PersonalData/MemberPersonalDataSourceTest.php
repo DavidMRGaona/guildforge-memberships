@@ -99,7 +99,7 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
         $this->assertEquals([...$before, 'user_id' => null, 'email_is_shared' => true], $this->contentOf($member));
         $this->assertFalse($this->stored($member)->isBlocked());
         $this->assertSame(PersonalDataErasureOutcome::RetainedByLaw, $erasure->outcome);
-        $this->assertSame($this->today()->addYears(6)->year, $erasure->retainedUntil?->year);
+        $this->assertSame($this->keptUntil($this->today()), $erasure->retainedUntil?->toDateString());
         $this->assertStringContainsString('sigues figurando como socio', (string) $erasure->retentionReason);
         $this->assertStringContainsString('tienes que pedirlo a la asociación', (string) $erasure->retentionReason);
     }
@@ -152,9 +152,10 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
 
     public function test_the_period_counts_from_the_day_they_left(): void
     {
-        [$user] = $this->accountAndRecord(['status' => 'expelled', 'left_on' => $this->today()->subYears(2)->toDateString()]);
+        $leftOn = $this->today()->subYears(2);
+        [$user] = $this->accountAndRecord(['status' => 'expelled', 'left_on' => $leftOn->toDateString()]);
 
-        $this->assertSame($this->today()->addYears(4)->toDateString(), $this->erase($this->subjectOf($user))->retainedUntil?->toDateString());
+        $this->assertSame($this->keptUntil($leftOn), $this->erase($this->subjectOf($user))->retainedUntil?->toDateString());
     }
 
     public function test_a_record_past_its_period_is_anonymized_at_once(): void
@@ -218,7 +219,7 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
         $export = fn (): array => [($told = $this->personalDataSource()->exportFor($this->subjectOf($user)))->data['members'][0]['kept_until'], $told->data['members'][0]['kept_without_end'], $told->records[0]->fields['Ficha bloqueada']];
 
         [$until, $endless, $note] = $export();
-        $this->assertSame([$this->today()->addYears(6)->toDateString(), false], [$until, $endless]);
+        $this->assertSame([$this->keptUntil($this->today()), false], [$until, $endless]);
         $this->assertStringNotContainsString('sin fecha de fin', $note);
 
         $this->switchPeriodOff();
@@ -242,21 +243,23 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
     public function test_the_site_chooses_the_period(): void
     {
         $this->app->instance(RetentionPolicyInterface::class, FakeRetentionPolicy::defaults()->with(RetentionPeriodKey::FormerMembers, 10));
-        [$user] = $this->accountAndRecord(['status' => 'inactive', 'left_on' => $this->today()->subYears(7)->toDateString()]);
+        $leftOn = $this->today()->subYears(7);
+        [$user] = $this->accountAndRecord(['status' => 'inactive', 'left_on' => $leftOn->toDateString()]);
 
-        $this->assertSame($this->today()->addYears(3)->toDateString(), $this->erase($this->subjectOf($user))->retainedUntil?->toDateString());
+        $this->assertSame($this->keptUntil($leftOn, 10), $this->erase($this->subjectOf($user))->retainedUntil?->toDateString());
     }
 
     /** Erasing writes the record, which must not begin its period again */
     public function test_one_who_left_before_the_day_was_kept_keeps_counting_from_then(): void
     {
+        $leftOn = $this->today()->subYears(2);
         [$user, $member] = $this->accountAndRecord(['status' => 'inactive']);
-        $this->forgetLeavingDay($member, $this->today()->subYears(2)->format('Y-m-d 10:00:00'));
+        $this->forgetLeavingDay($member, $leftOn->format('Y-m-d 10:00:00'));
 
         $first = $this->erase($this->subjectOf($user));
 
-        $this->assertSame($this->today()->addYears(4)->toDateString(), $first->retainedUntil?->toDateString());
-        $this->assertSame($this->today()->subYears(2)->toDateString(), $this->stored($member)->left_on?->toDateString());
+        $this->assertSame($this->keptUntil($leftOn), $first->retainedUntil?->toDateString());
+        $this->assertSame($leftOn->toDateString(), $this->stored($member)->left_on?->toDateString());
         $this->assertNull($this->stored($member)->user_id);
     }
 
@@ -291,6 +294,9 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
         $endingToday = UserModel::factory()->create();
         $member = $this->memberWith(['status' => 'inactive', 'left_on' => '2010-01-01', 'email' => 'otra@example.test', 'user_id' => $endingToday->id]);
         $this->periodOf($member, '2026-01-01', CarbonImmutable::parse($tomorrow)->subDay()->toDateString());
+        $endedYesterday = UserModel::factory()->create();
+        $member = $this->memberWith(['status' => 'inactive', 'left_on' => '2010-01-01', 'email' => 'ayer@example.test', 'user_id' => $endedYesterday->id]);
+        $this->periodOf($member, '2026-01-01', CarbonImmutable::parse($tomorrow)->subDays(2)->toDateString());
         $this->memberWith(['email' => 'familia@example.test']);
         $this->memberWith(['email' => 'familia@example.test']);
 
@@ -299,6 +305,8 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
             $this->assertSame($day, $this->erase($this->subjectOf($user))->retainedUntil?->toDateString());
         }
 
+        // Only the export tells: erasing empties the record at once, whether its period ended in 2016 or ends today
+        $this->assertSame('2016-01-01', $this->personalDataSource()->exportFor($this->subjectOf($endedYesterday))->data['members'][0]['kept_until'], 'A membership that ended yesterday puts nothing off');
         $this->assertSame($inAMonth, $this->erase(PersonalDataSubject::forEmail('familia@example.test'))->retainedUntil?->toDateString());
     }
 
@@ -312,6 +320,32 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
             'summer, 00:30' => ['2027-07-14T22:30:00Z', '2033-07-15', '2027-07-16', '2027-08-15'],
             'summer, 01:30' => ['2027-07-14T23:30:00Z', '2033-07-15', '2027-07-16', '2027-08-15'],
             'new year, 00:30' => ['2026-12-31T23:30:00Z', '2033-01-01', '2027-01-02', '2027-02-01'],
+        ];
+    }
+
+    /**
+     * Written by hand, like the nights above: the years count from the day they left, never from today.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    #[DataProvider('recordsOnTheLeapDay')]
+    public function test_the_period_never_goes_past_the_end_of_february_on_the_leap_day(array $attributes, string $until): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2028-02-29T12:00:00Z'));
+        [$user] = $this->accountAndRecord($attributes);
+
+        $this->assertSame($until, $this->personalDataSource()->exportFor($this->subjectOf($user))->data['members'][0]['kept_until']);
+        $this->assertSame($until, $this->erase($this->subjectOf($user))->retainedUntil?->toDateString());
+    }
+
+    /** @return array<string, array{array<string, mixed>, string}> the record, and the day six years after they left */
+    public static function recordsOnTheLeapDay(): array
+    {
+        return [
+            'leaving today' => [['status' => 'inactive'], '2034-02-28'],
+            'left on the leap day before' => [['status' => 'inactive', 'left_on' => '2024-02-29'], '2030-02-28'],
+            'left on the last day of February' => [['status' => 'inactive', 'left_on' => '2026-02-28'], '2032-02-28'],
+            'left on the first day of March' => [['status' => 'inactive', 'left_on' => '2026-03-01'], '2032-03-01'],
         ];
     }
 
@@ -397,16 +431,17 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
     /** Once the account has lost its record, asking again looks by the address and may find somebody else's */
     public function test_asking_again_writes_nothing_on_a_record_with_no_account_to_lose(): void
     {
+        $leftOn = $this->today()->subYears(2);
         [$user] = $this->accountAndRecord(['email' => 'otra@example.test']);
         $other = $this->memberWith(['email' => 'cuenta@example.test', 'status' => 'inactive']);
-        $this->forgetLeavingDay($other, $this->today()->subYears(2)->format('Y-m-d 10:00:00'));
+        $this->forgetLeavingDay($other, $leftOn->format('Y-m-d 10:00:00'));
         $before = $this->stored($other)->getAttributes();
 
         $this->erase($this->subjectOf($user));
         $again = $this->erase($this->subjectOf($user));
 
         $this->assertSame($before, $this->stored($other)->getAttributes());
-        $this->assertSame($this->today()->addYears(4)->toDateString(), $again->retainedUntil?->toDateString());
+        $this->assertSame($this->keptUntil($leftOn), $again->retainedUntil?->toDateString());
     }
 
     /** Only once it is done: the erasure also runs for a preview that is rolled back */
@@ -453,14 +488,14 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
         $this->assertSame('Ficha de socio '.$member->member_number, $export->records[0]->title);
         $this->assertSame('Inactivo', $fields['Estado']);
         $this->assertSame('Prefiere el teléfono', $fields['Notas']);
-        $this->assertStringContainsString($this->today()->addYears(6)->format('d/m/Y'), $fields['Ficha bloqueada']);
+        $this->assertStringContainsString(CarbonImmutable::parse($this->keptUntil($this->today()))->format('d/m/Y'), $fields['Ficha bloqueada']);
         $this->assertSame('Lucía paga en mano', $export->records[1]->fields['Notas']);
         $this->assertSame('30,00 EUR', $export->records[2]->fields['Importe']);
         $this->assertSame('Efectivo', $export->records[2]->fields['Método de pago']);
         $data = $export->data['members'][0];
         $this->assertTrue($data['blocked']);
         $this->assertStringContainsString('ya no eres socio', $data['blocked_reason']);
-        $this->assertSame($this->today()->addYears(6)->toDateString(), $data['kept_until']);
+        $this->assertSame($this->keptUntil($this->today()), $data['kept_until']);
         $json = (string) json_encode($export->data);
         $this->assertStringNotContainsString('NOTIFIED', $json);
         $this->assertStringNotContainsString($member->id, $json);
@@ -497,6 +532,12 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
     private function today(): CarbonImmutable
     {
         return CarbonImmutable::instance(CalendarDate::today());
+    }
+
+    /** Counted from the day they left, as the module does: adding to today the years left may give another day */
+    private function keptUntil(CarbonImmutable $leftOn, int $years = 6): string
+    {
+        return $leftOn->addYearsNoOverflow($years)->toDateString();
     }
 
     private function switchPeriodOff(): void
