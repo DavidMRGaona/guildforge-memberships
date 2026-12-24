@@ -207,15 +207,22 @@ final class MemberModel extends Model
     /**
      * The first day they were surely no longer a member; null while it is not blocked. The one they left when
      * it is known (knowsWhenTheyLeft()) and, when it is not, the one the record already said so.
+     *
+     * Deleting the record of a member is how they left: nothing later counts. Before left_by was kept, writing
+     * on one of those filled left_on with the end of their last membership.
      */
     public function goneBy(): ?DateTimeImmutable
     {
-        return match (true) {
-            ! $this->isBlocked() => null,
-            $this->left_by !== null => CalendarDate::parse($this->left_by->toDateString()),
-            $this->left_on !== null => CalendarDate::parse($this->left_on->toDateString()),
-            default => $this->dayLastWritten(),
-        };
+        if (! $this->isBlocked()) {
+            return null;
+        }
+
+        $kept = $this->left_by ?? $this->left_on;
+        $day = $kept !== null ? CalendarDate::parse($kept->toDateString()) : $this->dayLastWritten();
+
+        return $this->deleted_at !== null && ! $this->status->hasLeft()
+            ? min($day, CalendarDate::of($this->deleted_at))
+            : $day;
     }
 
     /**

@@ -21,9 +21,11 @@ use Modules\Memberships\Infrastructure\Services\CalendarDate;
  *
  * Past days come from its memberships and, for a permanent type, from the day it joined, up to the day
  * before it left. When nobody kept that day, only a membership that was over by the time the record said
- * they had left tells until when: the days of the one in course, and of a permanent type, are unknown. Never from its status today, which keeps no history: who is suspended still belongs to
- * the association, so they count on past days. Today follows the rule of today's count instead
- * (MembersRegisterCount), so both always say the same.
+ * they had left tells until when: the days of the one in course, and of a permanent type, are unknown.
+ *
+ * Never from its status today, which keeps no history: who is suspended still belongs to the association,
+ * so they count on past days. Today follows the rule of today's count instead (MembersRegisterCount), so
+ * both always say the same.
  *
  * A membership counts by its own status:
  * - active, or expired: from its first day to its last. One expired by hand before its end, until the

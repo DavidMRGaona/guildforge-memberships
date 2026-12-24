@@ -238,6 +238,45 @@ final class MemberHistoryProviderTest extends AssociationMemberHistoryProviderTe
         $this->assertMovement([1, 1, 2, 0]);
     }
 
+    /** Before left_by, writing on one of those filled left_on with the latest day it may have been */
+    #[DataProvider('statusesOfAMember')]
+    public function test_a_record_deleted_while_a_member_left_that_day_whatever_later_one_was_kept(string $status): void
+    {
+        $member = $this->member(['status' => $status]);
+        $this->membership($member, '2026-01-01', '2026-10-31', 'expired');
+        $member->delete();
+        DB::table('memberships_members')->where('id', $member->id)->update(['left_on' => '2026-10-31', 'deleted_at' => '2026-04-10 10:00:00']);
+
+        $this->assertDays($member, ['2026-04-09' => true, '2026-04-10' => false, '2026-10-01' => false]);
+        $this->assertMovement([0, 1, 1, 0]);
+
+        // The retention period still counts from the day that was kept
+        $stored = MemberModel::everyRecord()->findOrFail($member->id);
+        $this->assertSame(['2026-10-31', '2026-10-31'], [$stored->leftOn()?->format('Y-m-d'), $stored->retentionCountsFrom()?->format('Y-m-d')]);
+
+        $this->app->make(FormerMemberAnonymizer::class)->anonymize($stored);
+        $this->assertDays(MemberModel::everyRecord()->findOrFail($member->id), ['2026-04-09' => true, '2026-04-10' => false]);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function statusesOfAMember(): array
+    {
+        return ['active' => ['active'], 'suspended' => ['suspended']];
+    }
+
+    /** Whoever had left before is another matter: the day kept is the one they left */
+    public function test_a_record_deleted_after_leaving_left_the_day_that_was_kept(): void
+    {
+        $member = $this->member(['status' => 'inactive', 'left_on' => '2026-03-01']);
+        $this->membership($member, '2026-01-01', '2026-12-31');
+        $member->delete();
+        DB::table('memberships_members')->where('id', $member->id)->update(['deleted_at' => '2026-04-10 10:00:00']);
+
+        $this->assertDays($member, ['2026-02-28' => true, '2026-03-01' => false, '2026-04-09' => false]);
+    }
+
     /**
      * What writes on a record keeps the day leftOn() says, which for these is only the latest it may have been.
      */
@@ -321,10 +360,18 @@ final class MemberHistoryProviderTest extends AssociationMemberHistoryProviderTe
     public function test_coming_back_and_leaving_again_with_the_real_day_makes_it_known(): void
     {
         $member = $this->permanentWhoLeftSomeDay(joinedOn: '2024-03-01', writtenOn: '2026-06-15');
+        // So left_by says that nobody kept the day
+        MemberModel::everyRecord()->findOrFail($member->id)->update(['notes' => 'Algo']);
+        $this->assertSame('2026-06-15', $this->goneByKept($member));
 
         MemberModel::everyRecord()->findOrFail($member->id)->update(['status' => MemberStatus::Active]);
+        $this->assertNull($this->goneByKept($member));
         $this->assertDays($member, ['2026-05-01' => true, self::TODAY => true]);
+
+        // Leaving now clears it by itself, wherever one came from
+        DB::table('memberships_members')->where('id', $member->id)->update(['left_by' => '2026-06-15']);
         MemberModel::everyRecord()->findOrFail($member->id)->update(['status' => MemberStatus::Inactive, 'left_on' => '2026-05-01']);
+        $this->assertNull($this->goneByKept($member));
 
         $this->assertDays($member, ['2026-04-30' => true, '2026-05-01' => false, self::TODAY => false]);
     }
@@ -881,6 +928,11 @@ final class MemberHistoryProviderTest extends AssociationMemberHistoryProviderTe
     private function period(string $first, string $last): MembershipPeriod
     {
         return new MembershipPeriod(MembershipDay::fromString($first), MembershipDay::fromString($last));
+    }
+
+    private function goneByKept(MemberModel $member): ?string
+    {
+        return MemberModel::everyRecord()->findOrFail($member->id)->left_by?->toDateString();
     }
 
     private function permanentWhoLeftSomeDay(string $joinedOn, string $writtenOn, ?string $account = null): MemberModel
