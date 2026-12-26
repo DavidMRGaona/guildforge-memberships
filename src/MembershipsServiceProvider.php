@@ -6,6 +6,7 @@ namespace Modules\Memberships;
 
 use App\Application\Activity\Contracts\ActivitySourceInterface;
 use App\Application\Knowledge\Contracts\KnowledgeCapabilityInterface;
+use App\Application\Legal\Contracts\PrivacyPolicyPiecesInterface;
 use App\Application\Mail\Content\Contracts\EditableMailInterface;
 use App\Application\Mail\DTOs\MailCategoryDTO;
 use App\Application\Modules\DTOs\NavigationItemDTO;
@@ -57,6 +58,7 @@ use Modules\Memberships\Infrastructure\Association\MembershipFeeScheduleProvider
 use Modules\Memberships\Infrastructure\Association\MembersRegisterCount;
 use Modules\Memberships\Infrastructure\Association\MembersRegisterHistory;
 use Modules\Memberships\Infrastructure\Knowledge\HasMemberRecordCapability;
+use Modules\Memberships\Infrastructure\Legal\MembershipsPolicyPieces;
 use Modules\Memberships\Infrastructure\Payments\FeePaymentSource;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\FeeStructureModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
@@ -610,6 +612,16 @@ final class MembershipsServiceProvider extends ModuleServiceProvider
     public function registerPersonalDataSources(): array
     {
         return [MemberPersonalDataSource::class];
+    }
+
+    /**
+     * What the privacy policy says about the module (core >= 3.128, core#1278).
+     *
+     * @return array<class-string<PrivacyPolicyPiecesInterface>>
+     */
+    public function registerPrivacyPolicyPieces(): array
+    {
+        return [MembershipsPolicyPieces::class];
     }
 
     /**

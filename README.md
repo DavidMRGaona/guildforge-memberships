@@ -62,7 +62,7 @@ Módulo para GuildForge que gestiona los socios de la asociación, sus cuotas (p
 
 ## Requisitos
 
-- GuildForge core `^3.122` (grupo «Asociación» del menú del panel; almacenamiento de fechas en UTC y zona horaria de visualización; el rol de socio se elige en el core; base de conocimiento; campana de avisos; lector y escritor de hojas de cálculo para importar socios; contrato de actividad y visibilidad de la insignia «Socio»; contratos de cuotas vigentes, de cifra e historial de socios y de fuentes de cobros; plazo de los exsocios desactivable)
+- GuildForge core `^3.128` (textos de los módulos en la política de privacidad; grupo «Asociación» del menú del panel; almacenamiento de fechas en UTC y zona horaria de visualización; el rol de socio se elige en el core; base de conocimiento; campana de avisos; lector y escritor de hojas de cálculo para importar socios; contrato de actividad y visibilidad de la insignia «Socio»; contratos de cuotas vigentes, de cifra e historial de socios y de fuentes de cobros; plazo de los exsocios desactivable)
 - PHP >= 8.5, Laravel >= 13, Filament 5
 
 El core rechaza el módulo si no se cumplen (`module.json` → `requires`).
@@ -101,6 +101,10 @@ Se configura en el panel, en **Sistema** → **Configuración** → **Socios** (
 | `expiration_warning_days` | Días antes del fin de una cuota en que se envía el aviso | `30` |
 | `send_expired_email` | Avisa al socio cuando su cuota pasa a expirada | `false` |
 | `send_overdue_email` | Recuerda al socio, una vez al mes, cada pago vencido sin pagar | `false` |
+
+### Política de privacidad
+
+Lo que la política de privacidad del sitio dice de los socios está en `src/Infrastructure/Legal/MembershipsPolicyPieces.php` (contrato del core `docs/modules/privacy-policy-pieces.md`), solo en castellano y sin `lang/`. **Si cambia qué datos se guardan, cuánto tiempo o quién los ve, hay que repasar ese texto en el mismo cambio.** `tests/Feature/Legal/PrivacyPolicyPiecesTest.php` compara sus frases con lo que hace el código.
 
 ## Tipos de periodo
 
