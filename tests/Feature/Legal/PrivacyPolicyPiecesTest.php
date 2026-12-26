@@ -87,6 +87,15 @@ final class PrivacyPolicyPiecesTest extends PrivacyPolicyPiecesTestCase
     }
 
     /**
+     * The two sentences about a blocked record say the same: it still counts, without the name
+     */
+    public function test_both_sentences_say_what_a_blocked_record_is_still_used_for(): void
+    {
+        $this->assertStringContainsString('aunque sigue contando, sin su nombre, en esas cifras y en las cuentas de la asociación', $this->policyPieces()->uses[0]->data);
+        $this->assertStringContainsString('salvo, sin su nombre, en las cifras y las cuentas de la asociación', $this->policyPieces()->retention[0]->text);
+    }
+
+    /**
      * «su ficha se mantiene y solo se separa de su cuenta»
      */
     public function test_a_member_who_closes_the_account_keeps_the_record(): void
