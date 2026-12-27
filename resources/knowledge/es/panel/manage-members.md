@@ -65,6 +65,8 @@ Si alguien te escribe porque no ha podido pedir sus datos:
 3. Si ya ha borrado su cuenta y el email de su ficha no era el de la cuenta, comprueba que ese email es solo suyo y quita la marca. Si no lo es, atiende tú la petición.
 4. Si no tiene cuenta, o si la ficha está bloqueada o es de un menor, atiende tú la petición.
 
+Al buscar el email en **Datos personales**, una nota dice cuántas fichas hay y qué hacer en cada caso. Atender tú la petición es copiar a mano los datos de su ficha y, si pide que se borren y ya es baja, vaciarla como dice el apartado **Vaciar una ficha de baja**.
+
 > [!IMPORTANT]
 > Las fichas que ya compartían email antes de existir esta casilla están protegidas mientras sean varias, y se marcan solas cuando una deja de tenerlo. Si una ya se había quedado sola con el email, no está marcada. Tampoco lo está la de quien borró su cuenta antes. Revisa las de menores y las de familias en las que alguien cambió de email, también las bloqueadas, y márcalas a mano.
 

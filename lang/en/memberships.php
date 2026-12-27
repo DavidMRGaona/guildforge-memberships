@@ -499,6 +499,12 @@ return [
         'shared' => [
             'copy' => 'We cannot confirm which data is yours with this email. Write to the association to ask for your copy.',
             'erasure' => 'We cannot confirm which data is yours with this email, so nothing is changed. Write to the association so they can look into it. The date is how long they have to answer you (art. 12.3 GDPR).',
+            // Only for whoever answers the request, in the panel
+            'staff' => [
+                'marked' => 'One member record has this email, and its box "Several people use this email" is ticked. Search for the email in Members, with "Every record" in the filter "Blocked records", and check with the person whether the record is theirs. If it is somebody else\'s, leave it alone. If it is theirs and only they use the email, untick it and search for the email again in "Personal data". If others use it, copy their data by hand. To erase it, the record has to be of a former member: use "Empty record".',
+                'of_account' => 'One member record has this email, but it belongs to a web account that has not verified it. Search for the email in Members, with "Every record" in the filter "Blocked records", and check with the person whether the record is theirs. If it is somebody else\'s, leave it alone. If it is theirs, do not search by the email: open that account in Users and press "Personal data".',
+                'several' => ':count member records have this email. Search for the email in Members, with "Every record" in the filter "Blocked records", and check with the person which ones are theirs. Leave the others alone. Copy the data of theirs by hand. To erase it, the record has to be of a former member: use "Empty record" on each one.',
+            ],
         ],
         'retained' => [
             'member' => 'The association keeps your record because you are still listed as a member, and it must keep the register of its members (Organic Law 1/2002, art. 14) and its accounts. If you want to leave, you have to ask it to. The date is the one that would apply if you left the association today.',

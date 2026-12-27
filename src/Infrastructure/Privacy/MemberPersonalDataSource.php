@@ -76,9 +76,11 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
             $this->warnOfShared('copy', $subject, $members->count());
             $notice = __(self::TEXTS.'shared.copy');
 
-            return new PersonalDataExportDTO(['notice' => $notice], [
+            return PersonalDataExportDTO::needsReview(
+                $notice,
                 new PersonalDataRecordDTO($this->label(), [__(self::TEXTS.'notice') => $notice]),
-            ]);
+                $this->noteOfShared($members),
+            );
         }
 
         $members->load('memberships.fees');
@@ -111,7 +113,11 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
             DB::afterCommit(fn () => $this->warnOfShared('erasure', $subject, $members->count()));
 
             // The month the association has to answer whoever asks (art. 12.3 GDPR)
-            return PersonalDataErasureDTO::retainedByLaw(CarbonImmutable::instance(CalendarDate::today())->addMonthNoOverflow(), __(self::TEXTS.'shared.erasure'));
+            return PersonalDataErasureDTO::needsReview(
+                CarbonImmutable::instance(CalendarDate::today())->addMonthNoOverflow(),
+                __(self::TEXTS.'shared.erasure'),
+                $this->noteOfShared($members),
+            );
         }
 
         $until = null;
@@ -181,7 +187,30 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
         return $byAddress->isNotEmpty()
             && ($members->count() > 1
                 || $members->contains('email_is_shared', true)
-                || $byAddress->contains(static fn (MemberModel $member): bool => $member->user_id !== null && SharedAddresses::neverProvedBy($member->user_id, $member->email)));
+                || $byAddress->contains($this->isOfAnAccountThatNeverProvedIt(...)));
+    }
+
+    private function isOfAnAccountThatNeverProvedIt(MemberModel $member): bool
+    {
+        return $member->user_id !== null && SharedAddresses::neverProvedBy($member->user_id, $member->email);
+    }
+
+    /**
+     * Only for whoever answers the request (memberships#155): how many records there are, where, and what to
+     * do with each, never whose they are. Each case has its own way out: one of an account is found from it,
+     * marked or not, and taking the mark off several changes nothing.
+     *
+     * @param  Collection<int, MemberModel>  $members
+     */
+    private function noteOfShared(Collection $members): string
+    {
+        $case = match (true) {
+            $members->count() > 1 => 'several',
+            $members->contains($this->isOfAnAccountThatNeverProvedIt(...)) => 'of_account',
+            default => 'marked',
+        };
+
+        return __(self::TEXTS.'shared.staff.'.$case, ['count' => $members->count()]);
     }
 
     /**

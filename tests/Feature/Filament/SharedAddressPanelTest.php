@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Modules\Memberships\Tests\Feature\Filament;
 
+use App\Application\PersonalData\DTOs\PersonalDataExportDTO;
 use App\Domain\Impersonation\Enums\ImpersonationMode;
+use App\Domain\PersonalData\ValueObjects\PersonalDataSubject;
 use App\Infrastructure\Impersonation\ImpersonationContext;
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
 use Filament\Actions\Testing\TestAction;
@@ -15,11 +17,14 @@ use Illuminate\Support\Facades\Log;
 use Livewire\Component;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Modules\Memberships\Filament\Actions\EmptyRecordAction;
+use Modules\Memberships\Filament\Actions\SharedAddressActions;
 use Modules\Memberships\Filament\Resources\MemberResource;
 use Modules\Memberships\Filament\Resources\MemberResource\Pages\CreateMember;
 use Modules\Memberships\Filament\Resources\MemberResource\Pages\EditMember;
 use Modules\Memberships\Filament\Resources\MemberResource\Pages\ListMembers;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
+use Modules\Memberships\Infrastructure\Privacy\MemberPersonalDataSource;
 use Modules\Memberships\Tests\Support\CreatesBlockedMembers;
 use Tests\Support\Modules\InteractsWithModulePanel;
 use Tests\Support\Modules\ModuleTestCase;
@@ -309,5 +314,61 @@ final class SharedAddressPanelTest extends ModuleTestCase
     private function page(MemberModel $member): Testable
     {
         return Livewire::test(EditMember::class, ['record' => $member->getRouteKey()]);
+    }
+
+    /** What the notes for whoever answers a request say to do, each followed to the end (memberships#155) */
+    public function test_a_marked_record_only_they_use_is_handed_over_once_unmarked(): void
+    {
+        $this->marta->forceDelete();
+        $this->assertTrue($this->stored($this->lucia)->email_is_shared);
+        $this->assertTrue($this->answered()->needsReview);
+
+        $this->page($this->lucia)->fillForm(['email_is_shared' => false])->call('save')->assertHasNoFormErrors();
+
+        $this->assertSame([$this->lucia->member_number], array_column($this->answered()->data['members'], 'member_number'));
+    }
+
+    public function test_a_blocked_one_is_handed_over_too_once_unmarked_from_its_menu(): void
+    {
+        $this->marta->forceDelete();
+        $this->lucia->update(['status' => 'inactive']);
+
+        $this->page($this->lucia)->callAction(SharedAddressActions::UNMARK)->assertHasNoActionErrors();
+
+        $this->assertSame([$this->lucia->member_number], array_column($this->answered()->data['members'], 'member_number'));
+    }
+
+    public function test_the_record_of_an_account_is_handed_over_from_that_account(): void
+    {
+        $this->marta->forceDelete();
+        $account = UserModel::factory()->create();
+        $this->lucia->update(['user_id' => $account->id]);
+        $this->assertTrue($this->answered()->needsReview);
+
+        $this->assertSame([$this->lucia->member_number], array_column($this->answered(PersonalDataSubject::forAccount($account->id))->data['members'], 'member_number'));
+    }
+
+    public function test_nothing_is_left_of_who_had_several_records_once_each_is_emptied(): void
+    {
+        $child = $this->memberWith(['first_name' => 'Nora', 'email' => self::EMAIL]);
+        $before = array_diff_key($this->stored($child)->getAttributes(), ['email_is_shared' => true]);
+
+        foreach ([$this->marta, $this->lucia] as $record) {
+            $record->update(['last_name' => 'Quiroga', 'phone' => '677889900', 'status' => 'inactive']);
+            $this->page($record)->callAction(EmptyRecordAction::NAME, data: ['confirmation' => true])->assertHasNoActionErrors();
+        }
+
+        $rows = (string) json_encode([DB::table('memberships_members')->where('id', '!=', $child->id)->get(), DB::table('memberships_memberships')->get(), DB::table('memberships_fees')->get()], JSON_UNESCAPED_UNICODE);
+        foreach (['Marta', 'Lucía', 'Quiroga', '677889900', self::EMAIL] as $theirs) {
+            $this->assertStringNotContainsString($theirs, $rows);
+        }
+        // Somebody else's stays as it was, and is still nobody's to take
+        $this->assertSame($before, array_diff_key($this->stored($child)->getAttributes(), ['email_is_shared' => true]));
+        $this->assertTrue($this->answered()->needsReview);
+    }
+
+    private function answered(?PersonalDataSubject $subject = null): PersonalDataExportDTO
+    {
+        return app(MemberPersonalDataSource::class)->exportFor($subject ?? PersonalDataSubject::forEmail(self::EMAIL));
     }
 }
