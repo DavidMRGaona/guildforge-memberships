@@ -99,9 +99,24 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
         $this->assertEquals([...$before, 'user_id' => null, 'email_is_shared' => true], $this->contentOf($member));
         $this->assertFalse($this->stored($member)->isBlocked());
         $this->assertSame(PersonalDataErasureOutcome::RetainedByLaw, $erasure->outcome);
-        $this->assertSame($this->keptUntil($this->today()), $erasure->retainedUntil?->toDateString());
+        // As if they left today, so nobody can say that it will be that one
+        $this->assertSame([$this->keptUntil($this->today()), true], [$erasure->retainedUntil?->toDateString(), $erasure->atLeast]);
         $this->assertStringContainsString('sigues figurando como socio', (string) $erasure->retentionReason);
-        $this->assertStringContainsString('tienes que pedirlo a la asociación', (string) $erasure->retentionReason);
+        $this->assertStringEndsWith('Para darte de baja como socio tienes que pedirlo a la asociación.', (string) $erasure->retentionReason);
+    }
+
+    /** The other one gives the day, and that of who is still a member may stay longer */
+    public function test_with_a_record_still_on_the_register_any_day_is_the_earliest_one(): void
+    {
+        [$user] = $this->accountAndRecord();
+        $left = $this->memberWith(['user_id' => $user->id, 'status' => 'inactive', 'left_on' => $this->today()->subYears(2)->toDateString()]);
+        $end = $this->today()->addYears(20);
+        $this->periodOf($left, $this->today()->subYear()->toDateString(), $end->toDateString());
+
+        $erasure = $this->erase($this->subjectOf($user));
+
+        $this->assertSame([$end->addDay()->toDateString(), true], [$erasure->retainedUntil?->toDateString(), $erasure->atLeast]);
+        $this->assertStringContainsString('sigues figurando como socio', (string) $erasure->retentionReason);
     }
 
     /**
@@ -155,7 +170,8 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
         $leftOn = $this->today()->subYears(2);
         [$user] = $this->accountAndRecord(['status' => 'expelled', 'left_on' => $leftOn->toDateString()]);
 
-        $this->assertSame($this->keptUntil($leftOn), $this->erase($this->subjectOf($user))->retainedUntil?->toDateString());
+        $erasure = $this->erase($this->subjectOf($user));
+        $this->assertSame([$this->keptUntil($leftOn), false], [$erasure->retainedUntil?->toDateString(), $erasure->atLeast]);
     }
 
     public function test_a_record_past_its_period_is_anonymized_at_once(): void

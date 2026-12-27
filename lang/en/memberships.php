@@ -507,7 +507,7 @@ return [
             ],
         ],
         'retained' => [
-            'member' => 'The association keeps your record because you are still listed as a member, and it must keep the register of its members (Organic Law 1/2002, art. 14) and its accounts. If you want to leave, you have to ask it to. The date is the one that would apply if you left the association today.',
+            'member' => 'The association keeps your record because you are still listed as a member, and it must keep the register of its members (Organic Law 1/2002, art. 14) and its accounts. If you want to leave, you have to ask it to.',
             'former' => 'The association must keep the register of its members (Organic Law 1/2002, art. 14) and its accounts, also of those who left. Your record stays blocked and is anonymized when the period ends.',
         ],
         'retained_no_end' => [

@@ -161,15 +161,12 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
 
         return match (true) {
             $isKept && ! $hasEnd => PersonalDataErasureDTO::retainedIndefinitely(__(self::TEXTS.'retained_no_end.'.($isMember ? 'member' : 'former'))),
-            $until instanceof DateTimeImmutable => $this->retained($until, $isMember ? 'member' : 'former'),
+            // Counted as if they left today: whatever record gives the day, it may be later (memberships#155)
+            $until instanceof DateTimeImmutable && $isMember => PersonalDataErasureDTO::retainedAtLeastUntil($until, __(self::TEXTS.'retained.member')),
+            $until instanceof DateTimeImmutable => PersonalDataErasureDTO::retainedByLaw($until, __(self::TEXTS.'retained.former')),
             $anonymized => PersonalDataErasureDTO::anonymized(),
             default => PersonalDataErasureDTO::erased(),
         };
-    }
-
-    private function retained(DateTimeImmutable $until, string $reason): PersonalDataErasureDTO
-    {
-        return PersonalDataErasureDTO::retainedByLaw($until, __(self::TEXTS.'retained.'.$reason));
     }
 
     /**

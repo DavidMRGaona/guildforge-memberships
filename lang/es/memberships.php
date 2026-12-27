@@ -507,7 +507,7 @@ return [
             ],
         ],
         'retained' => [
-            'member' => 'La asociación mantiene tu ficha porque sigues figurando como socio, y debe llevar la relación de sus socios (Ley Orgánica 1/2002, art. 14) y sus cuentas. Para darte de baja como socio tienes que pedirlo a la asociación. La fecha es la que correspondería si te dieras de baja como socio hoy.',
+            'member' => 'La asociación mantiene tu ficha porque sigues figurando como socio, y debe llevar la relación de sus socios (Ley Orgánica 1/2002, art. 14) y sus cuentas. Para darte de baja como socio tienes que pedirlo a la asociación.',
             'former' => 'La asociación debe conservar la relación de sus socios (Ley Orgánica 1/2002, art. 14) y sus cuentas, también de quien ya no lo es. Tu ficha sigue bloqueada y se anonimiza al terminar el plazo.',
         ],
         'retained_no_end' => [
