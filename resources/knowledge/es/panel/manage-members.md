@@ -5,7 +5,7 @@ summary: Crea la ficha de un socio o impórtalos desde una hoja de cálculo, vin
 category: association
 audience: panel
 order: 20
-keywords: [importar, importar socios, carga masiva, csv, xlsx, excel, hoja de cálculo, plantilla, alta, dar de alta, nuevo socio, crear socio, añadir socio, inscribir socio, ficha, editar socio, datos del socio, vincular, usuario vinculado, cuenta, baja, dar de baja, suspender, expulsar, borrar socio, eliminar socio, exsocio, antiguo socio, ficha bloqueada, bloqueo, reactivar, restaurar, anonimizar, vaciar ficha, borrar datos, derecho de supresión, plazo de conservación, fecha de baja, número de socio, buscar socio, email compartido, mismo email, familia, menor, menores, padre, madre, descargar mis datos, copia de datos]
+keywords: [importar, importar socios, carga masiva, csv, xlsx, excel, hoja de cálculo, plantilla, alta, dar de alta, nuevo socio, crear socio, añadir socio, inscribir socio, ficha, editar socio, datos del socio, vincular, usuario vinculado, cuenta, baja, dar de baja, suspender, expulsar, borrar socio, eliminar socio, exsocio, antiguo socio, ficha bloqueada, bloqueo, reactivar, restaurar, anonimizar, vaciar ficha, borrar datos, derecho de supresión, plazo de conservación, fecha de baja, corregir la fecha de baja, fecha estimada, baja sin fecha, número de socio, buscar socio, email compartido, mismo email, familia, menor, menores, padre, madre, descargar mis datos, copia de datos]
 related: [memberships.panel.memberships, memberships.panel.overview, memberships.panel.member-role, core.panel.manage-users]
 conditions:
   permissions:
@@ -110,11 +110,31 @@ Una ficha que ya estaba bloqueada sigue igual, con su fecha de baja. Si su plazo
 
 Hacen falta los permisos **Ver listado de socios** y **Ver fichas bloqueadas**. La ley reserva estas fichas para atender a jueces, fiscales y administraciones, así que dáselo solo a quien lleve las bajas.
 
-1. En la lista de socios, pulsa **Ver las fichas de baja** en el aviso de arriba. También puedes abrir los filtros y elegir en **Fichas bloqueadas** **Solo fichas bloqueadas** o **Todas las fichas**.
+1. En la lista de socios, pulsa **Ver las fichas de baja** en el aviso de arriba. También puedes abrir los filtros y elegir en **Fichas bloqueadas** **Solo fichas bloqueadas**, **Solo con la fecha de baja estimada** o **Todas las fichas**.
 2. **Ver ficha**, en el menú **⋯** de su fila, la abre solo para consultarla, con sus cuotas y pagos. Necesita también **Editar socio**. Bajo el título dice qué día perderá sus datos, o que no tiene fecha de fin. Ese día es el del fin del plazo, contado desde la baja. Si entonces tiene todavía una cuota activa o pendiente sin terminar, es el día siguiente al fin de esa cuota.
 3. Si la persona vuelve a la asociación, pulsa **Reactivar**. Si la ficha estaba borrada, pulsa **Restaurar**, que necesita el permiso **Eliminar socio**.
 
 La ficha vuelve a la lista con su número, sus cuotas y sus pagos, y la cuenta recupera el rol de socio si cumple lo demás. Una ficha borrada cuando ya estaba en **Inactivo** o **Expulsado** sigue bloqueada al restaurarla, hasta que la reactives. Una ficha anonimizada ya no se puede recuperar. Si restauras varias a la vez y alguna se ha anonimizado mientras tanto, se restauran las demás y un aviso dice cuántas no.
+
+## Corregir la fecha de baja
+
+Las bajas antiguas pueden tener una fecha estimada, porque entonces no se guardaba el día exacto. En la lista de fichas de baja pone "Estimada" bajo la fecha, y la ficha también lo dice. Mientras no pongas la real, la memoria de actividades puede salir sin cifras de socios en algunos años.
+
+Hacen falta los permisos **Ver listado de socios**, **Ver fichas bloqueadas** y **Editar socio**.
+
+1. En la lista de socios, abre los filtros y elige en **Fichas bloqueadas** **Solo con la fecha de baja estimada**.
+2. Elige **Corregir la fecha de baja** en el menú **⋯** de su fila, o dentro de la ficha.
+3. Escribe en **Fecha de baja** el día en que la persona dejó la asociación. No puede ser anterior a su alta ni futuro. Si la fecha estimada era la correcta, escríbela igual.
+4. Pulsa **Guardar la fecha**.
+
+Desde ese momento consta como la fecha real. La persona sigue de baja: su ficha no se desbloquea, su cuenta no recupera el rol {{association_role}} y no se envía ningún aviso. También sirve para cambiar una fecha real que esté mal.
+
+La fecha de baja solo se ve en la tabla en pantallas muy anchas. En las demás, elige **Ver detalles** en el menú **⋯** de su fila.
+
+> [!WARNING]
+> El plazo de conservación cuenta desde la fecha que guardes. Si con ella ya ha terminado, el diálogo te pide marcar una casilla, porque la ficha se anonimiza por la noche y no se puede deshacer.
+
+Una ficha borrada hay que restaurarla antes de corregirla, y una anonimizada ya no se puede corregir. Algunas fechas estimadas se guardaron hace tiempo sin decirlo y no salen en el filtro. Si sabes que una fecha no es la buena, corrígela igual.
 
 ## Vaciar una ficha de baja
 

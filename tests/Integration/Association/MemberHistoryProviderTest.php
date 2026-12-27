@@ -15,6 +15,7 @@ use App\Domain\PersonalData\ValueObjects\PersonalDataSubject;
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
 use Carbon\CarbonImmutable;
 use Closure;
+use DateTimeImmutable;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -356,7 +357,32 @@ final class MemberHistoryProviderTest extends AssociationMemberHistoryProviderTe
         $this->assertMovement([1, 0, 1, 0]);
     }
 
-    /** What the panel allows today to put it right: a blocked record cannot be edited */
+    /** memberships#154: the panel gives the day without bringing them back, and it may be the very one it shows */
+    #[DataProvider('realDays')]
+    public function test_the_day_corrected_from_the_panel_gives_the_figures_back(string $day): void
+    {
+        $member = $this->permanentWhoLeftSomeDay(joinedOn: '2024-03-01', writtenOn: '2026-06-15');
+        $this->assertMovement([null, null, null, null], '2025-01-01', '2025-12-31');
+
+        MemberModel::everyRecord()->findOrFail($member->id)->correctLeavingDay(new DateTimeImmutable($day));
+
+        $this->assertNull($this->goneByKept($member));
+        $this->assertDays($member, [CarbonImmutable::parse($day)->subDay()->toDateString() => true, $day => false, self::TODAY => false]);
+        $this->assertMovement([1, 0, 0, 1], '2025-01-01', '2025-12-31');
+        $this->assertMovement([1, 0, 1, 0]);
+
+        // Written on again, it stays the day itself
+        MemberModel::everyRecord()->findOrFail($member->id)->update(['notes' => 'Otra']);
+        $this->assertNull($this->goneByKept($member));
+    }
+
+    /** @return array<string, array{string}> */
+    public static function realDays(): array
+    {
+        return ['another one' => ['2026-05-01'], 'the estimate' => ['2026-06-15']];
+    }
+
+    /** The long way round, which still works */
     public function test_coming_back_and_leaving_again_with_the_real_day_makes_it_known(): void
     {
         $member = $this->permanentWhoLeftSomeDay(joinedOn: '2024-03-01', writtenOn: '2026-06-15');

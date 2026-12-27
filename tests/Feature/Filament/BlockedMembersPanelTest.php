@@ -103,10 +103,10 @@ final class BlockedMembersPanelTest extends ModuleTestCase
         Livewire::test(ListMembers::class)
             ->assertCanSeeTableRecords([$stays])
             ->assertCanNotSeeTableRecords([$left])
-            ->filterTable('blocked', true)
+            ->filterTable('blocked', '1')
             ->assertCanSeeTableRecords([$left])
             ->assertCanNotSeeTableRecords([$stays])
-            ->filterTable('blocked', false)
+            ->filterTable('blocked', '0')
             ->assertCanSeeTableRecords([$stays, $left]);
     }
 
@@ -118,7 +118,7 @@ final class BlockedMembersPanelTest extends ModuleTestCase
         $this->actingAsPanelAdmin();
 
         Livewire::test(ListMembers::class)
-            ->filterTable('blocked', true)
+            ->filterTable('blocked', '1')
             ->assertTableColumnFormattedStateSet('status', 'Borrado', $this->stored($stays))
             ->assertTableColumnFormattedStateSet('status', 'Anonimizado', $this->stored($left));
     }
@@ -178,7 +178,7 @@ final class BlockedMembersPanelTest extends ModuleTestCase
         $this->actingAs($this->viewerWith(self::GUARDIAN));
 
         Livewire::test(ListMembers::class)
-            ->filterTable('blocked', true)
+            ->filterTable('blocked', '1')
             ->callAction(TestAction::make('reactivate')->table($left))
             ->assertNotified();
 
@@ -198,7 +198,7 @@ final class BlockedMembersPanelTest extends ModuleTestCase
             ->assertOk()
             ->assertActionHidden('reactivate')
             ->assertActionHidden('restore');
-        $this->assertFalse($this->tableOf(Livewire::test(ListMembers::class)->filterTable('blocked', true))->isRecordSelectable($this->stored($left)));
+        $this->assertFalse($this->tableOf(Livewire::test(ListMembers::class)->filterTable('blocked', '1'))->isRecordSelectable($this->stored($left)));
     }
 
     public function test_marking_a_member_as_left_blocks_the_record_with_the_day_given(): void
@@ -427,7 +427,7 @@ final class BlockedMembersPanelTest extends ModuleTestCase
 
         Livewire::test(EditMember::class, ['record' => $left->getRouteKey()])->assertSchemaStateSet(['left_on' => '2024-05-20']);
         Livewire::test(ListMembers::class)
-            ->filterTable('blocked', true)
+            ->filterTable('blocked', '1')
             ->assertTableColumnFormattedStateSet('left_on', '20/05/2024', $this->stored($left));
     }
 

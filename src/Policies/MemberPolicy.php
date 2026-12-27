@@ -68,6 +68,15 @@ final class MemberPolicy
             && $this->update($user, $member);
     }
 
+    /**
+     * The real day they left (memberships#154), by whoever may bring them back: reactivating them and saying
+     * again that they left already gave another day, so it needs no more than that.
+     */
+    public function correctLeavingDay(UserModel $user, MemberModel $member): bool
+    {
+        return $this->reactivate($user, $member);
+    }
+
     /** The permissions to empty records of former members, whichever they are */
     public function emptyRecords(UserModel $user): bool
     {

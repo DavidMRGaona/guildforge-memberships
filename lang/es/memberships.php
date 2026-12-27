@@ -70,6 +70,7 @@ return [
         'status_help' => 'Con "Inactivo" o "Expulsado" la persona deja de ser socia y su ficha se bloquea: sale de las listas y solo la ve quien tiene permiso.',
         'left_on' => 'Fecha de baja',
         'left_on_help' => 'Si la dejas vacía, se guarda la de hoy. Desde ella se cuenta el plazo de conservación.',
+        'left_on_estimated_help' => 'Es una fecha estimada, porque nadie guardó el día exacto. Desde ella se cuenta el plazo de conservación.',
         'left_on_before_joining' => 'La fecha de baja no puede ser anterior a la de alta.',
         'retention_over' => 'Entiendo que el plazo de conservación de esta baja ya ha terminado: la ficha se anonimizará en la próxima revisión nocturna, salvo que tenga una cuota sin terminar, y sus datos no se podrán recuperar.',
         'retention_over_unreadable' => 'Ahora mismo no se puede leer si hay un plazo de conservación. Entiendo que, si lo hay y ya ha terminado para esta baja, la ficha se anonimizará en la próxima revisión nocturna, salvo que tenga una cuota sin terminar, y sus datos no se podrán recuperar.',
@@ -132,6 +133,7 @@ return [
         'blocked' => 'Fichas bloqueadas',
         'blocked_without' => 'Sin fichas bloqueadas',
         'blocked_only' => 'Solo fichas bloqueadas',
+        'blocked_estimated_day' => 'Solo con la fecha de baja estimada',
         'blocked_with' => 'Todas las fichas',
     ],
 
@@ -140,6 +142,8 @@ return [
         'reactivate' => 'Reactivar',
         'reactivate_description' => 'La persona vuelve a ser socia activa con su número, sus cuotas y sus pagos. Su ficha deja de estar bloqueada.',
         'reactivated' => 'Socio reactivado',
+        'not_reactivated' => 'La ficha no se ha reactivado',
+        'not_reactivated_description' => 'Ha cambiado mientras tanto, o ya no tiene los datos de la persona. Vuelve a abrirla para ver cómo está.',
     ],
 
     /*
@@ -151,6 +155,7 @@ return [
         'indefinite' => 'Indefinida',
         'deleted' => 'Borrado',
         'anonymized' => 'Anonimizado',
+        'estimated_day' => 'Estimada',
     ],
 
     /*
@@ -421,6 +426,66 @@ return [
         ],
     ],
 
+    'correct_leaving_day' => [
+        'label' => 'Corregir la fecha de baja',
+        'description' => 'Solo cambia la fecha. La persona sigue de baja, y su cuenta y su rol se quedan como están. Con esta fecha se sabe en qué días fue socia y desde cuándo cuenta el plazo de conservación.',
+        'submit' => 'Guardar la fecha',
+        'estimated' => [
+            'heading' => ':day es una fecha estimada',
+            'description' => 'Nadie guardó el día exacto en que esta persona dejó la asociación. Escribe el día real. Si es ese mismo, escríbelo igual: dejará de ser una estimación.',
+        ],
+        'real' => [
+            'heading' => ':day consta como la fecha real',
+            'description' => 'Cámbiala solo si no es el día en que esta persona dejó la asociación.',
+        ],
+        'outcomes' => [
+            'corrected' => [
+                'title' => 'Fecha de baja guardada',
+                'body' => 'Consta como la fecha real.',
+            ],
+            'impersonating' => [
+                'title' => 'No se puede corregir la fecha en modo de solo mirar',
+                'body' => 'Vuelve a tu cuenta para hacerlo. No se ha cambiado nada.',
+            ],
+            'gone' => [
+                'title' => 'La ficha ya no existe',
+                'body' => 'Alguien la ha eliminado mientras tanto. No se ha cambiado nada.',
+            ],
+            'still_member' => [
+                'title' => 'Esta persona es socia',
+                'body' => 'Alguien ha reactivado su ficha mientras tanto. No se ha cambiado nada.',
+            ],
+            'deleted' => [
+                'title' => 'La ficha está borrada',
+                'body' => 'Alguien la ha borrado mientras tanto. Restáurala antes de corregir la fecha. No se ha cambiado nada.',
+            ],
+            'anonymized' => [
+                'title' => 'La ficha ya no tiene los datos de la persona',
+                'body' => 'Alguien la ha vaciado mientras tanto, o ha terminado su plazo. No se ha cambiado nada.',
+            ],
+            'changed' => [
+                'title' => 'La fecha de baja ha cambiado',
+                'body' => 'Alguien la ha cambiado desde que abriste la ventana y no se ha guardado la tuya. Mira cuál es ahora antes de corregirla.',
+            ],
+            'to_come' => [
+                'title' => 'La fecha de baja no puede ser futura',
+                'body' => 'No se ha cambiado nada.',
+            ],
+            'before_joining' => [
+                'title' => 'La fecha de baja no puede ser anterior a la de alta',
+                'body' => 'No se ha cambiado nada.',
+            ],
+            'retention_over' => [
+                'title' => 'Falta confirmar que el plazo ya ha terminado',
+                'body' => 'Con esa fecha la ficha puede perder sus datos en la próxima revisión nocturna. Vuelve a abrir la ventana y marca la casilla. No se ha cambiado nada.',
+            ],
+            'not_allowed' => [
+                'title' => 'No tienes permiso para corregir esta fecha',
+                'body' => 'No se ha cambiado nada.',
+            ],
+        ],
+    ],
+
     'restore_record' => [
         'one' => [
             'impersonating' => [
@@ -495,6 +560,7 @@ return [
         'blocked_until' => 'Se conserva hasta el :day y después se anonimiza.',
         'blocked_until_unknown' => 'Ahora mismo no podemos decirte hasta cuándo se conserva. Si la asociación tiene un plazo para estas fichas, al terminar se anonimiza.',
         'blocked_without_end' => 'La asociación la conserva sin fecha de fin.',
+        'estimated_day' => ':day (estimada, no consta el día exacto)',
         'notice' => 'Aviso',
         'shared' => [
             'copy' => 'No podemos confirmar qué datos son tuyos con este email. Escribe a la asociación para pedir tu copia.',
@@ -618,7 +684,7 @@ return [
             'update' => 'Editar socio',
             'delete' => 'Eliminar socio',
             'view_blocked' => 'Ver fichas bloqueadas',
-            'view_blocked_help' => 'Ver las fichas de quien ha dejado la asociación y reactivarlas. La ley las reserva para atender a jueces, fiscales y administraciones. También necesita "Ver listado de socios".',
+            'view_blocked_help' => 'Ver las fichas de quien ha dejado la asociación. Con "Editar socio", también reactivarlas y corregir su fecha de baja. La ley las reserva para atender a jueces, fiscales y administraciones. También necesita "Ver listado de socios".',
             'anonymize' => 'Vaciar fichas de baja',
             'anonymize_help' => 'Quitar el nombre, el contacto y las notas de una ficha de baja antes de que termine su plazo, cuando la persona lo pide. No se puede deshacer. También necesita "Ver listado de socios" y "Ver fichas bloqueadas".',
             'import' => 'Importar socios',

@@ -7,7 +7,6 @@ namespace Modules\Memberships\Filament\Resources;
 use App\Filament\Actions\RowDetailsAction;
 use App\Filament\Resources\BaseResource;
 use App\Filament\Support\PanelNavigationGroup;
-use Closure;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -27,13 +26,13 @@ use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
-use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Modules\Memberships\Domain\Enums\MemberStatus;
 use Modules\Memberships\Domain\Enums\MemberType;
+use Modules\Memberships\Filament\Actions\CorrectLeavingDayAction;
 use Modules\Memberships\Filament\Actions\EmptyRecordAction;
 use Modules\Memberships\Filament\Actions\ReactivateMemberAction;
 use Modules\Memberships\Filament\Actions\RestoreMemberActions;
@@ -42,14 +41,21 @@ use Modules\Memberships\Filament\Resources\MemberResource\Pages\CreateMember;
 use Modules\Memberships\Filament\Resources\MemberResource\Pages\EditMember;
 use Modules\Memberships\Filament\Resources\MemberResource\Pages\ListMembers;
 use Modules\Memberships\Filament\Support\FormerMemberTexts;
+use Modules\Memberships\Filament\Support\LeavingDayFields;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Scopes\WithoutBlockedMembers;
-use Modules\Memberships\Infrastructure\Privacy\FormerMemberRetention;
 use Modules\Memberships\Infrastructure\Services\CalendarDate;
 
 class MemberResource extends BaseResource
 {
     public const string BLOCKED_FILTER = 'blocked';
+
+    /** The values of that filter; without one the blocked records are left out */
+    public const string BLOCKED_ONLY = '1';
+
+    public const string BLOCKED_TOO = '0';
+
+    public const string ESTIMATED_DAY_ONLY = 'estimated_day';
 
     protected static ?string $model = MemberModel::class;
 
@@ -261,39 +267,24 @@ class MemberResource extends BaseResource
         $left = static fn (Get $get): bool => MemberStatus::tryFrom((string) $get('status'))?->hasLeft() ?? false;
 
         return [
-            DatePicker::make('left_on')
-                ->label(__('memberships::memberships.fields.left_on'))
-                ->helperText(__('memberships::memberships.fields.left_on_help'))
-                ->native(false)
-                ->displayFormat('d/m/Y')
-                ->placeholder(fn (): string => CalendarDate::today()->format('d/m/Y'))
-                ->maxDate(fn (): string => CalendarDate::today()->format('Y-m-d'))
-                ->rule(fn (Get $get): Closure => static function (string $attribute, mixed $value, Closure $fail) use ($get): void {
-                    $joinedOn = substr((string) $get('joined_at'), 0, 10);
-
-                    if (is_string($value) && $joinedOn !== '' && substr($value, 0, 10) < $joinedOn) {
-                        $fail(__('memberships::memberships.fields.left_on_before_joining'));
-                    }
-                })
+            LeavingDayFields::day(static fn (Get $get): string => substr((string) $get('joined_at'), 0, 10))
+                ->helperText(static fn (?MemberModel $record): string => __($record?->isLeavingDayEstimated() === true
+                    ? 'memberships::memberships.fields.left_on_estimated_help'
+                    : 'memberships::memberships.fields.left_on_help'))
+                ->placeholder(static fn (): string => CalendarDate::today()->format('d/m/Y'))
                 // A record that left before the day was kept shows the one that counts
                 ->afterStateHydrated(function (DatePicker $component, ?string $state, ?MemberModel $record): void {
                     if (blank($state) && $record?->isBlocked() === true) {
                         $component->state($record->leftOn()?->format('Y-m-d'));
                     }
                 })
-                ->live()
                 ->visible($left),
 
-            Checkbox::make('retention_over')
-                ->label(static fn (FormerMemberTexts $texts): string => $texts->retentionOver())
-                ->visible(fn (Get $get, ?MemberModel $record): bool => $left($get)
+            LeavingDayFields::retentionOver()
+                ->visible(static fn (Get $get, ?MemberModel $record): bool => $left($get)
                     && $record?->isBlocked() !== true
-                    && is_string($get('left_on')) && $get('left_on') !== ''
-                    && app(FormerMemberRetention::class)->isOverOrUnknown(CalendarDate::parse($get('left_on'))))
-                ->accepted()
-                ->validationMessages(['accepted' => __('memberships::memberships.fields.retention_over_required')])
-                ->dehydrated(false)
-                ->columnSpanFull(),
+                    && LeavingDayFields::mayBeOver($get))
+                ->dehydrated(false),
         ];
     }
 
@@ -352,6 +343,9 @@ class MemberResource extends BaseResource
                     ->label(__('memberships::memberships.fields.left_on'))
                     ->state(fn (MemberModel $record): ?string => $record->leftOn()?->format('Y-m-d'))
                     ->date('d/m/Y')
+                    ->description(static fn (MemberModel $record): ?string => $record->isLeavingDayEstimated()
+                        ? __('memberships::memberships.status.estimated_day')
+                        : null)
                     ->placeholder('—')
                     ->visible(fn (): bool => self::seesBlocked())
                     ->visibleFrom('2xl'),
@@ -381,16 +375,21 @@ class MemberResource extends BaseResource
                     ]),
 
                 // Blocked records are never in the list unless asked for, even for whoever may see them
-                TernaryFilter::make(self::BLOCKED_FILTER)
+                SelectFilter::make(self::BLOCKED_FILTER)
                     ->label(__('memberships::memberships.filters.blocked'))
                     ->placeholder(__('memberships::memberships.filters.blocked_without'))
-                    ->trueLabel(__('memberships::memberships.filters.blocked_only'))
-                    ->falseLabel(__('memberships::memberships.filters.blocked_with'))
-                    ->queries(
-                        true: static fn (Builder $query): Builder => $query->tap(static fn (Builder $query) => WithoutBlockedMembers::only($query->getQuery())),
-                        false: static fn (Builder $query): Builder => $query,
-                        blank: static fn (Builder $query): Builder => (new WithoutBlockedMembers)->leaveOut($query),
-                    )
+                    ->options([
+                        self::BLOCKED_ONLY => __('memberships::memberships.filters.blocked_only'),
+                        // Among them, and not a filter of its own: with this one off it would find none
+                        self::ESTIMATED_DAY_ONLY => __('memberships::memberships.filters.blocked_estimated_day'),
+                        self::BLOCKED_TOO => __('memberships::memberships.filters.blocked_with'),
+                    ])
+                    ->query(static fn (Builder $query, array $data): Builder => match ((string) ($data['value'] ?? '')) {
+                        self::BLOCKED_ONLY => $query->tap(static fn (Builder $query) => WithoutBlockedMembers::only($query->getQuery())),
+                        self::ESTIMATED_DAY_ONLY => $query->withEstimatedLeavingDay(),
+                        self::BLOCKED_TOO => $query,
+                        default => (new WithoutBlockedMembers)->leaveOut($query),
+                    })
                     ->visible(fn (): bool => self::seesBlocked()),
             ])
             // One menu: three labelled actions made the table overflow its container
@@ -410,6 +409,7 @@ class MemberResource extends BaseResource
                         ->hidden(fn (MemberModel $record): bool => $record->isBlocked()),
                     RestoreMemberActions::one(),
                     ReactivateMemberAction::make(),
+                    CorrectLeavingDayAction::make(),
                     ...SharedAddressActions::make(),
                     EmptyRecordAction::make(),
                 ])
