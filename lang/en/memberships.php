@@ -421,6 +421,41 @@ return [
         ],
     ],
 
+    'restore_record' => [
+        'one' => [
+            'impersonating' => [
+                'title' => 'A record cannot be restored while only looking',
+                'body' => 'Go back to your account to do it. Nothing has been changed.',
+            ],
+            'gone' => [
+                'title' => 'The record no longer exists',
+                'body' => 'Somebody has deleted it for good meanwhile. Nothing has been changed.',
+            ],
+            'anonymized' => [
+                'title' => 'This record can no longer be restored',
+                'body' => 'Somebody has emptied it meanwhile, or its period is over, and it no longer has the data of the person. Nothing has been changed.',
+            ],
+            'not_deleted' => [
+                'title' => 'The record was already restored',
+                'body' => 'Somebody has restored it meanwhile. Nothing has been changed.',
+            ],
+            'not_allowed' => [
+                'title' => 'You may not restore this record',
+                'body' => 'Nothing has been changed.',
+            ],
+        ],
+        'several' => [
+            'restored' => '{0} No record has been restored|{1} :count record of :total has been restored|[2,*] :count records of :total have been restored',
+            'failed' => '{1} :count record could not be restored. Try again.|[2,*] :count records could not be restored. Try again.',
+            'impersonating' => 'Records cannot be restored while only looking.',
+            'gone' => '{1} :count record no longer exists.|[2,*] :count records no longer exist.',
+            'anonymized' => '{1} :count record has not been restored: it no longer has the data of the person.|[2,*] :count records have not been restored: they no longer have the data of the person.',
+            'not_deleted' => '{1} :count record was not deleted.|[2,*] :count records were not deleted.',
+            'missing' => '{1} :count record has changed meanwhile and has not been restored.|[2,*] :count records have changed meanwhile and have not been restored.',
+            'not_allowed' => '{1} You may not restore :count record.|[2,*] You may not restore :count records.',
+        ],
+    ],
+
     'blocked_exists' => [
         'title' => 'There is already a record with this email or this account',
         'body' => 'Check with the administration.',

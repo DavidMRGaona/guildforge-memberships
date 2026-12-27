@@ -8,11 +8,11 @@ use App\Filament\Concerns\HasKnowledgeGuideAction;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
-use Filament\Actions\RestoreAction;
 use Filament\Resources\Pages\EditRecord;
 use Filament\Support\Components\Attributes\Exposed;
 use Modules\Memberships\Filament\Actions\EmptyRecordAction;
 use Modules\Memberships\Filament\Actions\ReactivateMemberAction;
+use Modules\Memberships\Filament\Actions\RestoreMemberActions;
 use Modules\Memberships\Filament\Actions\SharedAddressActions;
 use Modules\Memberships\Filament\Concerns\AsksBeforeSavingMember;
 use Modules\Memberships\Filament\Concerns\RefusesStaleRecord;
@@ -88,7 +88,7 @@ class EditMember extends EditRecord
             DeleteAction::make()
                 ->modalDescription(static fn (FormerMemberTexts $texts): string => $texts->leaving('delete_description'))
                 ->hidden(fn (): bool => $this->isBlocked()),
-            RestoreAction::make(),
+            RestoreMemberActions::one(),
             ReactivateMemberAction::make(),
             ...SharedAddressActions::make(),
             EmptyRecordAction::make(),
