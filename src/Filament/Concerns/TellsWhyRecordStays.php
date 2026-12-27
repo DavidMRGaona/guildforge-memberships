@@ -13,6 +13,7 @@ use Modules\Memberships\Domain\Enums\MemberRestorationOutcome;
 use Modules\Memberships\Domain\Enums\RecordEmptyingOutcome;
 use Modules\Memberships\Filament\Actions\EmptyRecordAction;
 use Modules\Memberships\Filament\Actions\RestoreMemberActions;
+use Modules\Memberships\Filament\Resources\MemberResource\Pages\ListMembers;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Privacy\FormerMemberRecordEmptier;
 use Modules\Memberships\Infrastructure\Privacy\MemberRestorer;
@@ -37,6 +38,10 @@ trait TellsWhyRecordStays
     #[Locked]
     public ?string $restoring = null;
 
+    /** How many were chosen when «Restaurar» was opened for several: afterwards those emptied are no longer counted */
+    #[Locked]
+    public ?int $restoringSeveral = null;
+
     /**
      * @param  array<string, mixed>  $arguments
      * @param  array<string, mixed>  $context
@@ -47,6 +52,7 @@ trait TellsWhyRecordStays
         // What another dialog was about says nothing about this one
         $this->emptying = null;
         $this->restoring = null;
+        $this->restoringSeveral = null;
 
         $mounted = parent::mountAction($name, $arguments, $context);
 
@@ -59,6 +65,9 @@ trait TellsWhyRecordStays
                 $this->emptying = $memberId;
             } else {
                 $this->restoring = $memberId;
+                $this->restoringSeveral = ! $record instanceof MemberModel && $this instanceof ListMembers && $this->mountedActions !== []
+                    ? $this->getSelectedTableRecordsQuery(shouldFetchSelectedRecords: false)->count()
+                    : null;
             }
         }
 
@@ -126,6 +135,7 @@ trait TellsWhyRecordStays
         if (blank($this->mountedActions)) {
             $this->emptying = null;
             $this->restoring = null;
+            $this->restoringSeveral = null;
         }
     }
 }

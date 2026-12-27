@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Memberships\Tests\Feature\Filament;
 
+use App\Application\Authorization\Services\AuthorizationServiceInterface;
 use App\Domain\Impersonation\Enums\ImpersonationMode;
 use App\Infrastructure\Impersonation\ImpersonationContext;
 use App\Infrastructure\Persistence\Eloquent\Models\PermissionModel;
@@ -356,24 +357,83 @@ final class RestoreMembersTest extends ModuleTestCase
         $this->assertStringContainsString('No tienes permiso para restaurar 1 ficha.', $this->notified());
     }
 
-    public function test_restoring_goes_through_the_model_which_gives_the_role_and_the_activity_back(): void
+    public function test_restoring_in_bulk_gives_the_association_role_back(): void
     {
+        RoleModel::firstOrCreate(['name' => 'socio'], ['display_name' => 'Socio']);
+        config()->set('modules.settings.memberships.enable_role_assignment', true);
         $this->actingAsPanelAdmin();
         $account = UserModel::factory()->create();
         $member = $this->member('0001');
         $member->update(['user_id' => $account->id]);
-        $restored = [];
-        MemberModel::restored(static function (MemberModel $model) use (&$restored): void {
-            $restored[] = $model->id;
-        });
+        $this->membershipInForce($member);
+        $holds = static fn (): bool => app(AuthorizationServiceInterface::class)->hasRole($account, 'socio');
+        $this->assertTrue($holds());
         $member->delete();
+        $this->assertFalse($holds());
 
         Livewire::test(ListMembers::class)
             ->filterTable('blocked', true)
             ->selectTableRecords([$member->id])
             ->callAction(TestAction::make('restore')->table()->bulk());
 
-        $this->assertSame([$member->id], $restored);
+        $this->assertTrue($holds());
+    }
+
+    /** Filament then only knows those that are not chosen, and leaves out by itself the ones emptied meanwhile */
+    #[DataProvider('allSelected')]
+    public function test_with_all_selected_it_never_says_that_every_record_is_back(int $deleted, int $emptied, string $said): void
+    {
+        $this->actingAsPanelAdmin();
+        $members = array_map(fn (int $number): MemberModel => $this->member("000{$number}"), range(1, $deleted));
+
+        foreach ($members as $member) {
+            $member->delete();
+        }
+
+        // Emptied long ago: it could not be chosen
+        $old = $this->member('0009');
+        $old->delete();
+        $this->change($old, 'empty');
+
+        $list = Livewire::test(ListMembers::class)
+            ->filterTable('blocked', true)
+            ->set('isTrackingDeselectedTableRecords', true)
+            ->mountAction(TestAction::make('restore')->table()->bulk());
+
+        foreach (array_slice($members, 0, $emptied) as $member) {
+            $this->change($member, 'empty');
+        }
+
+        $list->callMountedAction();
+
+        $this->assertSame($said, strip_tags($this->notified()));
+        $this->assertCount($emptied, array_filter($members, fn (MemberModel $member): bool => $this->reload($member)->trashed()));
+    }
+
+    /** @return iterable<string, array{int, int, string}> */
+    public static function allSelected(): iterable
+    {
+        yield 'every one is back' => [2, 0, 'Registros restaurados: '];
+        yield 'one is missing' => [2, 1, 'Se ha restaurado 1 ficha de 2: 1 ficha ha cambiado mientras tanto y no se ha restaurado.'];
+        yield 'none is back' => [1, 1, 'No se ha restaurado ninguna ficha: 1 ficha ha cambiado mientras tanto y no se ha restaurado.'];
+    }
+
+    /** The list of blocked records has those of whoever left too, which nobody deleted */
+    public function test_in_bulk_a_record_that_was_never_deleted_is_not_said_to_be_restored(): void
+    {
+        $this->actingAsPanelAdmin();
+        $inactive = $this->member('0001');
+        $inactive->update(['status' => 'inactive']);
+        $deleted = $this->member('0002');
+        $deleted->delete();
+
+        Livewire::test(ListMembers::class)
+            ->filterTable('blocked', true)
+            ->selectTableRecords([$inactive->id, $deleted->id])
+            ->callAction(TestAction::make('restore')->table()->bulk());
+
+        $this->assertSame('Se ha restaurado 1 ficha de 2: 1 ficha no estaba borrada.', strip_tags($this->notified()));
+        $this->assertSame('inactive', $this->reload($inactive)->status->value);
     }
 
     public function test_nothing_is_restored_as_somebody_else_only_looking(): void
@@ -401,6 +461,18 @@ final class RestoreMembersTest extends ModuleTestCase
         $this->assertSame(MemberRestorationOutcome::NotAllowed, $restorer->whyNot($member->id, $viewer));
         $member->forceDelete();
         $this->assertSame(MemberRestorationOutcome::Gone, $restorer->whyNot($member->id, UserModel::factory()->admin()->create()));
+    }
+
+    private function membershipInForce(MemberModel $member): void
+    {
+        MembershipModel::create([
+            'id' => (string) Str::uuid(),
+            'member_id' => $member->id,
+            'period_type' => 'calendar_year',
+            'start_date' => now()->startOfYear()->toDateString(),
+            'end_date' => now()->endOfYear()->toDateString(),
+            'status' => 'active',
+        ]);
     }
 
     /** Runs once, as soon as somebody starts locking the records */

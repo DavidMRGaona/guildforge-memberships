@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Modules\Memberships\Tests\Integration\PersonalData;
 
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
+use Closure;
 use Illuminate\Database\Connection;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -13,9 +15,10 @@ use Modules\Memberships\Domain\Enums\MemberRestorationOutcome;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Privacy\MemberRestorer;
 use Tests\Support\Modules\ModuleTestCase;
+use Throwable;
 
 /**
- * Restoring a record while somebody else empties it, on two real connections (PostgreSQL only: SQLite has no
+ * Restoring a record while somebody else empties it, on two real connections and two processes (PostgreSQL only: SQLite has no
  * row locks). The restoration waits and then decides on what the other one committed (memberships#161).
  *
  * What both see is committed by the second connection and deleted at the end. The test's own connection stays
@@ -76,31 +79,37 @@ final class RestoreRaceTest extends ModuleTestCase
         $this->actingAs(UserModel::factory()->admin()->create());
     }
 
+    /** The very same call waits, and then decides on what the other one committed */
     public function test_restoring_waits_for_whoever_is_emptying_the_record_and_changes_nothing_then(): void
     {
-        $this->second()->beginTransaction();
-        $this->empty($this->ids[1]);
+        $id = $this->ids[1];
+        $reads = [];
+        DB::listen(static function (QueryExecuted $query) use (&$reads): void {
+            if (str_starts_with($query->sql, 'select * from "memberships_members"')) {
+                $reads[] = $query->sql;
+            }
+        });
 
-        $this->assertWaits(fn (): MemberRestorationOutcome => $this->restore($this->ids[1]));
+        $outcome = $this->whileAnother(fn (Connection $other) => $this->empty($other, $id), fn (): MemberRestorationOutcome => $this->restore($id));
 
-        $this->second()->commit();
-        $this->assertSame(MemberRestorationOutcome::Anonymized, $this->restore($this->ids[1]));
-        $record = $this->stored($this->ids[1]);
+        $this->assertSame(MemberRestorationOutcome::Anonymized, $outcome);
+        $record = $this->stored($id);
+        $this->assertNotNull($record->anonymized_at);
         $this->assertTrue($record->trashed());
         $this->assertSame('2010-01-01', $record->left_on?->toDateString());
+        // The lock before already holds this row: it is taken again when it is read, whoever changes the other one
+        $this->assertStringEndsWith('for update', $reads[0] ?? '');
     }
 
-    /** Emptying one marks the others with its address: both take those rows first, in the order of their ids */
-    public function test_it_waits_too_for_whoever_is_emptying_another_with_the_same_address(): void
+    /** Emptying one marks the others with its address, so whoever restores one waits for all of them too */
+    public function test_it_waits_for_whoever_has_only_another_with_the_same_address(): void
     {
-        $this->second()->beginTransaction();
-        $this->second()->table('memberships_members')->whereIn('id', [$this->ids[0], $this->ids[2]])->orderBy('id')->lockForUpdate()->get(['id']);
-        $this->empty($this->ids[0]);
+        $outcome = $this->whileAnother(
+            fn (Connection $other) => $other->table('memberships_members')->where('id', $this->ids[0])->lockForUpdate()->get(['id']),
+            fn (): MemberRestorationOutcome => $this->restore($this->ids[2]),
+        );
 
-        $this->assertWaits(fn (): MemberRestorationOutcome => $this->restore($this->ids[2]));
-
-        $this->second()->commit();
-        $this->assertSame(MemberRestorationOutcome::Restored, $this->restore($this->ids[2]));
+        $this->assertSame(MemberRestorationOutcome::Restored, $outcome);
         $this->assertFalse($this->stored($this->ids[2])->trashed());
     }
 
@@ -129,9 +138,80 @@ final class RestoreRaceTest extends ModuleTestCase
     }
 
     /** As the nightly run leaves it */
-    private function empty(string $id): void
+    private function empty(Connection $other, string $id): void
     {
-        $this->second()->table('memberships_members')->where('id', $id)->update(['first_name' => 'Socio/a', 'email' => null, 'anonymized_at' => now()]);
+        $other->table('memberships_members')->where('id', $id)->update(['first_name' => 'Socio/a', 'email' => null, 'anonymized_at' => now()]);
+    }
+
+    /**
+     * Runs something while another process has a transaction open, which it commits once it sees somebody waiting
+     * for it. A process of its own, since the call that waits stops this one.
+     *
+     * @template TResult
+     *
+     * @param  Closure(Connection): mixed  $inTheOther  what the other one does before committing
+     * @param  Closure(): TResult  $here
+     * @return TResult
+     */
+    private function whileAnother(Closure $inTheOther, Closure $here): mixed
+    {
+        $this->assertTrue(function_exists('pcntl_fork') && function_exists('posix_kill'), 'Two processes need pcntl and posix');
+        $pipes = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+        $this->assertIsArray($pipes);
+        [$mine, $theirs] = $pipes;
+        $child = pcntl_fork();
+        $this->assertNotSame(-1, $child);
+
+        if ($child === 0) {
+            $this->holdUntilSomebodyWaits($inTheOther, $theirs);
+        }
+
+        fclose($theirs);
+        stream_set_timeout($mine, 20);
+
+        try {
+            $this->assertSame("holding\n", fgets($mine));
+            $result = $here();
+            $this->assertSame("waited\n", fgets($mine), 'Nobody waited for it');
+
+            return $result;
+        } finally {
+            posix_kill($child, SIGKILL);
+            pcntl_waitpid($child, $status);
+        }
+    }
+
+    /**
+     * In the other process, which never ends by itself: it would close this one's connections.
+     *
+     * @param  Closure(Connection): mixed  $do
+     * @param  resource  $pipe
+     */
+    private function holdUntilSomebodyWaits(Closure $do, $pipe): never
+    {
+        try {
+            $name = self::SECOND.'_child';
+            config(["database.connections.{$name}" => config('database.connections.'.self::SECOND)]);
+            $other = DB::connection($name);
+            $other->beginTransaction();
+            $do($other);
+            fwrite($pipe, "holding\n");
+            $waiting = false;
+
+            for ($attempt = 0; $attempt < 100 && ! $waiting; $attempt++) {
+                usleep(50_000);
+                $waiting = (bool) $other->scalar('select exists(select 1 from pg_stat_activity where pg_backend_pid() = any(pg_blocking_pids(pid)))');
+            }
+
+            $other->commit();
+            fwrite($pipe, $waiting ? "waited\n" : "nobody\n");
+        } catch (Throwable $exception) {
+            fwrite($pipe, $exception::class."\n");
+        }
+
+        while (true) {
+            sleep(1);
+        }
     }
 
     private function restore(string $id): MemberRestorationOutcome
@@ -158,9 +238,9 @@ final class RestoreRaceTest extends ModuleTestCase
     }
 
     /**
-     * @param  \Closure(): mixed  $attempt
+     * @param  Closure(): mixed  $attempt
      */
-    private function assertWaits(\Closure $attempt): void
+    private function assertWaits(Closure $attempt): void
     {
         try {
             DB::transaction(function () use ($attempt): void {
