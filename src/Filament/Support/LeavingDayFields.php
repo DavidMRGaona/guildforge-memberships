@@ -26,6 +26,8 @@ final class LeavingDayFields
             ->label(__('memberships::memberships.fields.left_on'))
             ->native(false)
             ->displayFormat('d/m/Y')
+            // Open, it covers the box that the day may bring
+            ->closeOnDateSelection()
             ->maxDate(static fn (): string => LeavingDayRule::latest())
             ->rule(static fn (DatePicker $component): Closure => static function (string $attribute, mixed $value, Closure $fail) use ($component, $joinedOn): void {
                 $joined = $component->evaluate($joinedOn);
