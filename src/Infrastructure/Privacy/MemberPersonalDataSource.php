@@ -345,7 +345,7 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
     {
         $day = $member->leftOn()?->format('d/m/Y');
 
-        return $member->isLeavingDayEstimated() ? __(self::TEXTS.'estimated_day', ['day' => $day]) : $day;
+        return $member->isLeavingDayEstimated() ? (string) __(self::TEXTS.'estimated_day', ['day' => $day]) : $day;
     }
 
     private function blockedNote(MemberModel $member): string

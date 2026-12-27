@@ -344,7 +344,7 @@ class MemberResource extends BaseResource
                     ->state(fn (MemberModel $record): ?string => $record->leftOn()?->format('Y-m-d'))
                     ->date('d/m/Y')
                     ->description(static fn (MemberModel $record): ?string => $record->isLeavingDayEstimated()
-                        ? __('memberships::memberships.status.estimated_day')
+                        ? (string) __('memberships::memberships.status.estimated_day')
                         : null)
                     ->placeholder('—')
                     ->visible(fn (): bool => self::seesBlocked())
@@ -386,7 +386,7 @@ class MemberResource extends BaseResource
                     ])
                     ->query(static fn (Builder $query, array $data): Builder => match ((string) ($data['value'] ?? '')) {
                         self::BLOCKED_ONLY => $query->tap(static fn (Builder $query) => WithoutBlockedMembers::only($query->getQuery())),
-                        self::ESTIMATED_DAY_ONLY => $query->withEstimatedLeavingDay(),
+                        self::ESTIMATED_DAY_ONLY => $query->tap(static fn (Builder $query) => MemberModel::onlyEstimatedLeavingDays($query->getQuery())),
                         self::BLOCKED_TOO => $query,
                         default => (new WithoutBlockedMembers)->leaveOut($query),
                     })

@@ -509,16 +509,19 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
         [$user, $member] = $this->accountAndRecord(['status' => 'inactive', 'left_on' => '2025-06-30']);
         $export = fn (): PersonalDataExportDTO => $this->personalDataSource()->exportFor($this->subjectOf($user));
 
-        $this->assertSame('30/06/2025', $export()->records[0]->fields['Fecha de baja']);
-        $this->assertFalse($export()->data['members'][0]['left_on_is_estimated']);
+        $real = $export();
+        $this->assertSame('30/06/2025', $real->records[0]->fields['Fecha de baja']);
+        $this->assertFalse($real->data['members'][0]['left_on_is_estimated']);
 
         $this->forgetLeavingDay($member, '2025-02-01 10:00:00');
-        $this->assertSame('01/02/2025 (estimada, no consta el día exacto)', $export()->records[0]->fields['Fecha de baja']);
-        $this->assertSame(['2025-02-01', true], [$export()->data['members'][0]['left_on'], $export()->data['members'][0]['left_on_is_estimated']]);
+        $estimated = $export();
+        $this->assertSame('01/02/2025 (estimada, no consta el día exacto)', $estimated->records[0]->fields['Fecha de baja']);
+        $this->assertSame(['2025-02-01', true], [$estimated->data['members'][0]['left_on'], $estimated->data['members'][0]['left_on_is_estimated']]);
 
         $this->stored($member)->update(['status' => 'active']);
-        $this->assertArrayNotHasKey('Fecha de baja', $export()->records[0]->fields);
-        $this->assertNull($export()->data['members'][0]['left_on_is_estimated']);
+        $back = $export();
+        $this->assertArrayNotHasKey('Fecha de baja', $back->records[0]->fields);
+        $this->assertNull($back->data['members'][0]['left_on_is_estimated']);
     }
 
     public function test_an_unreadable_period_does_not_stop_the_export(): void

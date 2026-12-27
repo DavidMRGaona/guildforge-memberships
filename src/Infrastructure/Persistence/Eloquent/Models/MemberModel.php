@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 use Modules\Memberships\Application\Services\MemberNumberGeneratorInterface;
 use Modules\Memberships\Domain\Enums\MembershipStatus;
@@ -239,7 +240,7 @@ final class MemberModel extends Model
 
     /**
      * Whether the day of a blocked record that is shown, leftOn(), is only the latest it may have been. The
-     * same rule as scopeWithEstimatedLeavingDay(). Of a record deleted while its status was still that of a
+     * same rule as onlyEstimatedLeavingDays(). Of a record deleted while its status was still that of a
      * member it says so too, although goneBy() knows the day: what is shown is not that one.
      */
     public function isLeavingDayEstimated(): bool
@@ -247,15 +248,11 @@ final class MemberModel extends Model
         return $this->isBlocked() && ($this->left_on === null || $this->left_by !== null);
     }
 
-    /**
-     * On a query that asked for the blocked ones, only those whose day is estimated.
-     *
-     * @param  Builder<self>  $query
-     */
-    public function scopeWithEstimatedLeavingDay(Builder $query): void
+    /** Only the records whose day is estimated, on a query that already asked for the blocked ones with withBlocked() */
+    public static function onlyEstimatedLeavingDays(QueryBuilder $query): void
     {
-        WithoutBlockedMembers::only($query->getQuery());
-        $query->where(static fn (Builder $day): Builder => $day->whereNull('left_on')->orWhereNotNull('left_by'));
+        WithoutBlockedMembers::only($query);
+        $query->where(static fn (QueryBuilder $day): QueryBuilder => $day->whereNull('left_on')->orWhereNotNull('left_by'));
     }
 
     /** The day they left as it is stored, when it is the day itself */

@@ -404,12 +404,11 @@ final class CorrectLeavingDayTest extends ModuleTestCase
         $this->undated();
         $this->dated();
 
-        foreach ($this->recordsWithoutADayToCorrect() as [$member]) {
-            $this->stored($member);
-        }
+        $this->recordsWithoutADayToCorrect();
 
         $all = MemberModel::everyRecord()->get();
-        [$estimated, $others] = $all->partition(static fn (MemberModel $member): bool => $member->isLeavingDayEstimated());
+        $estimated = $all->filter(static fn (MemberModel $member): bool => $member->isLeavingDayEstimated());
+        $others = $all->diff($estimated);
         $this->assertCount(4, $estimated);
 
         Livewire::test(ListMembers::class)
