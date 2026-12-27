@@ -96,7 +96,7 @@ Desde ese momento:
 Encima de la lista de socios, un aviso recuerda que las fichas de baja no salen en ella y cuánto se conservan. Quien puede verlas lee además cuántas hay.
 
 > [!WARNING]
-> Al terminar ese plazo, la ficha se anonimiza sola por la noche: queda como "Socio/a nº 2020-0001", sin nombre, contacto, fecha de nacimiento, dirección ni notas. Solo se conservan sus cuotas y sus importes. No se puede deshacer. Si indicas una fecha de baja tan antigua que el plazo ya ha terminado, el formulario te pide confirmarlo.
+> Al terminar ese plazo, la ficha se anonimiza sola por la noche: queda como "Socio/a nº 2020-0001", sin nombre, contacto, fecha de nacimiento, dirección ni notas. Solo se conservan sus cuotas y sus importes. No se puede deshacer. Si indicas una fecha de baja tan antigua que el plazo ya ha terminado o termina esta noche, el formulario te pide confirmarlo con una casilla. También la pide cuando no se puede leer el plazo, por si ya ha terminado.
 
 Una cuota caducada no da de baja a nadie. La baja la decide la asociación.
 
@@ -122,7 +122,7 @@ Las bajas antiguas pueden tener una fecha estimada, porque entonces no se guarda
 
 Hacen falta los permisos **Ver listado de socios**, **Ver fichas bloqueadas** y **Editar socio**.
 
-1. En la lista de socios, abre los filtros y elige en **Fichas bloqueadas** **Solo con la fecha de baja estimada**.
+1. En la lista de socios, abre los filtros y elige en **Fichas bloqueadas** **Solo con la fecha de baja estimada**. Si alguna está borrada, restáurala antes.
 2. Elige **Corregir la fecha de baja** en el menú **⋯** de su fila, o dentro de la ficha.
 3. Escribe en **Fecha de baja** el día en que la persona dejó la asociación. No puede ser anterior a su alta ni futuro. Si la fecha estimada era la correcta, escríbela igual.
 4. Pulsa **Guardar la fecha**.
@@ -132,9 +132,9 @@ Desde ese momento consta como la fecha real. La persona sigue de baja: su ficha 
 La fecha de baja solo se ve en la tabla en pantallas muy anchas. En las demás, elige **Ver detalles** en el menú **⋯** de su fila.
 
 > [!WARNING]
-> El plazo de conservación cuenta desde la fecha que guardes. Si con ella ya ha terminado, el diálogo te pide marcar una casilla, porque la ficha se anonimiza por la noche y no se puede deshacer.
+> El plazo de conservación cuenta desde la fecha que guardes. Si con ella ya ha terminado o termina esta noche, el diálogo te pide marcar una casilla, porque la ficha se anonimiza por la noche y no se puede deshacer. También la pide cuando no se puede leer el plazo, por si ya ha terminado.
 
-Una ficha borrada hay que restaurarla antes de corregirla, y una anonimizada ya no se puede corregir. Algunas fechas estimadas se guardaron hace tiempo sin decirlo y no salen en el filtro. Si sabes que una fecha no es la buena, corrígela igual.
+El filtro enseña también las fichas borradas, que hay que restaurar antes de corregirlas. Si al restaurarla la persona vuelve a constar como socia, dala de baja con la fecha real. Una ficha anonimizada ya no se puede corregir y no sale en el filtro. Algunas fechas estimadas se guardaron hace tiempo sin decirlo y no salen en el filtro. Si sabes que una fecha no es la buena, corrígela igual.
 
 ## Vaciar una ficha de baja
 

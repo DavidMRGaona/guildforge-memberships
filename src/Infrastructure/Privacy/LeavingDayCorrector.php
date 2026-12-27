@@ -92,7 +92,7 @@ final readonly class LeavingDayCorrector
             $member->realLeavingDay()?->format('Y-m-d') !== $real => LeavingDayCorrectionOutcome::Changed,
             LeavingDayRule::isToCome($day) => LeavingDayCorrectionOutcome::ToCome,
             LeavingDayRule::isBeforeJoining($day, CalendarDate::of($member->joined_at)->format('Y-m-d')) => LeavingDayCorrectionOutcome::BeforeJoining,
-            ! $retentionAccepted && $this->retention->isOverOrUnknown(CalendarDate::parse($day)) => LeavingDayCorrectionOutcome::RetentionOver,
+            ! $retentionAccepted && $this->retention->mayEndByNextRun(CalendarDate::parse($day)) => LeavingDayCorrectionOutcome::RetentionOver,
             default => null,
         };
     }

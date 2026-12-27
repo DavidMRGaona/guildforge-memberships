@@ -247,6 +247,45 @@ final class BlockedMembersPanelTest extends ModuleTestCase
         $this->assertTrue($this->stored($stays)->isBlocked());
     }
 
+    /** The run at midnight already finds it over, before anybody can take it back */
+    public function test_a_period_that_ends_tonight_needs_the_box_too(): void
+    {
+        $this->travelTo('2026-12-23 12:00:00');
+        [$stays] = $this->oneStaysAndOneLeft();
+        $this->actingAsPanelAdmin();
+
+        Livewire::test(EditMember::class, ['record' => $stays->getRouteKey()])
+            ->fillForm(['joined_at' => '1999-01-01 10:00:00', 'status' => 'expelled', 'left_on' => '2020-12-25'])
+            ->assertFormFieldHidden('retention_over')
+            ->fillForm(['left_on' => '2020-12-24'])
+            ->assertFormFieldVisible('retention_over')
+            ->call('save')
+            ->assertHasFormErrors(['retention_over']);
+        $this->assertFalse($this->stored($stays)->isBlocked());
+    }
+
+    /** Only a forged request sends one */
+    public function test_what_is_not_a_day_is_an_error_of_the_field(): void
+    {
+        [$stays] = $this->oneStaysAndOneLeft();
+        $this->actingAsPanelAdmin();
+
+        foreach (['abc', '31/12/2025', ['2025-03-01']] as $value) {
+            Livewire::test(EditMember::class, ['record' => $stays->getRouteKey()])
+                ->fillForm(['status' => 'inactive'])
+                ->set('data.left_on', $value)
+                ->call('save')
+                ->assertHasFormErrors(['left_on']);
+        }
+
+        Livewire::test(EditMember::class, ['record' => $stays->getRouteKey()])
+            ->fillForm(['status' => 'inactive', 'left_on' => now()->toDateString()])
+            ->set('data.joined_at', 'abc')
+            ->call('save')
+            ->assertHasFormErrors(['joined_at']);
+        $this->assertFalse($this->stored($stays)->isBlocked());
+    }
+
     public function test_the_box_is_asked_too_when_the_period_cannot_be_read(): void
     {
         [$stays] = $this->oneStaysAndOneLeft();
@@ -257,8 +296,8 @@ final class BlockedMembersPanelTest extends ModuleTestCase
             ->fillForm(['status' => 'expelled', 'left_on' => now()->subDay()->toDateString()])
             ->assertFormFieldVisible('retention_over')
             // There may be no period at all: nothing says that there is one
-            ->assertSee('si lo hay y ya ha terminado')
-            ->assertDontSee('ya ha terminado: la ficha')
+            ->assertSee('si lo hay y ha terminado o termina esta noche')
+            ->assertDontSee('termina esta noche: la ficha')
             ->fillForm(['retention_over' => true])
             ->call('save')
             ->assertActionMounted('confirmLeaving')

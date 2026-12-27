@@ -72,8 +72,8 @@ return [
         'left_on_help' => 'If you leave it empty, today is saved. The retention period counts from it.',
         'left_on_estimated_help' => 'It is an estimated date, because nobody kept the exact day. The retention period counts from it.',
         'left_on_before_joining' => 'The leaving date cannot be before the joining date.',
-        'retention_over' => 'I understand that the retention period of this record is already over: it will be anonymized in the next nightly run, unless it has a membership that has not ended, and its data cannot be recovered.',
-        'retention_over_unreadable' => 'Right now it cannot be read whether there is a retention period. I understand that, if there is and it is already over for somebody who left that day, the record will be anonymized in the next nightly run, unless it has a membership that has not ended, and its data cannot be recovered.',
+        'retention_over' => 'I understand that the retention period of this record is over or ends tonight: it will be anonymized in the next nightly run, unless it has a membership that has not ended, and its data cannot be recovered.',
+        'retention_over_unreadable' => 'Right now it cannot be read whether there is a retention period. I understand that, if there is and it is over or ends tonight for somebody who left that day, the record will be anonymized in the next nightly run, unless it has a membership that has not ended, and its data cannot be recovered.',
         'retention_over_required' => 'Tick the box to go on, or change the leaving date.',
         'blocked' => 'Blocked record',
         'created_at' => 'Created',
@@ -476,7 +476,7 @@ return [
                 'body' => 'Nothing has changed.',
             ],
             'retention_over' => [
-                'title' => 'You have to confirm that the period is already over',
+                'title' => 'You have to confirm that the record may lose its data',
                 'body' => 'With that date the record may lose its data in the next nightly run. Open the window again and tick the box. Nothing has changed.',
             ],
             'not_allowed' => [

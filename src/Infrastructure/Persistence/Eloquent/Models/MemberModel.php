@@ -114,10 +114,19 @@ final class MemberModel extends Model
         self::deleting(function (MemberModel $member): void {
             if (! $member->isForceDeleting() && $member->left_on === null) {
                 $member->keepDayOfLeaving();
-                $member->newQueryWithoutScopes()->whereKey($member->getKey())->update([
+                // Only while the row has none: somebody may have given the real one since this copy was read
+                $row = $member->newQueryWithoutScopes()->whereKey($member->getKey());
+                $isWritten = (clone $row)->whereNull('left_on')->update([
                     'left_on' => $member->left_on?->toDateString(),
                     'left_by' => $member->left_by?->toDateString(),
-                ]);
+                ]) > 0;
+
+                if (! $isWritten) {
+                    $stored = $row->first();
+                    $member->left_on = $stored?->left_on;
+                    $member->left_by = $stored?->left_by;
+                }
+
                 $member->syncOriginalAttributes(['left_on', 'left_by']);
             }
         });
@@ -240,7 +249,7 @@ final class MemberModel extends Model
 
     /**
      * Whether the day of a blocked record that is shown, leftOn(), is only the latest it may have been. The
-     * same rule as onlyEstimatedLeavingDays(). Of a record deleted while its status was still that of a
+     * same rule as onlyEstimatedLeavingDays(), but for the anonymized ones. Of a record deleted while its status was still that of a
      * member it says so too, although goneBy() knows the day: what is shown is not that one.
      */
     public function isLeavingDayEstimated(): bool
@@ -248,11 +257,14 @@ final class MemberModel extends Model
         return $this->isBlocked() && ($this->left_on === null || $this->left_by !== null);
     }
 
-    /** Only the records whose day is estimated, on a query that already asked for the blocked ones with withBlocked() */
+    /**
+     * Only the records whose day is estimated and can still be corrected, which leaves out the anonymized ones,
+     * on a query that already asked for the blocked ones with withBlocked().
+     */
     public static function onlyEstimatedLeavingDays(QueryBuilder $query): void
     {
         WithoutBlockedMembers::only($query);
-        $query->where(static fn (QueryBuilder $day): QueryBuilder => $day->whereNull('left_on')->orWhereNotNull('left_by'));
+        $query->whereNull('anonymized_at')->where(static fn (QueryBuilder $day): QueryBuilder => $day->whereNull('left_on')->orWhereNotNull('left_by'));
     }
 
     /** The day they left as it is stored, when it is the day itself */

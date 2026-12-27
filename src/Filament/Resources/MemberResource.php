@@ -267,7 +267,7 @@ class MemberResource extends BaseResource
         $left = static fn (Get $get): bool => MemberStatus::tryFrom((string) $get('status'))?->hasLeft() ?? false;
 
         return [
-            LeavingDayFields::day(static fn (Get $get): string => substr((string) $get('joined_at'), 0, 10))
+            LeavingDayFields::day(static fn (Get $get): ?string => LeavingDayFields::typedDay($get, 'joined_at'))
                 ->helperText(static fn (?MemberModel $record): string => __($record?->isLeavingDayEstimated() === true
                     ? 'memberships::memberships.fields.left_on_estimated_help'
                     : 'memberships::memberships.fields.left_on_help'))

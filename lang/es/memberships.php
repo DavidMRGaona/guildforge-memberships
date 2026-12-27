@@ -72,8 +72,8 @@ return [
         'left_on_help' => 'Si la dejas vacía, se guarda la de hoy. Desde ella se cuenta el plazo de conservación.',
         'left_on_estimated_help' => 'Es una fecha estimada, porque nadie guardó el día exacto. Desde ella se cuenta el plazo de conservación.',
         'left_on_before_joining' => 'La fecha de baja no puede ser anterior a la de alta.',
-        'retention_over' => 'Entiendo que el plazo de conservación de esta baja ya ha terminado: la ficha se anonimizará en la próxima revisión nocturna, salvo que tenga una cuota sin terminar, y sus datos no se podrán recuperar.',
-        'retention_over_unreadable' => 'Ahora mismo no se puede leer si hay un plazo de conservación. Entiendo que, si lo hay y ya ha terminado para esta baja, la ficha se anonimizará en la próxima revisión nocturna, salvo que tenga una cuota sin terminar, y sus datos no se podrán recuperar.',
+        'retention_over' => 'Entiendo que el plazo de conservación de esta baja ha terminado o termina esta noche: la ficha se anonimizará en la próxima revisión nocturna, salvo que tenga una cuota sin terminar, y sus datos no se podrán recuperar.',
+        'retention_over_unreadable' => 'Ahora mismo no se puede leer si hay un plazo de conservación. Entiendo que, si lo hay y ha terminado o termina esta noche para esta baja, la ficha se anonimizará en la próxima revisión nocturna, salvo que tenga una cuota sin terminar, y sus datos no se podrán recuperar.',
         'retention_over_required' => 'Marca la casilla para continuar o cambia la fecha de baja.',
         'blocked' => 'Ficha bloqueada',
         'created_at' => 'Creado',
@@ -476,7 +476,7 @@ return [
                 'body' => 'No se ha cambiado nada.',
             ],
             'retention_over' => [
-                'title' => 'Falta confirmar que el plazo ya ha terminado',
+                'title' => 'Falta confirmar que la ficha puede perder sus datos',
                 'body' => 'Con esa fecha la ficha puede perder sus datos en la próxima revisión nocturna. Vuelve a abrir la ventana y marca la casilla. No se ha cambiado nada.',
             ],
             'not_allowed' => [

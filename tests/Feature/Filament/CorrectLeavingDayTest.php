@@ -10,6 +10,7 @@ use App\Domain\Impersonation\Enums\ImpersonationMode;
 use App\Domain\Privacy\Enums\RetentionPeriodKey;
 use App\Infrastructure\Impersonation\ImpersonationContext;
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
+use Carbon\CarbonImmutable;
 use Closure;
 use DateTimeImmutable;
 use Filament\Actions\Testing\TestAction;
@@ -28,6 +29,7 @@ use Modules\Memberships\Filament\Resources\MemberResource;
 use Modules\Memberships\Filament\Resources\MemberResource\Pages\EditMember;
 use Modules\Memberships\Filament\Resources\MemberResource\Pages\ListMembers;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
+use Modules\Memberships\Infrastructure\Privacy\FormerMemberAnonymizer;
 use Modules\Memberships\Infrastructure\Privacy\LeavingDayCorrector;
 use Modules\Memberships\Tests\Support\CreatesBlockedMembers;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -199,8 +201,101 @@ final class CorrectLeavingDayTest extends ModuleTestCase
     /** @return iterable<string, array{FakeRetentionPolicy, string}> */
     public static function periodsThatMayBeOver(): iterable
     {
-        yield 'over' => [FakeRetentionPolicy::defaults(), 'ya ha terminado: la ficha se anonimizará'];
-        yield 'unreadable' => [FakeRetentionPolicy::failing(), 'si lo hay y ya ha terminado'];
+        yield 'over' => [FakeRetentionPolicy::defaults(), 'ha terminado o termina esta noche: la ficha se anonimizará'];
+        yield 'unreadable' => [FakeRetentionPolicy::failing(), 'si lo hay y ha terminado o termina esta noche'];
+    }
+
+    /** The nightly run is at midnight of the display zone: a period that ends tomorrow is over by then */
+    #[DataProvider('lastNights')]
+    public function test_a_period_that_ends_tonight_needs_the_box_too(string $now, string $over, string $inside): void
+    {
+        $this->travelTo(CarbonImmutable::parse($now));
+        $this->app->instance(RetentionPolicyInterface::class, FakeRetentionPolicy::defaults());
+        $this->actingAsGuardian();
+        $tonight = $this->undated(['joined_at' => '1999-01-01 10:00:00']);
+        $later = $this->undated(['joined_at' => '1999-01-01 10:00:00']);
+
+        Livewire::test(EditMember::class, ['record' => $tonight->getRouteKey()])
+            ->callAction(self::ACTION, ['left_on' => $over])
+            ->assertHasActionErrors(['retention_over']);
+        $this->assertSame(LeavingDayCorrectionOutcome::RetentionOver, $this->correct($tonight, $over));
+        $this->assertSame(LeavingDayCorrectionOutcome::Corrected, $this->correct($tonight, $over, retentionAccepted: true));
+        $this->assertSame(LeavingDayCorrectionOutcome::Corrected, $this->correct($later, $inside));
+
+        // What the box said is what the next run does, and not before
+        $nightly = $this->nightlyRun();
+        $nightly();
+        $this->assertNull($this->stored($tonight)->anonymized_at);
+        $this->travelTo(CarbonImmutable::parse($now)->setTimezone('Europe/Madrid')->addDay()->startOfDay());
+        $nightly();
+        $this->assertNotNull($this->stored($tonight)->anonymized_at);
+        $this->assertNull($this->stored($later)->anonymized_at);
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function lastNights(): iterable
+    {
+        yield 'at noon' => ['2026-12-23T12:00:00+01:00', '2020-12-24', '2020-12-25'];
+        yield 'already the next day there, not yet in UTC' => ['2026-12-23T23:30:00Z', '2020-12-25', '2020-12-26'];
+        yield 'left on the leap day, which ends on the 28th' => ['2026-02-27T12:00:00+01:00', '2020-02-29', '2020-03-01'];
+    }
+
+    public function test_a_real_day_can_be_changed_for_another_from_the_list_and_from_the_record(): void
+    {
+        $this->actingAsGuardian();
+        $inList = $this->dated();
+        $inPage = $this->dated();
+
+        Livewire::test(ListMembers::class)
+            ->filterTable('blocked', '1')
+            ->callAction(TestAction::make(self::ACTION)->table($inList), ['left_on' => '2025-03-01'])
+            ->assertNotified('Fecha de baja guardada');
+        Livewire::test(EditMember::class, ['record' => $inPage->getRouteKey()])
+            ->callAction(self::ACTION, ['left_on' => '2025-03-01'])
+            ->assertNotified('Fecha de baja guardada');
+
+        $this->assertSame(['2025-03-01', null], $this->days($inList));
+        $this->assertSame(['2025-03-01', null], $this->days($inPage));
+    }
+
+    /** Only a forged request sends one: the calendar writes the day itself */
+    #[DataProvider('notDays')]
+    public function test_what_is_not_a_day_is_an_error_of_the_field(mixed $value): void
+    {
+        $this->actingAsGuardian();
+        $member = $this->undated();
+
+        Livewire::test(EditMember::class, ['record' => $member->getRouteKey()])
+            ->mountAction(self::ACTION)
+            ->set('mountedActions.0.data.left_on', $value)
+            ->call('callMountedAction')
+            ->assertHasActionErrors(['left_on']);
+
+        $this->assertSame([null, null], $this->days($member));
+    }
+
+    /** @return iterable<string, array{mixed}> */
+    public static function notDays(): iterable
+    {
+        yield 'a word' => ['abc'];
+        yield 'another order' => ['31/12/2025'];
+        yield 'a list' => [['2025-03-01']];
+    }
+
+    /** Deleting works on the copy it read before, as several do at once */
+    public function test_deleting_a_record_corrected_meanwhile_keeps_the_real_day(): void
+    {
+        $this->actingAsGuardian();
+        $member = $this->undated();
+        $read = $this->stored($member);
+        $this->correct($member, '2025-03-01');
+
+        $read->delete();
+
+        $this->assertSame(['2025-03-01', null], $this->days($member));
+        $this->assertSame('2025-03-01', $read->left_on?->toDateString());
+        $this->assertNull($read->left_by);
+        $this->assertTrue($this->stored($member)->trashed());
     }
 
     public function test_the_box_is_not_asked_while_the_period_is_off_nor_inside_it(): void
@@ -220,9 +315,7 @@ final class CorrectLeavingDayTest extends ModuleTestCase
 
     public function test_the_retention_period_counts_from_the_new_day(): void
     {
-        $kernel = $this->app->make(Kernel::class);
-        $kernel->registerCommand($this->app->make(AnonymizeFormerMembers::class));
-        $nightly = static fn (): int => $kernel->call('memberships:anonymize-former-members');
+        $nightly = $this->nightlyRun();
         $this->actingAsGuardian();
         $member = $this->undated(['joined_at' => '1999-01-01 10:00:00']);
 
@@ -390,8 +483,8 @@ final class CorrectLeavingDayTest extends ModuleTestCase
         }
     }
 
-    /** The filter and the label are the same rule, one in the database and the other in the record */
-    public function test_the_filter_finds_every_estimated_day_and_no_other(): void
+    /** The same rule as the label, but for the anonymized ones, which nobody can correct any more */
+    public function test_the_filter_finds_every_estimated_day_that_can_still_be_corrected(): void
     {
         $this->actingAsPanelAdmin();
         $written = $this->undated();
@@ -405,9 +498,12 @@ final class CorrectLeavingDayTest extends ModuleTestCase
         $this->dated();
 
         $this->recordsWithoutADayToCorrect();
+        $emptied = $this->undated();
+        DB::transaction(fn () => $this->app->make(FormerMemberAnonymizer::class)->anonymize($this->stored($emptied)));
+        $this->assertTrue($this->stored($emptied)->isLeavingDayEstimated());
 
         $all = MemberModel::everyRecord()->get();
-        $estimated = $all->filter(static fn (MemberModel $member): bool => $member->isLeavingDayEstimated());
+        $estimated = $all->filter(static fn (MemberModel $member): bool => $member->isLeavingDayEstimated() && $member->anonymized_at === null);
         $others = $all->diff($estimated);
         $this->assertCount(4, $estimated);
 
@@ -508,6 +604,15 @@ final class CorrectLeavingDayTest extends ModuleTestCase
         $this->assertInstanceOf(UserModel::class, $actor);
 
         return $this->corrector()->correct($member->id, new DateTimeImmutable($day), $retentionAccepted, $this->stored($member)->realLeavingDay(), $actor);
+    }
+
+    /** @return Closure(): int */
+    private function nightlyRun(): Closure
+    {
+        $kernel = $this->app->make(Kernel::class);
+        $kernel->registerCommand($this->app->make(AnonymizeFormerMembers::class));
+
+        return static fn (): int => $kernel->call('memberships:anonymize-former-members');
     }
 
     private function corrector(): LeavingDayCorrector
