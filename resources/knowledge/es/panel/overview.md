@@ -61,7 +61,7 @@ Ninguno de estos permisos se concede solo, tampoco al rol de edición: se dan a 
 | **Crear socio** | Dar de alta socios |
 | **Editar socio** | Cambiar fichas y gestionar sus cuotas |
 | **Eliminar socio** | Borrar socios y, junto con **Ver fichas bloqueadas**, restaurarlos |
-| **Ver fichas bloqueadas** | Ver las fichas de quien ha dejado la asociación y reactivarlas. También necesita **Ver listado de socios** |
+| **Ver fichas bloqueadas** | Ver las fichas de quien ha dejado la asociación y, junto con **Editar socio**, reactivarlas y corregir su fecha de baja. También necesita **Ver listado de socios** |
 | **Vaciar fichas de baja** | Quitar los datos de una ficha de baja antes de que termine su plazo, cuando la persona lo pide. También necesita **Ver listado de socios** y **Ver fichas bloqueadas** |
 | **Importar socios** | Dar de alta socios en bloque desde un `.csv` o `.xlsx`, con su cuota actual, y vincularlos por email con sus cuentas. Se usa desde la lista, así que también necesita **Ver listado de socios**. Cómo se hace está en **Importar socios**, dentro de la guía "Dar de alta y editar socios" |
 | **Ver listado de tarifas** y **Ver tarifa** | Ver las tarifas |

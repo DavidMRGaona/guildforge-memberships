@@ -24,10 +24,10 @@ use Modules\Memberships\Infrastructure\Privacy\MemberRestorer;
 use Modules\Memberships\Infrastructure\Services\CalendarDate;
 
 /**
- * Says why «Vaciar ficha», «Restaurar» or «Corregir la fecha de baja» did nothing when somebody else changed the record while its dialog
- * was open (memberships#145, memberships#161, memberships#154). Filament closes the dialog of an action that is no longer
- * allowed on its record, or whose row is no longer in the list, without a word: it would look as if it had
- * been done.
+ * Says why «Vaciar ficha», «Restaurar» or «Corregir la fecha de baja» did nothing when somebody else changed
+ * the record while its dialog was open (memberships#145, memberships#161, memberships#154). Filament closes
+ * the dialog of an action that is no longer allowed on its record, or whose row is no longer in the list,
+ * without a word: it would look as if it had been done.
  *
  * It only tells, and only whoever may do it: allowing it is still for the policy and each service.
  *
