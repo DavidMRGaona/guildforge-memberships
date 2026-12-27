@@ -4,20 +4,26 @@ declare(strict_types=1);
 
 namespace Modules\Memberships\Filament\Concerns;
 
+use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
+use Filament\Actions\RestoreAction;
 use Filament\Resources\Pages\Page;
 use Filament\Support\Components\Attributes\Exposed;
 use Livewire\Attributes\Locked;
+use Modules\Memberships\Domain\Enums\MemberRestorationOutcome;
 use Modules\Memberships\Domain\Enums\RecordEmptyingOutcome;
 use Modules\Memberships\Filament\Actions\EmptyRecordAction;
+use Modules\Memberships\Filament\Actions\RestoreMemberActions;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Privacy\FormerMemberRecordEmptier;
+use Modules\Memberships\Infrastructure\Privacy\MemberRestorer;
 
 /**
- * Says why «Vaciar ficha» did nothing when somebody else changed the record while its dialog was open
- * (memberships#145). Filament closes the dialog of an action that is no longer allowed on its record, or
- * whose row is no longer in the list, without a word: it would look as if the record had been emptied.
+ * Says why «Vaciar ficha» or «Restaurar» did nothing when somebody else changed the record while its dialog
+ * was open (memberships#145, memberships#161). Filament closes the dialog of an action that is no longer
+ * allowed on its record, or whose row is no longer in the list, without a word: it would look as if it had
+ * been done.
  *
- * It only tells, and only whoever may empty records: allowing it is still for the policy and the emptier.
+ * It only tells, and only whoever may do it: allowing it is still for the policy and each service.
  *
  * @phpstan-require-extends Page
  */
@@ -26,6 +32,10 @@ trait TellsWhyRecordStays
     /** The record whose dialog was opened last, kept since Filament forgets it with its row; the browser cannot change it */
     #[Locked]
     public ?string $emptying = null;
+
+    /** The same for «Restaurar» */
+    #[Locked]
+    public ?string $restoring = null;
 
     /**
      * @param  array<string, mixed>  $arguments
@@ -36,19 +46,49 @@ trait TellsWhyRecordStays
     {
         // What another dialog was about says nothing about this one
         $this->emptying = null;
+        $this->restoring = null;
 
         $mounted = parent::mountAction($name, $arguments, $context);
 
-        if ($name === EmptyRecordAction::NAME) {
+        if (in_array($name, [EmptyRecordAction::NAME, RestoreAction::getDefaultName()], true)) {
+            // Several at once have no record of their own
             $record = $this->getMountedAction()?->getRecord();
-            $this->emptying = $record instanceof MemberModel ? $record->id : null;
+            $memberId = $record instanceof MemberModel ? $record->id : null;
+
+            if ($name === EmptyRecordAction::NAME) {
+                $this->emptying = $memberId;
+            } else {
+                $this->restoring = $memberId;
+            }
         }
 
         return $mounted;
     }
 
-    /** Whether the record of the open dialog can no longer be emptied, once it is told why */
+    /** Whether what the open dialog is about can no longer be done, once it is told why */
     private function toldWhyRecordStays(): bool
+    {
+        return $this->toldWhyStaysDeleted() || $this->toldWhyStaysFull();
+    }
+
+    private function toldWhyStaysDeleted(): bool
+    {
+        $memberId = $this->restoring;
+        $this->restoring = null;
+        $actor = auth()->user();
+        $why = $memberId !== null && $actor instanceof UserModel ? app(MemberRestorer::class)->whyNot($memberId, $actor) : null;
+
+        if (! $why instanceof MemberRestorationOutcome || $why === MemberRestorationOutcome::NotAllowed) {
+            return false;
+        }
+
+        RestoreMemberActions::tell($why);
+        $this->closeDialog();
+
+        return true;
+    }
+
+    private function toldWhyStaysFull(): bool
     {
         $memberId = $this->emptying;
         $this->emptying = null;
@@ -68,12 +108,16 @@ trait TellsWhyRecordStays
         }
 
         EmptyRecordAction::tell($why);
+        $this->closeDialog();
 
+        return true;
+    }
+
+    private function closeDialog(): void
+    {
         if ($this->mountedActions !== []) {
             $this->unmountAction();
         }
-
-        return true;
     }
 
     /** Once the dialog has closed there is nothing left to tell; a box left unticked keeps it open */
@@ -81,6 +125,7 @@ trait TellsWhyRecordStays
     {
         if (blank($this->mountedActions)) {
             $this->emptying = null;
+            $this->restoring = null;
         }
     }
 }

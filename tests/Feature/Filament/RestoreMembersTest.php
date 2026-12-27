@@ -4,16 +4,24 @@ declare(strict_types=1);
 
 namespace Modules\Memberships\Tests\Feature\Filament;
 
+use App\Domain\Impersonation\Enums\ImpersonationMode;
+use App\Infrastructure\Impersonation\ImpersonationContext;
 use App\Infrastructure\Persistence\Eloquent\Models\PermissionModel;
 use App\Infrastructure\Persistence\Eloquent\Models\RoleModel;
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\Testing\TestAction;
+use Filament\Notifications\Livewire\Notifications;
+use Filament\Notifications\Notification;
+use Filament\Notifications\NotificationMailbox;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Modules\Memberships\Domain\Enums\MemberRestorationOutcome;
 use Modules\Memberships\Filament\RelationManagers\FeesRelationManager;
 use Modules\Memberships\Filament\RelationManagers\MembershipsRelationManager;
 use Modules\Memberships\Filament\Resources\FeeStructureResource;
@@ -23,6 +31,9 @@ use Modules\Memberships\Filament\Resources\MemberResource\Pages\ListMembers;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipFeeModel;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MembershipModel;
+use Modules\Memberships\Infrastructure\Privacy\FormerMemberAnonymizer;
+use Modules\Memberships\Infrastructure\Privacy\MemberRestorer;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Modules\InteractsWithModulePanel;
 use Tests\Support\Modules\ModuleTestCase;
 
@@ -244,6 +255,191 @@ final class RestoreMembersTest extends ModuleTestCase
 
         $this->assertSame('Ver ficha', $this->rowAction($table, 'edit', $deleted)->getLabel());
         $this->assertNotSame('Ver ficha', $this->rowAction($table, 'edit', $active)->getLabel());
+    }
+
+    /** The dialog was open while the nightly run, or somebody else, changed the record (memberships#161) */
+    #[DataProvider('changesMeanwhile')]
+    public function test_a_record_changed_while_the_dialog_was_open_stays_and_it_is_said(string $change, string $said): void
+    {
+        $this->actingAsPanelAdmin();
+
+        foreach (['list', 'page'] as $where) {
+            $member = $this->member("1-{$where}");
+            $member->delete();
+            $component = $where === 'list'
+                ? Livewire::test(ListMembers::class)->filterTable('blocked', true)->mountAction(TestAction::make('restore')->table($member))
+                : Livewire::test(EditMember::class, ['record' => $member->getRouteKey()])->mountAction('restore');
+            $this->change($member, $change);
+            $before = $this->stored($member);
+
+            $component->call('callMountedAction')->assertNotified($said)->assertNotNotified('Registro restaurado');
+
+            $this->assertSame($before, $this->stored($member), $where);
+        }
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function changesMeanwhile(): iterable
+    {
+        yield 'emptied' => ['empty', 'Esta ficha ya no se puede restaurar'];
+        yield 'restored' => ['restore', 'La ficha ya estaba restaurada'];
+    }
+
+    /** Between reading the record and saving it, which is when the copy read before would be written */
+    #[DataProvider('changesMeanwhile')]
+    public function test_a_record_changed_once_the_action_had_read_it_stays_too(string $change, string $said): void
+    {
+        $this->actingAsPanelAdmin();
+        $member = $this->member('0001');
+        $member->delete();
+        $list = Livewire::test(ListMembers::class)->filterTable('blocked', true)->mountAction(TestAction::make('restore')->table($member));
+        $before = null;
+        $this->beforeRestoring(function () use ($member, $change, &$before): void {
+            $this->change($member, $change);
+            $before = $this->stored($member);
+        });
+
+        $list->callMountedAction()->assertNotified($said)->assertNotNotified('Registro restaurado');
+
+        $this->assertNotNull($before);
+        $this->assertSame($before, $this->stored($member));
+    }
+
+    public function test_in_bulk_the_others_are_restored_and_it_says_how_many_are_not(): void
+    {
+        $this->actingAsPanelAdmin();
+        $members = array_map(fn (int $number): MemberModel => $this->member("000{$number}"), [1, 2, 3, 4]);
+
+        foreach ($members as $member) {
+            $member->delete();
+        }
+
+        $list = Livewire::test(ListMembers::class)
+            ->filterTable('blocked', true)
+            ->selectTableRecords(array_map(static fn (MemberModel $member): string => $member->id, $members));
+        $this->change($members[0], 'empty');
+        $this->beforeRestoring(fn () => $this->change($members[2], 'empty'));
+
+        $list->callAction(TestAction::make('restore')->table()->bulk());
+
+        $this->assertSame('Se han restaurado 2 fichas de 4: 2 fichas no se han restaurado: ya no tienen los datos de la persona.', strip_tags($this->notified()));
+        $this->assertSame([true, false, true, false], array_map(fn (MemberModel $member): bool => $this->reload($member)->trashed(), $members));
+        $this->assertNotNull($this->reload($members[0])->left_on);
+    }
+
+    public function test_in_bulk_with_every_record_emptied_meanwhile_it_says_so(): void
+    {
+        $this->actingAsPanelAdmin();
+        $member = $this->member('0001');
+        $member->delete();
+        $list = Livewire::test(ListMembers::class)->filterTable('blocked', true)->selectTableRecords([$member->id]);
+        $this->change($member, 'empty');
+
+        $list->callAction(TestAction::make('restore')->table()->bulk());
+
+        $this->assertSame('No se ha restaurado ninguna ficha: 1 ficha no se ha restaurado: ya no tiene los datos de la persona.', strip_tags($this->notified()));
+        $this->assertTrue($this->reload($member)->trashed());
+    }
+
+    public function test_in_bulk_the_policy_is_asked_for_each_record(): void
+    {
+        $member = $this->member('0001');
+        $member->delete();
+        $this->actingAs($this->editorWith(['memberships:members.view_any', self::VIEW_BLOCKED]));
+
+        Livewire::test(ListMembers::class)
+            ->filterTable('blocked', true)
+            ->selectTableRecords([$member->id])
+            ->callAction(TestAction::make('restore')->table()->bulk());
+
+        $this->assertTrue($this->reload($member)->trashed());
+        $this->assertStringContainsString('No tienes permiso para restaurar 1 ficha.', $this->notified());
+    }
+
+    public function test_restoring_goes_through_the_model_which_gives_the_role_and_the_activity_back(): void
+    {
+        $this->actingAsPanelAdmin();
+        $account = UserModel::factory()->create();
+        $member = $this->member('0001');
+        $member->update(['user_id' => $account->id]);
+        $restored = [];
+        MemberModel::restored(static function (MemberModel $model) use (&$restored): void {
+            $restored[] = $model->id;
+        });
+        $member->delete();
+
+        Livewire::test(ListMembers::class)
+            ->filterTable('blocked', true)
+            ->selectTableRecords([$member->id])
+            ->callAction(TestAction::make('restore')->table()->bulk());
+
+        $this->assertSame([$member->id], $restored);
+    }
+
+    public function test_nothing_is_restored_as_somebody_else_only_looking(): void
+    {
+        $member = $this->member('0001');
+        $member->delete();
+        $target = $this->actingAsPanelAdmin();
+        app(ImpersonationContext::class)->activate(UserModel::factory()->admin()->create(), $target, ImpersonationMode::ReadOnly, 'log-id');
+
+        $restorer = app(MemberRestorer::class);
+        $this->assertSame(MemberRestorationOutcome::Impersonating, $restorer->restore($member->id, $target));
+        $this->assertSame([$member->id => MemberRestorationOutcome::Impersonating], $restorer->restoreAll([$member->id], $target));
+        $this->assertTrue($this->reload($member)->trashed());
+    }
+
+    public function test_whoever_may_not_restore_is_told_nothing_of_the_record(): void
+    {
+        $member = $this->member('0001');
+        $member->delete();
+        $this->change($member, 'empty');
+        $viewer = $this->editorWith(['memberships:members.view_any', self::VIEW_BLOCKED]);
+        $restorer = app(MemberRestorer::class);
+
+        $this->assertSame(MemberRestorationOutcome::NotAllowed, $restorer->restore($member->id, $viewer));
+        $this->assertSame(MemberRestorationOutcome::NotAllowed, $restorer->whyNot($member->id, $viewer));
+        $member->forceDelete();
+        $this->assertSame(MemberRestorationOutcome::Gone, $restorer->whyNot($member->id, UserModel::factory()->admin()->create()));
+    }
+
+    /** Runs once, as soon as somebody starts locking the records */
+    private function beforeRestoring(Closure $change): void
+    {
+        $done = false;
+        $this->app->extend(MemberRestorer::class, static function (MemberRestorer $restorer) use ($change, &$done): MemberRestorer {
+            if (! $done) {
+                $done = true;
+                $change();
+            }
+
+            return $restorer;
+        });
+    }
+
+    private function change(MemberModel $member, string $change): void
+    {
+        $record = $this->reload($member);
+        $change === 'empty'
+            ? DB::transaction(static fn () => app(FormerMemberAnonymizer::class)->anonymize($record))
+            : $record->restore();
+    }
+
+    /** @return array<string, mixed> as the database has it */
+    private function stored(MemberModel $member): array
+    {
+        return (array) DB::table('memberships_members')->where('id', $member->id)->sole();
+    }
+
+    /** Everything said on the screen, once */
+    private function notified(): string
+    {
+        app(NotificationMailbox::class)->flush();
+        $notifications = new Notifications;
+        $notifications->mount();
+        $notifications->pullNotifications();
+
+        return implode("\n", $notifications->notifications->map(static fn (Notification $said): string => "{$said->getTitle()}: {$said->getBody()}")->all());
     }
 
     /**

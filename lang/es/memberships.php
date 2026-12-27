@@ -421,6 +421,40 @@ return [
         ],
     ],
 
+    'restore_record' => [
+        'one' => [
+            'impersonating' => [
+                'title' => 'No se puede restaurar una ficha en modo de solo mirar',
+                'body' => 'Vuelve a tu cuenta para hacerlo. No se ha cambiado nada.',
+            ],
+            'gone' => [
+                'title' => 'La ficha ya no existe',
+                'body' => 'Alguien la ha eliminado mientras tanto. No se ha cambiado nada.',
+            ],
+            'anonymized' => [
+                'title' => 'Esta ficha ya no se puede restaurar',
+                'body' => 'Alguien la ha vaciado mientras tanto, o ha terminado su plazo, y ya no tiene los datos de la persona. No se ha cambiado nada.',
+            ],
+            'not_deleted' => [
+                'title' => 'La ficha ya estaba restaurada',
+                'body' => 'Alguien la ha restaurado mientras tanto. No se ha cambiado nada.',
+            ],
+            'not_allowed' => [
+                'title' => 'No tienes permiso para restaurar esta ficha',
+                'body' => 'No se ha cambiado nada.',
+            ],
+        ],
+        'several' => [
+            'restored' => '{0} No se ha restaurado ninguna ficha|{1} Se ha restaurado :count ficha de :total|[2,*] Se han restaurado :count fichas de :total',
+            'failed' => '{1} :count ficha no se ha podido restaurar. Vuelve a intentarlo.|[2,*] :count fichas no se han podido restaurar. Vuelve a intentarlo.',
+            'impersonating' => 'No se pueden restaurar fichas en modo de solo mirar.',
+            'gone' => '{1} :count ficha ya no existe.|[2,*] :count fichas ya no existen.',
+            'anonymized' => '{1} :count ficha no se ha restaurado: ya no tiene los datos de la persona.|[2,*] :count fichas no se han restaurado: ya no tienen los datos de la persona.',
+            'not_deleted' => '{1} :count ficha ya estaba restaurada.|[2,*] :count fichas ya estaban restauradas.',
+            'not_allowed' => '{1} No tienes permiso para restaurar :count ficha.|[2,*] No tienes permiso para restaurar :count fichas.',
+        ],
+    ],
+
     'blocked_exists' => [
         'title' => 'Ya hay una ficha con este email o esta cuenta',
         'body' => 'Consulta con la administración.',

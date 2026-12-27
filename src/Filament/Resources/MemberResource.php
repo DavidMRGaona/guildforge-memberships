@@ -13,8 +13,6 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Actions\RestoreAction;
-use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
@@ -38,6 +36,7 @@ use Modules\Memberships\Domain\Enums\MemberStatus;
 use Modules\Memberships\Domain\Enums\MemberType;
 use Modules\Memberships\Filament\Actions\EmptyRecordAction;
 use Modules\Memberships\Filament\Actions\ReactivateMemberAction;
+use Modules\Memberships\Filament\Actions\RestoreMemberActions;
 use Modules\Memberships\Filament\Actions\SharedAddressActions;
 use Modules\Memberships\Filament\Resources\MemberResource\Pages\CreateMember;
 use Modules\Memberships\Filament\Resources\MemberResource\Pages\EditMember;
@@ -409,7 +408,7 @@ class MemberResource extends BaseResource
                     DeleteAction::make()
                         ->modalDescription(static fn (FormerMemberTexts $texts): string => $texts->leaving('delete_description'))
                         ->hidden(fn (MemberModel $record): bool => $record->isBlocked()),
-                    RestoreAction::make(),
+                    RestoreMemberActions::one(),
                     ReactivateMemberAction::make(),
                     ...SharedAddressActions::make(),
                     EmptyRecordAction::make(),
@@ -421,7 +420,7 @@ class MemberResource extends BaseResource
                 BulkActionGroup::make([
                     DeleteBulkAction::make()
                         ->modalDescription(static fn (FormerMemberTexts $texts): string => $texts->leaving('delete_description')),
-                    RestoreBulkAction::make()
+                    RestoreMemberActions::several()
                         ->hidden(fn (ListMembers $livewire): bool => blank($livewire->getTableFilterState(self::BLOCKED_FILTER)['value'] ?? null)),
                 ]),
             ])

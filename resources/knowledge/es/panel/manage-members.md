@@ -114,7 +114,7 @@ Hacen falta los permisos **Ver listado de socios** y **Ver fichas bloqueadas**. 
 2. **Ver ficha**, en el menú **⋯** de su fila, la abre solo para consultarla, con sus cuotas y pagos. Necesita también **Editar socio**. Bajo el título dice qué día perderá sus datos, o que no tiene fecha de fin. Ese día es el del fin del plazo, contado desde la baja. Si entonces tiene todavía una cuota activa o pendiente sin terminar, es el día siguiente al fin de esa cuota.
 3. Si la persona vuelve a la asociación, pulsa **Reactivar**. Si la ficha estaba borrada, pulsa **Restaurar**, que necesita el permiso **Eliminar socio**.
 
-La ficha vuelve a la lista con su número, sus cuotas y sus pagos, y la cuenta recupera el rol de socio si cumple lo demás. Una ficha borrada cuando ya estaba en **Inactivo** o **Expulsado** sigue bloqueada al restaurarla, hasta que la reactives. Una ficha anonimizada ya no se puede recuperar.
+La ficha vuelve a la lista con su número, sus cuotas y sus pagos, y la cuenta recupera el rol de socio si cumple lo demás. Una ficha borrada cuando ya estaba en **Inactivo** o **Expulsado** sigue bloqueada al restaurarla, hasta que la reactives. Una ficha anonimizada ya no se puede recuperar. Si restauras varias a la vez y alguna se ha anonimizado mientras tanto, se restauran las demás y un aviso dice cuántas no.
 
 ## Vaciar una ficha de baja
 
