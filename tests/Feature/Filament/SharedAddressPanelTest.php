@@ -383,13 +383,13 @@ final class SharedAddressPanelTest extends ModuleTestCase
         $account = UserModel::factory()->create();
         $this->lucia->update(['user_id' => $account->id, 'status' => 'inactive', 'left_on' => '2001-01-01']);
         EmailLogModel::query()->create(['id' => (string) Str::uuid(), 'recipient' => self::EMAIL, 'subject' => 'Tu inscripción', 'mailer' => 'smtp', 'status' => 'sent']);
-        $logged = static fn (): int => EmailLogModel::query()->where('recipient', self::EMAIL)->count();
-        $this->assertSame(1, $logged());
+        $this->assertDatabaseHas('email_logs', ['recipient' => self::EMAIL]);
         $address = $this->requests()->targetOfAddress($this->actor(), self::EMAIL);
         $ofAccount = $this->requests()->targetOfAccount($this->actor(), $account->id);
 
         $rest = $this->eraseAsThePanel($address);
-        $this->assertSame([0, true], [$logged(), $rest->somethingWent]);
+        $this->assertTrue($rest->somethingWent);
+        $this->assertDatabaseMissing('email_logs', ['recipient' => self::EMAIL]);
         $this->assertContains('memberships.member', $this->toReview($rest));
         $this->assertSame('Lucía', $this->stored($this->lucia)->first_name, 'Nobody touches it from the address');
 
@@ -422,7 +422,9 @@ final class SharedAddressPanelTest extends ModuleTestCase
 
         $this->page($this->lucia)->callAction(EmptyRecordAction::NAME, data: ['confirmation' => true]);
         $this->assertSame(self::EMAIL, $this->stored($this->lucia)->email);
-        $this->assertTrue(Livewire::test(MembershipsRelationManager::class, ['ownerRecord' => $this->stored($this->lucia), 'pageClass' => EditMember::class])->instance()->isReadOnly());
+        $memberships = Livewire::test(MembershipsRelationManager::class, ['ownerRecord' => $this->stored($this->lucia), 'pageClass' => EditMember::class])->instance();
+        $this->assertInstanceOf(MembershipsRelationManager::class, $memberships);
+        $this->assertTrue($memberships->isReadOnly());
 
         $period->newQueryWithoutScopes()->whereKey($period->id)->update(['status' => 'cancelled']);
         $this->page($this->lucia)->callAction(EmptyRecordAction::NAME, data: ['confirmation' => true])->assertHasNoActionErrors();
