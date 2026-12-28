@@ -93,14 +93,14 @@ final class EmptyFormerMemberRecordTest extends ModuleTestCase
 
         foreach ([[], ['confirmation' => false]] as $unticked) {
             Livewire::test(ListMembers::class)
-                ->filterTable('blocked', true)
+                ->filterTable('blocked', '1')
                 ->callAction($action, $unticked)
                 ->assertHasActionErrors(['confirmation']);
         }
         $this->assertSame('Lucía', $this->stored($member)->first_name);
 
         Livewire::test(ListMembers::class)
-            ->filterTable('blocked', true)
+            ->filterTable('blocked', '1')
             ->mountAction($action)
             ->assertMountedActionModalDontSee('El vínculo se perderá')
             ->setActionData(self::CONFIRMED)
@@ -182,7 +182,7 @@ final class EmptyFormerMemberRecordTest extends ModuleTestCase
         $this->actingAsEmptier();
 
         $back = $this->formerMember();
-        $page = Livewire::test(ListMembers::class)->filterTable('blocked', false)->mountAction(TestAction::make('emptyRecord')->table($back))->setActionData(self::CONFIRMED);
+        $page = Livewire::test(ListMembers::class)->filterTable('blocked', '0')->mountAction(TestAction::make('emptyRecord')->table($back))->setActionData(self::CONFIRMED);
         $this->stored($back)->update(['status' => 'active']);
         $page->callMountedAction();
         $this->assertSame('Lucía', $this->stored($back)->first_name);
@@ -219,7 +219,7 @@ final class EmptyFormerMemberRecordTest extends ModuleTestCase
         foreach (['1', '0'] as $filter) {
             $member = $this->formerMember();
             $list = Livewire::test(ListMembers::class)
-                ->filterTable('blocked', (bool) $filter)
+                ->filterTable('blocked', $filter)
                 ->mountAction(TestAction::make('emptyRecord')->table($member))
                 ->setActionData(self::CONFIRMED);
             $change($this->stored($member));
@@ -253,7 +253,7 @@ final class EmptyFormerMemberRecordTest extends ModuleTestCase
         $inList = $this->formerMember();
         $inPage = $this->formerMember();
         $pages = [
-            Livewire::test(ListMembers::class)->filterTable('blocked', true)->mountAction(TestAction::make('emptyRecord')->table($inList)),
+            Livewire::test(ListMembers::class)->filterTable('blocked', '1')->mountAction(TestAction::make('emptyRecord')->table($inList)),
             Livewire::test(EditMember::class, ['record' => $inPage->getRouteKey()])->mountAction('emptyRecord'),
         ];
 
@@ -271,7 +271,7 @@ final class EmptyFormerMemberRecordTest extends ModuleTestCase
         foreach (['list', 'page'] as $where) {
             $member = $this->formerMember();
             $page = $where === 'list'
-                ? Livewire::test(ListMembers::class)->filterTable('blocked', true)->mountAction(TestAction::make('emptyRecord')->table($member))
+                ? Livewire::test(ListMembers::class)->filterTable('blocked', '1')->mountAction(TestAction::make('emptyRecord')->table($member))
                 : Livewire::test(EditMember::class, ['record' => $member->getRouteKey()])->mountAction('emptyRecord');
             $page->call('callMountedAction')->assertHasActionErrors(['confirmation'])->assertSet('emptying', $member->id);
             $this->stored($member)->update(['status' => 'active']);
@@ -287,7 +287,7 @@ final class EmptyFormerMemberRecordTest extends ModuleTestCase
         $user = $this->actingAsEmptier();
         $member = $this->formerMember();
         $list = Livewire::test(ListMembers::class)
-            ->filterTable('blocked', false)
+            ->filterTable('blocked', '0')
             ->mountAction(TestAction::make('emptyRecord')->table($member))
             ->setActionData(self::CONFIRMED);
         $user->roles()->detach();

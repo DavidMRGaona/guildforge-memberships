@@ -249,6 +249,8 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
             'status' => $member->status->value,
             'joined_on' => CalendarDate::of($member->joined_at)->format('Y-m-d'),
             'left_on' => $member->leftOn()?->format('Y-m-d'),
+            // Nobody kept the day itself: it is the latest it may have been
+            'left_on_is_estimated' => $member->isBlocked() ? $member->isLeavingDayEstimated() : null,
             'blocked' => $member->isBlocked(),
             'blocked_reason' => $member->isBlocked() ? __(self::TEXTS.'blocked_reason') : null,
             'kept_until' => $kept instanceof DateTimeImmutable ? $kept->format('Y-m-d') : null,
@@ -294,7 +296,7 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
             'member_type' => $member->member_type->label(),
             'status' => $member->status->label(),
             'joined_at' => CalendarDate::of($member->joined_at)->format('d/m/Y'),
-            'left_on' => $member->leftOn()?->format('d/m/Y'),
+            'left_on' => $this->leftOnNote($member),
             'blocked' => $member->isBlocked() ? $this->blockedNote($member) : null,
             'notes' => $this->written($member->notes),
         ]);
@@ -337,6 +339,13 @@ final readonly class MemberPersonalDataSource implements PersonalDataSourceInter
         }
 
         return new PersonalDataRecordDTO($title, $labelled);
+    }
+
+    private function leftOnNote(MemberModel $member): ?string
+    {
+        $day = $member->leftOn()?->format('d/m/Y');
+
+        return $member->isLeavingDayEstimated() ? (string) __(self::TEXTS.'estimated_day', ['day' => $day]) : $day;
     }
 
     private function blockedNote(MemberModel $member): string

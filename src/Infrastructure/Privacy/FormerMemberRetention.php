@@ -46,12 +46,6 @@ final readonly class FormerMemberRetention
         return $this->period()?->after($leftOn);
     }
 
-    /** @throws RetentionPolicyUnavailableException */
-    public function isOver(DateTimeImmutable $leftOn): bool
-    {
-        return $this->hasCome($this->endsOn($leftOn));
-    }
-
     /**
      * The night this record is anonymized, the only answer to that question: what the panel and the person
      * are told, and what the nightly run goes by. Null when it never is. The period counts from the day they
@@ -76,19 +70,25 @@ final readonly class FormerMemberRetention
         return $member->isBlocked() && $this->hasCome($this->endsForRecord($member));
     }
 
-    /** For what warns of it: a period nobody can read may be over too, one that is off never is */
-    public function isOverOrUnknown(DateTimeImmutable $leftOn): bool
+    /**
+     * For what warns before saving that day: whether the next nightly run may empty the record, which is not
+     * undone. It runs at midnight of the display zone (MembershipsServiceProvider), so a period that ends
+     * tomorrow is over by then. One nobody can read may be over too, and one that is off never is.
+     */
+    public function mayEndByNextRun(DateTimeImmutable $leftOn): bool
     {
         try {
-            return $this->isOver($leftOn);
+            $day = $this->endsOn($leftOn);
         } catch (RetentionPolicyUnavailableException) {
             return true;
         }
+
+        return $day instanceof DateTimeImmutable && $day <= CalendarDate::today()->modify('+1 day');
     }
 
     /**
      * Whoever left after this day is still inside the period; null when everybody is. A day of slack,
-     * since the 29th of February counts back and forth differently: isOver() decides.
+     * since the 29th of February counts back and forth differently: isOverForRecord() decides.
      *
      * @throws RetentionPolicyUnavailableException
      */

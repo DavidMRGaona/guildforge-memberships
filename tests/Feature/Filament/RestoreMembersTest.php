@@ -71,9 +71,9 @@ final class RestoreMembersTest extends ModuleTestCase
         Livewire::test(ListMembers::class)
             ->assertCanSeeTableRecords([$active])
             ->assertCanNotSeeTableRecords([$deleted])
-            ->filterTable('blocked', false)
+            ->filterTable('blocked', '0')
             ->assertCanSeeTableRecords([$active, $deleted])
-            ->filterTable('blocked', true)
+            ->filterTable('blocked', '1')
             ->assertCanSeeTableRecords([$deleted])
             ->assertCanNotSeeTableRecords([$active]);
     }
@@ -85,7 +85,7 @@ final class RestoreMembersTest extends ModuleTestCase
         $member->delete();
 
         Livewire::test(ListMembers::class)
-            ->filterTable('blocked', true)
+            ->filterTable('blocked', '1')
             ->callAction(TestAction::make('restore')->table($member))
             ->assertNotified();
 
@@ -104,7 +104,7 @@ final class RestoreMembersTest extends ModuleTestCase
         $this->assertNotNull($this->reloadFee($fee)->paid_at);
 
         Livewire::test(ListMembers::class)
-            ->filterTable('blocked', true)
+            ->filterTable('blocked', '1')
             ->callAction(TestAction::make('restore')->table($member));
 
         $this->assertSame(1, MembershipModel::query()->where('member_id', $member->id)->count());
@@ -121,7 +121,7 @@ final class RestoreMembersTest extends ModuleTestCase
         $second->delete();
 
         Livewire::test(ListMembers::class)
-            ->filterTable('blocked', true)
+            ->filterTable('blocked', '1')
             ->selectTableRecords([$first->getKey(), $second->getKey()])
             ->callAction(TestAction::make('restore')->table()->bulk())
             ->assertNotified();
@@ -137,7 +137,7 @@ final class RestoreMembersTest extends ModuleTestCase
         $deleted = $this->member('0002');
         $deleted->delete();
 
-        $table = $this->tableOf(Livewire::test(ListMembers::class)->filterTable('blocked', false));
+        $table = $this->tableOf(Livewire::test(ListMembers::class)->filterTable('blocked', '0'));
 
         // Filament caches a grouped action's visibility by the record's object id, so each
         // action is asked about the test's own record
@@ -153,11 +153,11 @@ final class RestoreMembersTest extends ModuleTestCase
         $member->delete();
 
         $this->actingAs($this->editorWith([self::DELETE_PERMISSION, 'memberships:members.view_any', self::VIEW_BLOCKED]));
-        $table = $this->tableOf(Livewire::test(ListMembers::class)->filterTable('blocked', true));
+        $table = $this->tableOf(Livewire::test(ListMembers::class)->filterTable('blocked', '1'));
         $this->assertFalse($this->rowAction($table, 'restore', $member)->isHidden());
 
         $this->actingAs($this->editorWith(['memberships:members.view_any', self::VIEW_BLOCKED]));
-        $table = $this->tableOf(Livewire::test(ListMembers::class)->filterTable('blocked', true));
+        $table = $this->tableOf(Livewire::test(ListMembers::class)->filterTable('blocked', '1'));
         $this->assertTrue($this->rowAction($table, 'restore', $member)->isHidden());
     }
 
@@ -168,7 +168,7 @@ final class RestoreMembersTest extends ModuleTestCase
         $this->actingAs($this->editorWith(['memberships:members.view_any', self::VIEW_BLOCKED]));
 
         Livewire::test(ListMembers::class)
-            ->filterTable('blocked', true)
+            ->filterTable('blocked', '1')
             ->mountAction(TestAction::make('restore')->table($member))
             ->callMountedAction();
 
@@ -252,7 +252,7 @@ final class RestoreMembersTest extends ModuleTestCase
         $deleted = $this->member('0002');
         $deleted->delete();
 
-        $table = $this->tableOf(Livewire::test(ListMembers::class)->filterTable('blocked', false));
+        $table = $this->tableOf(Livewire::test(ListMembers::class)->filterTable('blocked', '0'));
 
         $this->assertSame('Ver ficha', $this->rowAction($table, 'edit', $deleted)->getLabel());
         $this->assertNotSame('Ver ficha', $this->rowAction($table, 'edit', $active)->getLabel());
@@ -268,7 +268,7 @@ final class RestoreMembersTest extends ModuleTestCase
             $member = $this->member("1-{$where}");
             $member->delete();
             $component = $where === 'list'
-                ? Livewire::test(ListMembers::class)->filterTable('blocked', true)->mountAction(TestAction::make('restore')->table($member))
+                ? Livewire::test(ListMembers::class)->filterTable('blocked', '1')->mountAction(TestAction::make('restore')->table($member))
                 : Livewire::test(EditMember::class, ['record' => $member->getRouteKey()])->mountAction('restore');
             $this->change($member, $change);
             $before = $this->stored($member);
@@ -293,7 +293,7 @@ final class RestoreMembersTest extends ModuleTestCase
         $this->actingAsPanelAdmin();
         $member = $this->member('0001');
         $member->delete();
-        $list = Livewire::test(ListMembers::class)->filterTable('blocked', true)->mountAction(TestAction::make('restore')->table($member));
+        $list = Livewire::test(ListMembers::class)->filterTable('blocked', '1')->mountAction(TestAction::make('restore')->table($member));
         $before = null;
         $this->beforeRestoring(function () use ($member, $change, &$before): void {
             $this->change($member, $change);
@@ -316,7 +316,7 @@ final class RestoreMembersTest extends ModuleTestCase
         }
 
         $list = Livewire::test(ListMembers::class)
-            ->filterTable('blocked', true)
+            ->filterTable('blocked', '1')
             ->selectTableRecords(array_map(static fn (MemberModel $member): string => $member->id, $members));
         $this->change($members[0], 'empty');
         $this->beforeRestoring(fn () => $this->change($members[2], 'empty'));
@@ -333,7 +333,7 @@ final class RestoreMembersTest extends ModuleTestCase
         $this->actingAsPanelAdmin();
         $member = $this->member('0001');
         $member->delete();
-        $list = Livewire::test(ListMembers::class)->filterTable('blocked', true)->selectTableRecords([$member->id]);
+        $list = Livewire::test(ListMembers::class)->filterTable('blocked', '1')->selectTableRecords([$member->id]);
         $this->change($member, 'empty');
 
         $list->callAction(TestAction::make('restore')->table()->bulk());
@@ -349,7 +349,7 @@ final class RestoreMembersTest extends ModuleTestCase
         $this->actingAs($this->editorWith(['memberships:members.view_any', self::VIEW_BLOCKED]));
 
         Livewire::test(ListMembers::class)
-            ->filterTable('blocked', true)
+            ->filterTable('blocked', '1')
             ->selectTableRecords([$member->id])
             ->callAction(TestAction::make('restore')->table()->bulk());
 
@@ -372,7 +372,7 @@ final class RestoreMembersTest extends ModuleTestCase
         $this->assertFalse($holds());
 
         Livewire::test(ListMembers::class)
-            ->filterTable('blocked', true)
+            ->filterTable('blocked', '1')
             ->selectTableRecords([$member->id])
             ->callAction(TestAction::make('restore')->table()->bulk());
 
@@ -396,7 +396,7 @@ final class RestoreMembersTest extends ModuleTestCase
         $this->change($old, 'empty');
 
         $list = Livewire::test(ListMembers::class)
-            ->filterTable('blocked', true)
+            ->filterTable('blocked', '1')
             ->set('isTrackingDeselectedTableRecords', true)
             ->mountAction(TestAction::make('restore')->table()->bulk());
 
@@ -428,7 +428,7 @@ final class RestoreMembersTest extends ModuleTestCase
         $deleted->delete();
 
         Livewire::test(ListMembers::class)
-            ->filterTable('blocked', true)
+            ->filterTable('blocked', '1')
             ->selectTableRecords([$inactive->id, $deleted->id])
             ->callAction(TestAction::make('restore')->table()->bulk());
 
