@@ -20,6 +20,7 @@ use Filament\Notifications\NotificationMailbox;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Modules\Memberships\Domain\Enums\MemberRestorationOutcome;
@@ -414,8 +415,164 @@ final class RestoreMembersTest extends ModuleTestCase
     public static function allSelected(): iterable
     {
         yield 'every one is back' => [2, 0, 'Registros restaurados: '];
-        yield 'one is missing' => [2, 1, 'Se ha restaurado 1 ficha de 2: 1 ficha ha cambiado mientras tanto y no se ha restaurado.'];
-        yield 'none is back' => [1, 1, 'No se ha restaurado ninguna ficha: 1 ficha ha cambiado mientras tanto y no se ha restaurado.'];
+        yield 'one is missing' => [2, 1, 'Se ha restaurado 1 ficha de 2: 1 ficha no se ha restaurado: ya no tiene los datos de la persona.'];
+        yield 'none is back' => [1, 1, 'No se ha restaurado ninguna ficha: 1 ficha no se ha restaurado: ya no tiene los datos de la persona.'];
+    }
+
+    /** Nobody saw it in the list that was confirmed (memberships#165) */
+    #[DataProvider('waysOfChoosing')]
+    public function test_a_record_deleted_while_the_dialog_was_open_stays_deleted(bool $all): void
+    {
+        $this->actingAsPanelAdmin();
+        [$first, $second] = $this->deleted(2);
+        $other = $this->member('0008');
+        $list = $this->confirming($all, [$first, $second]);
+        $other->delete();
+
+        $list->callMountedAction();
+
+        $this->assertSame('Registros restaurados: ', strip_tags($this->notified()));
+        $this->assertSame([false, false, true], $this->trashed([$first, $second, $other]));
+    }
+
+    /** One less and one more are the same number (memberships#165) */
+    #[DataProvider('waysOfChoosing')]
+    public function test_one_emptied_and_another_deleted_meanwhile_are_not_taken_for_each_other(bool $all): void
+    {
+        $this->actingAsPanelAdmin();
+        [$first, $second] = $this->deleted(2);
+        $other = $this->member('0008');
+        $list = $this->confirming($all, [$first, $second]);
+        $this->change($first, 'empty');
+        $other->delete();
+
+        $list->callMountedAction();
+
+        $this->assertSame('Se ha restaurado 1 ficha de 2: 1 ficha no se ha restaurado: ya no tiene los datos de la persona.', strip_tags($this->notified()));
+        $this->assertSame([true, false, true], $this->trashed([$first, $second, $other]));
+    }
+
+    /** @param  Closure(self, MemberModel): mixed  $change */
+    #[DataProvider('changesToOneOfSeveral')]
+    public function test_it_says_what_became_of_each_one_that_changed_meanwhile(bool $all, Closure $change, string $said): void
+    {
+        $this->actingAsPanelAdmin();
+        [$changed, $same] = $this->deleted(2);
+        $list = $this->confirming($all, [$changed, $same]);
+        $change($this, $changed);
+
+        $list->callMountedAction();
+
+        $this->assertSame("Se ha restaurado 1 ficha de 2: {$said}", strip_tags($this->notified()));
+        $this->assertFalse($this->reload($same)->trashed());
+    }
+
+    /** @return iterable<string, array{bool, Closure(self, MemberModel): mixed, string}> */
+    public static function changesToOneOfSeveral(): iterable
+    {
+        foreach (['ticked' => false, 'all of them' => true] as $how => $all) {
+            yield "{$how}, restored by somebody else" => [$all, static fn (self $test, MemberModel $member) => $test->change($member, 'restore'), '1 ficha ya estaba restaurada.'];
+            yield "{$how}, removed for good" => [$all, static fn (self $test, MemberModel $member) => $test->reload($member)->forceDelete(), '1 ficha ya no existe.'];
+        }
+    }
+
+    /** Whoever deleted it did so after it was chosen: nobody confirmed that */
+    #[DataProvider('waysOfChoosing')]
+    public function test_a_blocked_record_deleted_while_the_dialog_was_open_stays_deleted(bool $all): void
+    {
+        $this->actingAsPanelAdmin();
+        [$deleted] = $this->deleted(1);
+        $inactive = $this->member('0008');
+        $inactive->update(['status' => 'inactive']);
+        $list = $this->confirming($all, [$deleted, $inactive]);
+        $inactive->delete();
+
+        $list->callMountedAction();
+
+        $this->assertSame('Se ha restaurado 1 ficha de 2: 1 ficha ha cambiado mientras tanto y no se ha restaurado.', strip_tags($this->notified()));
+        $this->assertSame([false, true], $this->trashed([$deleted, $inactive]));
+    }
+
+    /** What the browser sends once the dialog is open decides nothing */
+    public function test_the_browser_cannot_add_a_record_to_those_confirmed(): void
+    {
+        $this->actingAsPanelAdmin();
+        [$first, $forged] = $this->deleted(2);
+
+        $this->confirming(false, [$first])
+            ->set('selectedTableRecords', [$first->id, $forged->id])
+            ->callMountedAction();
+        $this->assertSame([false, true], $this->trashed([$first, $forged]));
+
+        [$third] = $this->deleted(1, 5);
+        $list = $this->confirming(false, [$third]);
+        $this->expectException(CannotUpdateLockedPropertyException::class);
+        $list->set('restoringSeveral', [$forged->id]);
+    }
+
+    /** Ticked by hand in a list that does not show it */
+    public function test_a_record_out_of_the_filter_is_not_restored(): void
+    {
+        $this->actingAsPanelAdmin();
+        [$regular, $student] = $this->deleted(2);
+        DB::table('memberships_members')->where('id', $student->id)->update(['member_type' => 'student']);
+
+        Livewire::test(ListMembers::class)
+            ->filterTable('blocked', '1')
+            ->filterTable('member_type', 'regular')
+            ->selectTableRecords([$regular->id, $student->id])
+            ->callAction(TestAction::make('restore')->table()->bulk());
+
+        $this->assertSame([false, true], $this->trashed([$regular, $student]));
+        $this->assertSame('Se ha restaurado 1 ficha de 2: 1 ficha ha cambiado mientras tanto y no se ha restaurado.', strip_tags($this->notified()));
+    }
+
+    /** The policy is asked again when it is confirmed */
+    #[DataProvider('waysOfChoosing')]
+    public function test_whoever_loses_the_permission_with_the_dialog_open_restores_nothing(bool $all): void
+    {
+        [$first, $second] = $this->deleted(2);
+        $this->actingAs($this->editorWith(['memberships:members.view_any', self::VIEW_BLOCKED, 'memberships:members.delete']));
+        $list = $this->confirming($all, [$first, $second]);
+        $this->actingAs($this->editorWith(['memberships:members.view_any', self::VIEW_BLOCKED]));
+
+        $list->callMountedAction();
+
+        $this->assertSame('No se ha restaurado ninguna ficha: No tienes permiso para restaurar 2 fichas.', strip_tags($this->notified()));
+        $this->assertSame([true, true], $this->trashed([$first, $second]));
+    }
+
+    /** More than a page of them, but the one that was unticked */
+    public function test_with_all_selected_those_of_every_page_come_back(): void
+    {
+        $this->actingAsPanelAdmin();
+        $members = $this->deleted(60);
+        $list = $this->confirming(true, $members, [$members[7]->id]);
+        $late = $this->member('0999');
+        $late->delete();
+
+        $list->callMountedAction();
+
+        $this->assertSame('Registros restaurados: ', strip_tags($this->notified()));
+        $this->assertEqualsCanonicalizing([$members[7]->id, $late->id], MemberModel::everyRecord()->onlyTrashed()->pluck('id')->all());
+    }
+
+    /** Hundreds of ids would go back and forth with everything done in the page afterwards */
+    public function test_the_page_forgets_them_once_the_dialog_is_closed(): void
+    {
+        $this->actingAsPanelAdmin();
+        $members = $this->deleted(2);
+
+        $this->confirming(true, $members)->assertNotSet('restoringSeveral', null)
+            ->call('unmountAction')->assertSet('restoringSeveral', null)->assertSet('alsoChosen', []);
+        $this->confirming(true, $members)->callMountedAction()->assertSet('restoringSeveral', null);
+    }
+
+    /** @return iterable<string, array{bool}> */
+    public static function waysOfChoosing(): iterable
+    {
+        yield 'ticked' => [false];
+        yield 'all of them' => [true];
     }
 
     /** The list of blocked records has those of whoever left too, which nobody deleted */
@@ -461,6 +618,44 @@ final class RestoreMembersTest extends ModuleTestCase
         $this->assertSame(MemberRestorationOutcome::NotAllowed, $restorer->whyNot($member->id, $viewer));
         $member->forceDelete();
         $this->assertSame(MemberRestorationOutcome::Gone, $restorer->whyNot($member->id, UserModel::factory()->admin()->create()));
+    }
+
+    /** @return list<MemberModel> */
+    private function deleted(int $howMany, int $from = 1): array
+    {
+        $members = array_map(fn (int $number): MemberModel => $this->member(sprintf('%04d', 100 + $number)), range($from, $from + $howMany - 1));
+
+        foreach ($members as $member) {
+            $member->delete();
+        }
+
+        return $members;
+    }
+
+    /**
+     * The dialog open for those records, chosen one by one or with «select all»
+     *
+     * @param  list<MemberModel>  $members
+     * @param  list<string>  $unticked
+     * @return Testable<ListMembers>
+     */
+    private function confirming(bool $all, array $members, array $unticked = []): Testable
+    {
+        $list = Livewire::test(ListMembers::class)->filterTable('blocked', '1');
+        $all
+            ? $list->set('isTrackingDeselectedTableRecords', true)->set('deselectedTableRecords', $unticked)
+            : $list->selectTableRecords(array_column($members, 'id'));
+
+        return $list->mountAction(TestAction::make('restore')->table()->bulk());
+    }
+
+    /**
+     * @param  list<MemberModel>  $members
+     * @return list<bool>
+     */
+    private function trashed(array $members): array
+    {
+        return array_map(fn (MemberModel $member): bool => $this->reload($member)->trashed(), $members);
     }
 
     private function membershipInForce(MemberModel $member): void
