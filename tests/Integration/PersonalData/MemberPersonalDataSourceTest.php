@@ -6,6 +6,7 @@ namespace Modules\Memberships\Tests\Integration\PersonalData;
 
 use App\Application\PersonalData\Contracts\PersonalDataSourceInterface;
 use App\Application\PersonalData\DTOs\PersonalDataErasureDTO;
+use App\Application\PersonalData\DTOs\PersonalDataExportDTO;
 use App\Application\Privacy\Services\RetentionPolicyInterface;
 use App\Domain\PersonalData\PersonalDataErasureOutcome;
 use App\Domain\PersonalData\ValueObjects\PersonalDataSubject;
@@ -581,6 +582,27 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
         $this->assertStringNotContainsString('NOTIFIED', $json);
         $this->assertStringNotContainsString($member->id, $json);
         $this->assertStringNotContainsString((string) $user->id, $json);
+    }
+
+    /** memberships#154: a day nobody kept is never handed over as the one they left */
+    public function test_the_export_says_when_the_day_they_left_is_estimated(): void
+    {
+        [$user, $member] = $this->accountAndRecord(['status' => 'inactive', 'left_on' => '2025-06-30']);
+        $export = fn (): PersonalDataExportDTO => $this->personalDataSource()->exportFor($this->subjectOf($user));
+
+        $real = $export();
+        $this->assertSame('30/06/2025', $real->records[0]->fields['Fecha de baja']);
+        $this->assertFalse($real->data['members'][0]['left_on_is_estimated']);
+
+        $this->forgetLeavingDay($member, '2025-02-01 10:00:00');
+        $estimated = $export();
+        $this->assertSame('01/02/2025 (estimada, no consta el día exacto)', $estimated->records[0]->fields['Fecha de baja']);
+        $this->assertSame(['2025-02-01', true], [$estimated->data['members'][0]['left_on'], $estimated->data['members'][0]['left_on_is_estimated']]);
+
+        $this->stored($member)->update(['status' => 'active']);
+        $back = $export();
+        $this->assertArrayNotHasKey('Fecha de baja', $back->records[0]->fields);
+        $this->assertNull($back->data['members'][0]['left_on_is_estimated']);
     }
 
     public function test_an_unreadable_period_does_not_stop_the_export(): void

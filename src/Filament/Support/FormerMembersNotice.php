@@ -45,7 +45,7 @@ final readonly class FormerMembersNotice
                     ->label(__(self::TEXTS.($shown ? 'hide' : 'show')))
                     ->color('gray')
                     ->button()
-                    ->url(MemberResource::getUrl('index', $shown ? [] : ['filters' => [MemberResource::BLOCKED_FILTER => ['value' => '1']]]))
+                    ->url(MemberResource::getUrl('index', $shown ? [] : ['filters' => [MemberResource::BLOCKED_FILTER => ['value' => MemberResource::BLOCKED_ONLY]]]))
                     ->visible($shown || $count > 0),
                 Action::make('openPrivacy')
                     ->label(__(self::TEXTS.'privacy'))

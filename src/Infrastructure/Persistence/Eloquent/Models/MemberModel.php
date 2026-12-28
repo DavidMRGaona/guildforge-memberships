@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 use Modules\Memberships\Application\Services\MemberNumberGeneratorInterface;
 use Modules\Memberships\Domain\Enums\MembershipStatus;
@@ -67,6 +68,9 @@ final class MemberModel extends Model
 
     public $incrementing = false;
 
+    /** While correctLeavingDay() saves: somebody says that the day is the real one, whichever it is */
+    private bool $isLeavingDayGiven = false;
+
     protected static function booted(): void
     {
         self::creating(function (MemberModel $member): void {
@@ -110,10 +114,19 @@ final class MemberModel extends Model
         self::deleting(function (MemberModel $member): void {
             if (! $member->isForceDeleting() && $member->left_on === null) {
                 $member->keepDayOfLeaving();
-                $member->newQueryWithoutScopes()->whereKey($member->getKey())->update([
+                // Only while the row has none: somebody may have given the real one since this copy was read
+                $row = $member->newQueryWithoutScopes()->whereKey($member->getKey());
+                $isWritten = (clone $row)->whereNull('left_on')->update([
                     'left_on' => $member->left_on?->toDateString(),
                     'left_by' => $member->left_by?->toDateString(),
-                ]);
+                ]) > 0;
+
+                if (! $isWritten) {
+                    $stored = $row->first();
+                    $member->left_on = $stored?->left_on;
+                    $member->left_by = $stored?->left_by;
+                }
+
                 $member->syncOriginalAttributes(['left_on', 'left_by']);
             }
         });
@@ -235,12 +248,61 @@ final class MemberModel extends Model
     }
 
     /**
+     * Whether the day of a blocked record that is shown, leftOn(), is only the latest it may have been. The
+     * same rule as onlyEstimatedLeavingDays(), but for the anonymized ones. Of a record deleted while its status was still that of a
+     * member it says so too, although goneBy() knows the day: what is shown is not that one.
+     */
+    public function isLeavingDayEstimated(): bool
+    {
+        return $this->isBlocked() && ($this->left_on === null || $this->left_by !== null);
+    }
+
+    /**
+     * Only the records whose day is estimated and can still be corrected, which leaves out the anonymized ones,
+     * on a query that already asked for the blocked ones with withBlocked().
+     */
+    public static function onlyEstimatedLeavingDays(QueryBuilder $query): void
+    {
+        WithoutBlockedMembers::only($query);
+        $query->whereNull('anonymized_at')->where(static fn (QueryBuilder $day): QueryBuilder => $day->whereNull('left_on')->orWhereNotNull('left_by'));
+    }
+
+    /** The day they left as it is stored, when it is the day itself */
+    public function realLeavingDay(): ?DateTimeImmutable
+    {
+        return $this->isLeavingDayEstimated() ? null : $this->leftOn();
+    }
+
+    /**
+     * Saves the real day somebody who had left did (memberships#154), which may be the very one that was
+     * estimated. Who may, on which records and which days is for the caller (LeavingDayCorrector).
+     */
+    public function correctLeavingDay(DateTimeImmutable $day): void
+    {
+        $this->isLeavingDayGiven = true;
+
+        try {
+            $this->left_on = Carbon::parse($day->format('Y-m-d'));
+            $this->save();
+        } finally {
+            $this->isLeavingDayGiven = false;
+        }
+    }
+
+    /**
      * Sets on a blocked record the day they left, before it is written: today when they are leaving now. When
      * they had left already and nobody kept the day, the latest it may have been, with left_by saying so, or
-     * it would pass for the day itself (memberships#117). Giving another day makes it known.
+     * it would pass for the day itself (memberships#117). Giving another day makes it known, and
+     * correctLeavingDay() any day.
      */
     public function keepDayOfLeaving(): void
     {
+        if ($this->isLeavingDayGiven) {
+            $this->left_by = null;
+
+            return;
+        }
+
         if (! $this->hadLeft()) {
             $this->left_on ??= Carbon::parse(CalendarDate::today()->format('Y-m-d'));
             $this->left_by = null;

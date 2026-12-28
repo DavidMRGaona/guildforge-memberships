@@ -14,8 +14,10 @@ use Illuminate\Support\Str;
 use Modules\Memberships\Domain\Enums\MemberRestorationOutcome;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Privacy\MemberRestorer;
+use Modules\Memberships\Tests\Support\RacesWithAnotherProcess;
 use Tests\Support\Modules\ModuleTestCase;
-use Throwable;
+
+require_once __DIR__.'/../../Support/RacesWithAnotherProcess.php';
 
 /**
  * Restoring a record while somebody else empties it, on two real connections and two processes (PostgreSQL only: SQLite has no
@@ -26,7 +28,7 @@ use Throwable;
  */
 final class RestoreRaceTest extends ModuleTestCase
 {
-    private const string SECOND = 'memberships_restore_race';
+    use RacesWithAnotherProcess;
 
     protected ?string $moduleName = 'memberships';
 
@@ -43,7 +45,7 @@ final class RestoreRaceTest extends ModuleTestCase
             $this->markTestSkipped('Row locks need PostgreSQL');
         }
 
-        config(['database.connections.'.self::SECOND => config('database.connections.'.config('database.default'))]);
+        $this->openSecondConnection();
         $ids = [(string) Str::uuid(), (string) Str::uuid(), (string) Str::uuid()];
         sort($ids);
         $this->ids = $ids;
@@ -66,14 +68,7 @@ final class RestoreRaceTest extends ModuleTestCase
 
         // Once the test's own transaction is undone, which holds locks on these rows until then
         $this->beforeApplicationDestroyed(function (): void {
-            $second = $this->second();
-
-            while ($second->transactionLevel() > 0) {
-                $second->rollBack();
-            }
-
-            $second->table('memberships_members')->whereIn('id', $this->ids)->delete();
-            DB::purge(self::SECOND);
+            $this->closeSecondConnection(fn (Connection $second) => $second->table('memberships_members')->whereIn('id', $this->ids)->delete());
         });
 
         $this->actingAs(UserModel::factory()->admin()->create());
@@ -143,77 +138,6 @@ final class RestoreRaceTest extends ModuleTestCase
         $other->table('memberships_members')->where('id', $id)->update(['first_name' => 'Socio/a', 'email' => null, 'anonymized_at' => now()]);
     }
 
-    /**
-     * Runs something while another process has a transaction open, which it commits once it sees somebody waiting
-     * for it. A process of its own, since the call that waits stops this one.
-     *
-     * @template TResult
-     *
-     * @param  Closure(Connection): mixed  $inTheOther  what the other one does before committing
-     * @param  Closure(): TResult  $here
-     * @return TResult
-     */
-    private function whileAnother(Closure $inTheOther, Closure $here): mixed
-    {
-        $this->assertTrue(function_exists('pcntl_fork') && function_exists('posix_kill'), 'Two processes need pcntl and posix');
-        $pipes = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
-        $this->assertIsArray($pipes);
-        [$mine, $theirs] = $pipes;
-        $child = pcntl_fork();
-        $this->assertNotSame(-1, $child);
-
-        if ($child === 0) {
-            $this->holdUntilSomebodyWaits($inTheOther, $theirs);
-        }
-
-        fclose($theirs);
-        stream_set_timeout($mine, 20);
-
-        try {
-            $this->assertSame("holding\n", fgets($mine));
-            $result = $here();
-            $this->assertSame("waited\n", fgets($mine), 'Nobody waited for it');
-
-            return $result;
-        } finally {
-            posix_kill($child, SIGKILL);
-            pcntl_waitpid($child, $status);
-        }
-    }
-
-    /**
-     * In the other process, which never ends by itself: it would close this one's connections.
-     *
-     * @param  Closure(Connection): mixed  $do
-     * @param  resource  $pipe
-     */
-    private function holdUntilSomebodyWaits(Closure $do, $pipe): never
-    {
-        try {
-            $name = self::SECOND.'_child';
-            config(["database.connections.{$name}" => config('database.connections.'.self::SECOND)]);
-            $other = DB::connection($name);
-            $other->beginTransaction();
-            $do($other);
-            fwrite($pipe, "holding\n");
-            $waiting = false;
-
-            for ($attempt = 0; $attempt < 100 && ! $waiting; $attempt++) {
-                usleep(50_000);
-                $waiting = (bool) $other->scalar('select exists(select 1 from pg_stat_activity where pg_backend_pid() = any(pg_blocking_pids(pid)))');
-            }
-
-            $other->commit();
-            fwrite($pipe, $waiting ? "waited\n" : "nobody\n");
-        } catch (Throwable $exception) {
-            fwrite($pipe, $exception::class."\n");
-        }
-
-        while (true) {
-            sleep(1);
-        }
-    }
-
     private function restore(string $id): MemberRestorationOutcome
     {
         return app(MemberRestorer::class)->restore($id, $this->actor());
@@ -230,11 +154,6 @@ final class RestoreRaceTest extends ModuleTestCase
     private function stored(string $id): MemberModel
     {
         return MemberModel::everyRecord()->findOrFail($id);
-    }
-
-    private function second(): Connection
-    {
-        return DB::connection(self::SECOND);
     }
 
     /**

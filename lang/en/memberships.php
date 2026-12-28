@@ -70,9 +70,10 @@ return [
         'status_help' => 'With "Inactive" or "Expelled" the person is no longer a member and their record is blocked: it leaves the lists and only whoever has the permission sees it.',
         'left_on' => 'Leaving date',
         'left_on_help' => 'If you leave it empty, today is saved. The retention period counts from it.',
+        'left_on_estimated_help' => 'It is an estimated date, because nobody kept the exact day. The retention period counts from it.',
         'left_on_before_joining' => 'The leaving date cannot be before the joining date.',
-        'retention_over' => 'I understand that the retention period of this record is already over: it will be anonymized in the next nightly run, unless it has a membership that has not ended, and its data cannot be recovered.',
-        'retention_over_unreadable' => 'Right now it cannot be read whether there is a retention period. I understand that, if there is and it is already over for somebody who left that day, the record will be anonymized in the next nightly run, unless it has a membership that has not ended, and its data cannot be recovered.',
+        'retention_over' => 'I understand that the retention period of this record is over or ends tonight: it will be anonymized in the next nightly run, unless it has a membership that has not ended, and its data cannot be recovered.',
+        'retention_over_unreadable' => 'Right now it cannot be read whether there is a retention period. I understand that, if there is and it is over or ends tonight for somebody who left that day, the record will be anonymized in the next nightly run, unless it has a membership that has not ended, and its data cannot be recovered.',
         'retention_over_required' => 'Tick the box to go on, or change the leaving date.',
         'blocked' => 'Blocked record',
         'created_at' => 'Created',
@@ -132,6 +133,7 @@ return [
         'blocked' => 'Blocked records',
         'blocked_without' => 'Without blocked records',
         'blocked_only' => 'Only blocked records',
+        'blocked_estimated_day' => 'Only with an estimated leaving date',
         'blocked_with' => 'Every record',
     ],
 
@@ -140,6 +142,8 @@ return [
         'reactivate' => 'Reactivate',
         'reactivate_description' => 'The person is an active member again, with their number, memberships and payments. Their record is no longer blocked.',
         'reactivated' => 'Member reactivated',
+        'not_reactivated' => 'The record has not been reactivated',
+        'not_reactivated_description' => 'It has changed in the meantime, or it no longer has the data of the person. Open it again to see how it is.',
     ],
 
     /*
@@ -151,6 +155,7 @@ return [
         'indefinite' => 'Indefinite',
         'deleted' => 'Deleted',
         'anonymized' => 'Anonymized',
+        'estimated_day' => 'Estimated',
     ],
 
     /*
@@ -421,6 +426,66 @@ return [
         ],
     ],
 
+    'correct_leaving_day' => [
+        'label' => 'Correct the leaving date',
+        'description' => 'Only the date changes. The person is still a former member, and their account and role stay as they are. This date tells on which days they were a member and from when the retention period counts.',
+        'submit' => 'Save the date',
+        'estimated' => [
+            'heading' => ':day is an estimated date',
+            'description' => 'Nobody kept the exact day this person left the association. Write the real day. If it is that very one, write it all the same: it will no longer be an estimate.',
+        ],
+        'real' => [
+            'heading' => ':day is recorded as the real date',
+            'description' => 'Change it only if it is not the day this person left the association.',
+        ],
+        'outcomes' => [
+            'corrected' => [
+                'title' => 'Leaving date saved',
+                'body' => 'It is recorded as the real date.',
+            ],
+            'impersonating' => [
+                'title' => 'The date cannot be corrected while only looking',
+                'body' => 'Go back to your account to do it. Nothing has changed.',
+            ],
+            'gone' => [
+                'title' => 'The record no longer exists',
+                'body' => 'Somebody has deleted it in the meantime. Nothing has changed.',
+            ],
+            'still_member' => [
+                'title' => 'This person is a member',
+                'body' => 'Somebody has reactivated their record in the meantime. Nothing has changed.',
+            ],
+            'deleted' => [
+                'title' => 'The record is deleted',
+                'body' => 'Somebody has deleted it in the meantime. Restore it before correcting the date. Nothing has changed.',
+            ],
+            'anonymized' => [
+                'title' => 'The record no longer has the data of the person',
+                'body' => 'Somebody has emptied it in the meantime, or its period is over. Nothing has changed.',
+            ],
+            'changed' => [
+                'title' => 'The leaving date has changed',
+                'body' => 'Somebody has changed it since you opened the window and yours has not been saved. See which one it is now before correcting it.',
+            ],
+            'to_come' => [
+                'title' => 'The leaving date cannot be in the future',
+                'body' => 'Nothing has changed.',
+            ],
+            'before_joining' => [
+                'title' => 'The leaving date cannot be before the joining date',
+                'body' => 'Nothing has changed.',
+            ],
+            'retention_over' => [
+                'title' => 'You have to confirm that the record may lose its data',
+                'body' => 'With that date the record may lose its data in the next nightly run. Open the window again and tick the box. Nothing has changed.',
+            ],
+            'not_allowed' => [
+                'title' => 'You are not allowed to correct this date',
+                'body' => 'Nothing has changed.',
+            ],
+        ],
+    ],
+
     'restore_record' => [
         'one' => [
             'impersonating' => [
@@ -495,6 +560,7 @@ return [
         'blocked_until' => 'It is kept until :day and then anonymized.',
         'blocked_until_unknown' => 'Right now we cannot tell you until when it is kept. If the association has a period for these records, it is anonymized when it ends.',
         'blocked_without_end' => 'The association keeps it without an end date.',
+        'estimated_day' => ':day (estimated, the exact day is not known)',
         'notice' => 'Notice',
         'shared' => [
             'copy' => 'We cannot confirm which data is yours with this email. Write to the association to ask for your copy.',
@@ -624,7 +690,7 @@ return [
             'update' => 'Edit member',
             'delete' => 'Delete member',
             'view_blocked' => 'View blocked records',
-            'view_blocked_help' => 'See the records of those who left the association, and reactivate them. The law keeps them for judges, prosecutors and public administrations. It also needs "View members list".',
+            'view_blocked_help' => 'See the records of those who left the association. With "Edit member", also reactivate them and correct their leaving date. The law keeps them for judges, prosecutors and public administrations. It also needs "View members list".',
             'anonymize' => 'Empty records of former members',
             'anonymize_help' => 'Take the name, contact details and notes away from the record of a former member before its period ends, when the person asks for it. It cannot be undone. It also needs "View members list" and "View blocked records".',
             'import' => 'Import members',

@@ -246,7 +246,7 @@ final class SharedAddressPanelTest extends ModuleTestCase
         $this->actingAs($this->viewerWith(self::GUARDIAN));
 
         Livewire::test(ListMembers::class)
-            ->filterTable('blocked', true)
+            ->filterTable('blocked', '1')
             ->assertActionHidden(TestAction::make('unmarkSharedAddress')->table($this->stored($this->lucia)))
             ->callAction(TestAction::make('markSharedAddress')->table($this->stored($this->lucia)))
             ->assertNotified();

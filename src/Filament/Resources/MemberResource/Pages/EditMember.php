@@ -10,6 +10,7 @@ use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
 use Filament\Support\Components\Attributes\Exposed;
+use Modules\Memberships\Filament\Actions\CorrectLeavingDayAction;
 use Modules\Memberships\Filament\Actions\EmptyRecordAction;
 use Modules\Memberships\Filament\Actions\ReactivateMemberAction;
 use Modules\Memberships\Filament\Actions\RestoreMemberActions;
@@ -90,6 +91,7 @@ class EditMember extends EditRecord
                 ->hidden(fn (): bool => $this->isBlocked()),
             RestoreMemberActions::one(),
             ReactivateMemberAction::make(),
+            CorrectLeavingDayAction::make(),
             ...SharedAddressActions::make(),
             EmptyRecordAction::make(),
             $this->knowledgeGuideAction('memberships.panel.memberships'),

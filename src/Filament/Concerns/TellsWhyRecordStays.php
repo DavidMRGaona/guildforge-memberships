@@ -5,24 +5,29 @@ declare(strict_types=1);
 namespace Modules\Memberships\Filament\Concerns;
 
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
+use DateTimeImmutable;
 use Filament\Actions\RestoreAction;
 use Filament\Resources\Pages\Page;
 use Filament\Support\Components\Attributes\Exposed;
 use Livewire\Attributes\Locked;
+use Modules\Memberships\Domain\Enums\LeavingDayCorrectionOutcome;
 use Modules\Memberships\Domain\Enums\MemberRestorationOutcome;
 use Modules\Memberships\Domain\Enums\RecordEmptyingOutcome;
+use Modules\Memberships\Filament\Actions\CorrectLeavingDayAction;
 use Modules\Memberships\Filament\Actions\EmptyRecordAction;
 use Modules\Memberships\Filament\Actions\RestoreMemberActions;
 use Modules\Memberships\Filament\Resources\MemberResource\Pages\ListMembers;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
 use Modules\Memberships\Infrastructure\Privacy\FormerMemberRecordEmptier;
+use Modules\Memberships\Infrastructure\Privacy\LeavingDayCorrector;
 use Modules\Memberships\Infrastructure\Privacy\MemberRestorer;
+use Modules\Memberships\Infrastructure\Services\CalendarDate;
 
 /**
- * Says why «Vaciar ficha» or «Restaurar» did nothing when somebody else changed the record while its dialog
- * was open (memberships#145, memberships#161). Filament closes the dialog of an action that is no longer
- * allowed on its record, or whose row is no longer in the list, without a word: it would look as if it had
- * been done.
+ * Says why «Vaciar ficha», «Restaurar» or «Corregir la fecha de baja» did nothing when somebody else changed
+ * the record while its dialog was open (memberships#145, memberships#161, memberships#154). Filament closes
+ * the dialog of an action that is no longer allowed on its record, or whose row is no longer in the list,
+ * without a word: it would look as if it had been done.
  *
  * It only tells, and only whoever may do it: allowing it is still for the policy and each service.
  *
@@ -37,6 +42,14 @@ trait TellsWhyRecordStays
     /** The same for «Restaurar» */
     #[Locked]
     public ?string $restoring = null;
+
+    /** The same for «Corregir la fecha de baja» */
+    #[Locked]
+    public ?string $correcting = null;
+
+    /** The real day its record had then, `Y-m-d`, null for an estimated one: whoever saves compares it with the locked row */
+    #[Locked]
+    public ?string $realDay = null;
 
     /** How many were chosen when «Restaurar» was opened for several: afterwards those emptied are no longer counted */
     #[Locked]
@@ -53,6 +66,8 @@ trait TellsWhyRecordStays
         $this->emptying = null;
         $this->restoring = null;
         $this->restoringSeveral = null;
+        $this->correcting = null;
+        $this->realDay = null;
 
         $mounted = parent::mountAction($name, $arguments, $context);
 
@@ -71,13 +86,27 @@ trait TellsWhyRecordStays
             }
         }
 
+        if ($name === CorrectLeavingDayAction::NAME) {
+            $record = $this->getMountedAction()?->getRecord();
+
+            if ($record instanceof MemberModel) {
+                $this->correcting = $record->id;
+                $this->realDay = $record->realLeavingDay()?->format('Y-m-d');
+            }
+        }
+
         return $mounted;
+    }
+
+    public function realDayWhenOpened(): ?DateTimeImmutable
+    {
+        return $this->realDay === null ? null : CalendarDate::parse($this->realDay);
     }
 
     /** Whether what the open dialog is about can no longer be done, once it is told why */
     private function toldWhyRecordStays(): bool
     {
-        return $this->toldWhyStaysDeleted() || $this->toldWhyStaysFull();
+        return $this->toldWhyStaysDeleted() || $this->toldWhyStaysFull() || $this->toldWhyDayStays();
     }
 
     private function toldWhyStaysDeleted(): bool
@@ -122,6 +151,23 @@ trait TellsWhyRecordStays
         return true;
     }
 
+    private function toldWhyDayStays(): bool
+    {
+        $actor = auth()->user();
+        $why = $this->correcting !== null && $actor instanceof UserModel ? app(LeavingDayCorrector::class)->whyNot($this->correcting, $actor) : null;
+
+        // A day that is refused keeps the dialog open, so it is asked again each time
+        if (! $why instanceof LeavingDayCorrectionOutcome || $why === LeavingDayCorrectionOutcome::NotAllowed) {
+            return false;
+        }
+
+        $this->correcting = null;
+        CorrectLeavingDayAction::tell($why);
+        $this->closeDialog();
+
+        return true;
+    }
+
     private function closeDialog(): void
     {
         if ($this->mountedActions !== []) {
@@ -136,6 +182,8 @@ trait TellsWhyRecordStays
             $this->emptying = null;
             $this->restoring = null;
             $this->restoringSeveral = null;
+            $this->correcting = null;
+            $this->realDay = null;
         }
     }
 }
