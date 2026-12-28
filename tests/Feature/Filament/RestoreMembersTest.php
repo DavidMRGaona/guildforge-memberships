@@ -476,6 +476,28 @@ final class RestoreMembersTest extends ModuleTestCase
         }
     }
 
+    #[DataProvider('waysOfChoosing')]
+    public function test_every_reason_is_said_when_there_are_several(bool $all): void
+    {
+        $this->actingAsPanelAdmin();
+        $members = $this->deleted(6);
+        $list = $this->confirming($all, $members);
+        $this->change($members[0], 'empty');
+        $this->change($members[1], 'restore');
+        $this->change($members[2], 'restore');
+        $this->reload($members[3])->forceDelete();
+
+        $list->callMountedAction();
+
+        $said = $this->notified();
+        $this->assertStringStartsWith('Se han restaurado 2 fichas de 6: ', $said);
+        $this->assertEqualsCanonicalizing([
+            '1 ficha no se ha restaurado: ya no tiene los datos de la persona.',
+            '2 fichas ya estaban restauradas.',
+            '1 ficha ya no existe.',
+        ], explode('<br>', substr($said, strlen('Se han restaurado 2 fichas de 6: '))));
+    }
+
     /** Whoever deleted it did so after it was chosen: nobody confirmed that */
     #[DataProvider('waysOfChoosing')]
     public function test_a_blocked_record_deleted_while_the_dialog_was_open_stays_deleted(bool $all): void
