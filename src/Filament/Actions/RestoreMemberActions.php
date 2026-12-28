@@ -8,7 +8,6 @@ use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Notifications\Notification;
-use Illuminate\Support\Collection;
 use Livewire\Component;
 use Modules\Memberships\Domain\Enums\MemberRestorationOutcome;
 use Modules\Memberships\Filament\Resources\MemberResource;
@@ -47,42 +46,46 @@ final class RestoreMemberActions
             });
     }
 
-    /** It says itself what became of them: Filament leaves out, and does not count, those that can no longer be chosen */
+    /**
+     * Those there were when the dialog was opened, never the ones Filament finds when it is confirmed: somebody may have
+     * deleted, emptied or restored others meanwhile (memberships#165). It says itself what became of each one.
+     */
     public static function several(): RestoreBulkAction
     {
         return RestoreBulkAction::make()
             ->successNotification(null)
             ->failureNotification(null)
-            ->using(static function (Collection $records, MemberRestorer $restorer, ListMembers $livewire): void {
+            ->using(static function (MemberRestorer $restorer, ListMembers $livewire): void {
                 $actor = auth()->user();
-                $ids = array_values(array_unique([
-                    ...$records->map(static fn (mixed $record): string => $record instanceof MemberModel ? $record->id : '')->filter()->all(),
-                    // Emptied since they were ticked. With «select all» there is only a list of those that are not, and
-                    // how many there were
-                    ...($livewire->isTrackingDeselectedTableRecords ? [] : array_filter($livewire->selectedTableRecords, is_string(...))),
-                ]));
+                $deleted = $livewire->restoringSeveral ?? [];
+                $others = $livewire->alsoChosen;
 
-                self::tellOfSeveral(
-                    $actor instanceof UserModel ? $restorer->restoreAll($ids, $actor) : array_fill_keys($ids, MemberRestorationOutcome::NotAllowed),
-                    max(0, ($livewire->restoringSeveral ?? 0) - count($ids)),
-                );
+                if (! $actor instanceof UserModel) {
+                    self::tellOfSeveral([MemberRestorationOutcome::NotAllowed->value => count($deleted) + count($others)]);
+
+                    return;
+                }
+
+                self::tellOfSeveral(array_count_values([
+                    ...array_map(static fn (?MemberRestorationOutcome $outcome): string => match ($outcome) {
+                        null => 'failed',
+                        // It was deleted when the dialog was opened
+                        MemberRestorationOutcome::NotDeleted => 'already_restored',
+                        default => $outcome->value,
+                    }, array_values($restorer->restoreAll($deleted, $actor))),
+                    // Deleted, or out of the list, since it was chosen
+                    ...array_map(static fn (?MemberRestorationOutcome $why): string => $why->value ?? 'changed', array_values($restorer->whyNotEach($others, $actor))),
+                ]));
             });
     }
 
-    /**
-     * @param  array<string, MemberRestorationOutcome|null>  $outcomes
-     * @param  int  $missing  chosen when the dialog was opened and not any more, nobody knows which
-     */
-    private static function tellOfSeveral(array $outcomes, int $missing): void
+    /** @param  array<string, int>  $counts  how many by the key of what is said of them */
+    private static function tellOfSeveral(array $counts): void
     {
         $notice = Notification::make();
-        $counts = array_count_values(array_map(static fn (?MemberRestorationOutcome $outcome): string => $outcome->value ?? 'failed', $outcomes));
+        $total = array_sum($counts);
         $restored = $counts[MemberRestorationOutcome::Restored->value] ?? 0;
         unset($counts[MemberRestorationOutcome::Restored->value]);
-
-        if ($missing > 0) {
-            $counts['missing'] = $missing;
-        }
 
         if ($counts === [] && $restored > 0) {
             $notice->title(__('filament-actions::restore.multiple.notifications.restored.title'))->success()->send();
@@ -96,7 +99,7 @@ final class RestoreMemberActions
             $counts,
         );
         $notice
-            ->title(trans_choice(self::TEXTS.'several.restored', $restored, ['count' => $restored, 'total' => count($outcomes) + $missing]))
+            ->title(trans_choice(self::TEXTS.'several.restored', $restored, ['count' => $restored, 'total' => $total]))
             ->body(implode('<br>', $why))
             ->persistent();
 

@@ -90,6 +90,24 @@ final readonly class MemberRestorer
         return $this->refusal(MemberModel::everyRecord()->whereKey($memberId)->first(), $actor);
     }
 
+    /**
+     * The same for many, read at once
+     *
+     * @param  list<string>  $memberIds
+     * @return array<string, MemberRestorationOutcome|null> by id
+     */
+    public function whyNotEach(array $memberIds, UserModel $actor): array
+    {
+        $members = MemberModel::everyRecord()->whereKey($memberIds)->get()->keyBy('id');
+        $reasons = [];
+
+        foreach ($memberIds as $memberId) {
+            $reasons[$memberId] = $this->refusal($members->get($memberId), $actor);
+        }
+
+        return $reasons;
+    }
+
     private function refusal(?MemberModel $member, UserModel $actor): ?MemberRestorationOutcome
     {
         $gate = $this->gate->forUser($actor);

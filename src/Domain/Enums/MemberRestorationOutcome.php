@@ -17,7 +17,7 @@ enum MemberRestorationOutcome: string
     /** Emptied meanwhile, by somebody or because its period was over: it names nobody any more */
     case Anonymized = 'anonymized';
 
-    /** Somebody else restored it first. In bulk, also the records of whoever left without being deleted */
+    /** Somebody else restored it first, or it was never deleted: whoever left without being deleted is blocked too */
     case NotDeleted = 'not_deleted';
 
     case NotAllowed = 'not_allowed';

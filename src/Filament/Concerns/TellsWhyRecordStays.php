@@ -51,9 +51,22 @@ trait TellsWhyRecordStays
     #[Locked]
     public ?string $realDay = null;
 
-    /** How many were chosen when «Restaurar» was opened for several: afterwards those emptied are no longer counted */
+    /**
+     * The deleted records chosen when «Restaurar» was opened for several, by id: only these may come back
+     * (memberships#165). Filament looks for them again when it is confirmed, with whatever the list has then.
+     *
+     * @var list<string>|null
+     */
     #[Locked]
-    public ?int $restoringSeveral = null;
+    public ?array $restoringSeveral = null;
+
+    /**
+     * The others chosen then, which stay as they are and are told: not deleted, or no longer in the list
+     *
+     * @var list<string>
+     */
+    #[Locked]
+    public array $alsoChosen = [];
 
     /**
      * @param  array<string, mixed>  $arguments
@@ -65,7 +78,7 @@ trait TellsWhyRecordStays
         // What another dialog was about says nothing about this one
         $this->emptying = null;
         $this->restoring = null;
-        $this->restoringSeveral = null;
+        $this->forgetSeveral();
         $this->correcting = null;
         $this->realDay = null;
 
@@ -80,9 +93,10 @@ trait TellsWhyRecordStays
                 $this->emptying = $memberId;
             } else {
                 $this->restoring = $memberId;
-                $this->restoringSeveral = ! $record instanceof MemberModel && $this instanceof ListMembers && $this->mountedActions !== []
-                    ? $this->getSelectedTableRecordsQuery(shouldFetchSelectedRecords: false)->count()
-                    : null;
+
+                if (! $record instanceof MemberModel && $this instanceof ListMembers && $this->mountedActions !== []) {
+                    $this->rememberSeveral($this);
+                }
             }
         }
 
@@ -98,9 +112,40 @@ trait TellsWhyRecordStays
         return $mounted;
     }
 
+    /** Hundreds of ids would go back and forth with everything done in the page once the dialog is closed */
+    public function dehydrateTellsWhyRecordStays(): void
+    {
+        if (blank($this->mountedActions)) {
+            $this->forgetSeveral();
+        }
+    }
+
     public function realDayWhenOpened(): ?DateTimeImmutable
     {
         return $this->realDay === null ? null : CalendarDate::parse($this->realDay);
+    }
+
+    /** With «select all» the browser only knows those that are not chosen; ticked by hand, it may say any id */
+    private function rememberSeveral(ListMembers $list): void
+    {
+        $deleted = [];
+        $others = [];
+
+        foreach ($list->getSelectedTableRecords() as $member) {
+            if ($member instanceof MemberModel) {
+                $member->trashed() ? $deleted[] = $member->id : $others[] = $member->id;
+            }
+        }
+
+        $ticked = $list->isTrackingDeselectedTableRecords ? [] : array_filter($list->selectedTableRecords, is_string(...));
+        $this->restoringSeveral = $deleted;
+        $this->alsoChosen = array_values(array_unique([...$others, ...array_diff($ticked, $deleted)]));
+    }
+
+    private function forgetSeveral(): void
+    {
+        $this->restoringSeveral = null;
+        $this->alsoChosen = [];
     }
 
     /** Whether what the open dialog is about can no longer be done, once it is told why */
@@ -181,7 +226,6 @@ trait TellsWhyRecordStays
         if (blank($this->mountedActions)) {
             $this->emptying = null;
             $this->restoring = null;
-            $this->restoringSeveral = null;
             $this->correcting = null;
             $this->realDay = null;
         }
