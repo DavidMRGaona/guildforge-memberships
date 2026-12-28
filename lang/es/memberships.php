@@ -565,9 +565,15 @@ return [
         'shared' => [
             'copy' => 'No podemos confirmar qué datos son tuyos con este email. Escribe a la asociación para pedir tu copia.',
             'erasure' => 'No podemos confirmar qué datos son tuyos con este email, así que no se cambia nada. Escribe a la asociación para que lo revise. La fecha es el plazo que tiene para responderte (art. 12.3 del RGPD).',
+            // Only for whoever answers the request, in the panel
+            'staff' => [
+                'marked' => 'Hay una ficha de socio con este email, con la casilla "Este email lo usan varias personas" marcada. Búscala por el email en Socios, con "Todas las fichas" en el filtro "Fichas bloqueadas", y comprueba con la persona si es la suya. Si no lo es, no la toques. Si es suya y solo ella usa el email, quita la marca y vuelve a buscarlo en "Datos personales". Si lo usa alguien más, copia a mano lo de esa ficha. Para borrarlo, usa "Vaciar ficha": solo si es de baja y sin cuotas activas ni pendientes.',
+                'of_account' => 'Hay una ficha de socio con este email, pero es de una cuenta de la web que no lo tiene verificado. Búscala por el email en Socios, con "Todas las fichas" en el filtro "Fichas bloqueadas", y comprueba con la persona si es la suya. Si es de otra persona, no la toques. Si es suya, atiende aquí el resto de lo que hay con este email y, además, abre esa cuenta en Usuarios y pulsa "Datos personales": la ficha sale desde allí.',
+                'several' => 'Hay :count fichas de socio con este email. Búscalas por el email en Socios, con "Todas las fichas" en el filtro "Fichas bloqueadas", y comprueba con la persona cuáles son suyas. No toques las demás. Copia a mano los datos de las suyas. Si alguna está vinculada a su cuenta, abre antes esa cuenta en Usuarios y pulsa "Datos personales". Para borrar los de una ficha, usa "Vaciar ficha": solo si es de baja y sin cuotas activas ni pendientes.',
+            ],
         ],
         'retained' => [
-            'member' => 'La asociación mantiene tu ficha porque sigues figurando como socio, y debe llevar la relación de sus socios (Ley Orgánica 1/2002, art. 14) y sus cuentas. Para darte de baja como socio tienes que pedirlo a la asociación. La fecha es la que correspondería si te dieras de baja como socio hoy.',
+            'member' => 'La asociación mantiene tu ficha porque sigues figurando como socio, y debe llevar la relación de sus socios (Ley Orgánica 1/2002, art. 14) y sus cuentas. Para darte de baja como socio tienes que pedirlo a la asociación.',
             'former' => 'La asociación debe conservar la relación de sus socios (Ley Orgánica 1/2002, art. 14) y sus cuentas, también de quien ya no lo es. Tu ficha sigue bloqueada y se anonimiza al terminar el plazo.',
         ],
         'retained_no_end' => [

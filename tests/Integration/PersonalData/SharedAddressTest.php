@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Modules\Memberships\Tests\Integration\PersonalData;
 
+use App\Application\PersonalData\DTOs\PersonalDataErasureDTO;
+use App\Application\PersonalData\DTOs\PersonalDataExportDTO;
 use App\Application\PersonalData\Services\PersonalDataReaderInterface;
 use App\Application\Privacy\Services\RetentionPolicyInterface;
 use App\Application\Services\UserServiceInterface;
@@ -309,14 +311,23 @@ final class SharedAddressTest extends ModuleTestCase
     public function test_the_reason_is_the_same_for_several_records_and_for_one(): void
     {
         $subject = PersonalDataSubject::forEmail(self::EMAIL);
+        /** @return array{PersonalDataExportDTO, PersonalDataErasureDTO} */
         $answers = fn (): array => [
             $this->source()->exportFor($subject),
             DB::transaction(fn () => $this->source()->eraseFor($subject)),
         ];
 
+        // Everything but the note only whoever answers reads, which does say how many there are
+        $told = static fn (PersonalDataExportDTO $export, PersonalDataErasureDTO $erasure): array => [
+            array_diff_key(get_object_vars($export), ['forStaff' => null]),
+            array_diff_key(get_object_vars($erasure), ['forStaff' => null]),
+        ];
+
         $several = $answers();
         $this->marta->forceDelete();
-        $this->assertEquals($several, $answers());
+        $one = $answers();
+        $this->assertEquals($told(...$several), $told(...$one));
+        $this->assertNotSame($several[0]->forStaff, $one[0]->forStaff);
 
         [$export, $erasure] = $several;
         $this->assertSame('No podemos confirmar qué datos son tuyos con este email. Escribe a la asociación para pedir tu copia.', $export->data['notice']);

@@ -100,9 +100,24 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
         $this->assertEquals([...$before, 'user_id' => null, 'email_is_shared' => true], $this->contentOf($member));
         $this->assertFalse($this->stored($member)->isBlocked());
         $this->assertSame(PersonalDataErasureOutcome::RetainedByLaw, $erasure->outcome);
-        $this->assertSame($this->keptUntil($this->today()), $erasure->retainedUntil?->toDateString());
+        // As if they left today, so nobody can say that it will be that one
+        $this->assertSame([$this->keptUntil($this->today()), true], [$erasure->retainedUntil?->toDateString(), $erasure->atLeast]);
         $this->assertStringContainsString('sigues figurando como socio', (string) $erasure->retentionReason);
-        $this->assertStringContainsString('tienes que pedirlo a la asociación', (string) $erasure->retentionReason);
+        $this->assertStringEndsWith('Para darte de baja como socio tienes que pedirlo a la asociación.', (string) $erasure->retentionReason);
+    }
+
+    /** The other one gives the day, and that of who is still a member may stay longer */
+    public function test_with_a_record_still_on_the_register_any_day_is_the_earliest_one(): void
+    {
+        [$user] = $this->accountAndRecord();
+        $left = $this->memberWith(['user_id' => $user->id, 'status' => 'inactive', 'left_on' => $this->today()->subYears(2)->toDateString()]);
+        $end = $this->today()->addYears(20);
+        $this->periodOf($left, $this->today()->subYear()->toDateString(), $end->toDateString());
+
+        $erasure = $this->erase($this->subjectOf($user));
+
+        $this->assertSame([$end->addDay()->toDateString(), true], [$erasure->retainedUntil?->toDateString(), $erasure->atLeast]);
+        $this->assertStringContainsString('sigues figurando como socio', (string) $erasure->retentionReason);
     }
 
     /**
@@ -156,7 +171,8 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
         $leftOn = $this->today()->subYears(2);
         [$user] = $this->accountAndRecord(['status' => 'expelled', 'left_on' => $leftOn->toDateString()]);
 
-        $this->assertSame($this->keptUntil($leftOn), $this->erase($this->subjectOf($user))->retainedUntil?->toDateString());
+        $erasure = $this->erase($this->subjectOf($user));
+        $this->assertSame([$this->keptUntil($leftOn), false], [$erasure->retainedUntil?->toDateString(), $erasure->atLeast]);
     }
 
     public function test_a_record_past_its_period_is_anonymized_at_once(): void
@@ -400,6 +416,71 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
             $this->assertStringContainsString('no se cambia nada', (string) $erasure->retentionReason);
             $this->assertSame($before, array_map(fn (MemberModel $member): array => $this->stored($member)->getAttributes(), $records));
         }
+    }
+
+    /**
+     * Whoever answers the request is told what was found and where to sort it out, and the person never is
+     *
+     * @param  list<array<string, mixed>>  $records
+     * @param  non-empty-string  $start
+     */
+    #[DataProvider('recordsOfNobodyKnowsWhom')]
+    public function test_whoever_answers_is_told_what_to_do_with_records_nobody_knows_whose_are(array $records, bool $isOfAnAccount, string $start): void
+    {
+        $person = PersonalDataPerson::make();
+        $account = $isOfAnAccount ? UserModel::factory()->create()->id : null;
+
+        foreach ($records as $record) {
+            $this->memberWith(['first_name' => $person->firstName, 'last_name' => $person->lastName, 'email' => $person->email, 'user_id' => $account, ...$record]);
+        }
+
+        $subject = PersonalDataSubject::forEmail($person->email);
+        $erasure = $this->assertPersonalDataReviewIsTrue($subject, $person);
+        $export = $this->personalDataSource()->exportFor($subject);
+
+        $this->assertFalse($erasure->restErased);
+        $this->assertTrue($export->needsReview);
+        $this->assertSame(['notice'], array_keys($export->data));
+        $this->assertPersonalDataNoteStaysApart($export);
+        $this->assertSame($erasure->forStaff, $export->forStaff);
+        $this->assertStringStartsWith($start, (string) $erasure->forStaff);
+        $this->assertStringNotContainsString('Nadie', (string) $erasure->forStaff);
+    }
+
+    /** @return iterable<string, array{list<array<string, mixed>>, bool, non-empty-string}> */
+    public static function recordsOfNobodyKnowsWhom(): iterable
+    {
+        yield 'one marked' => [[['email_is_shared' => true]], false, 'Hay una ficha de socio con este email, con la casilla'];
+        yield 'one of an account that never proved the address' => [[[]], true, 'Hay una ficha de socio con este email, pero es de una cuenta'];
+        yield 'both at once: the account is the way out' => [[['email_is_shared' => true]], true, 'Hay una ficha de socio con este email, pero es de una cuenta'];
+        yield 'several, one of who left' => [[[], ['first_name' => 'Nadie', 'status' => 'inactive', 'left_on' => '2010-01-01']], false, 'Hay 2 fichas de socio con este email.'];
+    }
+
+    #[DataProvider('languages')]
+    public function test_the_notes_fit_and_name_everything_as_the_panel_does(string $locale): void
+    {
+        $this->app->setLocale($locale);
+        $panel = [
+            'marked' => ['memberships::memberships.fields.email_is_shared', 'memberships::memberships.empty_record.label', 'filament.data_requests.title'],
+            'of_account' => ['filament.users.actions.personalData'],
+            'several' => ['memberships::memberships.empty_record.label', 'filament.users.actions.personalData'],
+        ];
+
+        foreach ($panel as $case => $labels) {
+            $note = __("memberships::memberships.personal_data.shared.staff.{$case}", ['count' => 9999]);
+            $this->assertLessThanOrEqual(PersonalDataErasureDTO::MAX_REASON_LENGTH, mb_strlen($note), $case);
+
+            foreach ([...$labels, 'memberships::memberships.navigation.members', 'memberships::memberships.filters.blocked', 'memberships::memberships.filters.blocked_with'] as $label) {
+                $this->assertStringContainsString(__($label), $note);
+            }
+        }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function languages(): iterable
+    {
+        yield 'Spanish' => ['es'];
+        yield 'English' => ['en'];
     }
 
     /** The one with no account may be of anybody in the family, and not of who asks */

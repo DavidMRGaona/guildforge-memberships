@@ -4,23 +4,36 @@ declare(strict_types=1);
 
 namespace Modules\Memberships\Tests\Feature\Filament;
 
+use App\Application\PersonalData\DTOs\PersonalDataErasedDTO;
+use App\Application\PersonalData\DTOs\PersonalDataExportDTO;
+use App\Application\PersonalData\DTOs\PersonalDataSourceErasureDTO;
+use App\Application\PersonalData\DTOs\PersonalDataTargetDTO;
+use App\Application\PersonalData\Services\PersonalDataRequestsInterface;
 use App\Domain\Impersonation\Enums\ImpersonationMode;
+use App\Domain\PersonalData\ValueObjects\PersonalDataSubject;
 use App\Infrastructure\Impersonation\ImpersonationContext;
+use App\Infrastructure\Persistence\Eloquent\Models\EmailLogModel;
 use App\Infrastructure\Persistence\Eloquent\Models\UserModel;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Livewire\Component;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Modules\Memberships\Filament\Actions\EmptyRecordAction;
+use Modules\Memberships\Filament\Actions\SharedAddressActions;
+use Modules\Memberships\Filament\RelationManagers\MembershipsRelationManager;
 use Modules\Memberships\Filament\Resources\MemberResource;
 use Modules\Memberships\Filament\Resources\MemberResource\Pages\CreateMember;
 use Modules\Memberships\Filament\Resources\MemberResource\Pages\EditMember;
 use Modules\Memberships\Filament\Resources\MemberResource\Pages\ListMembers;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
+use Modules\Memberships\Infrastructure\Privacy\MemberPersonalDataSource;
 use Modules\Memberships\Tests\Support\CreatesBlockedMembers;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Modules\InteractsWithModulePanel;
 use Tests\Support\Modules\ModuleTestCase;
 
@@ -309,5 +322,148 @@ final class SharedAddressPanelTest extends ModuleTestCase
     private function page(MemberModel $member): Testable
     {
         return Livewire::test(EditMember::class, ['record' => $member->getRouteKey()]);
+    }
+
+    /** What the notes for whoever answers a request say to do, each followed to the end (memberships#155) */
+    public function test_a_marked_record_only_they_use_is_handed_over_once_unmarked(): void
+    {
+        $this->marta->forceDelete();
+        $this->assertTrue($this->stored($this->lucia)->email_is_shared);
+        $this->assertTrue($this->answered()->needsReview);
+
+        $this->page($this->lucia)->fillForm(['email_is_shared' => false])->call('save')->assertHasNoFormErrors();
+
+        $this->assertSame([$this->lucia->member_number], array_column($this->answered()->data['members'], 'member_number'));
+    }
+
+    public function test_a_blocked_one_is_handed_over_too_once_unmarked_from_its_menu(): void
+    {
+        $this->marta->forceDelete();
+        $this->lucia->update(['status' => 'inactive']);
+        $this->assertTrue($this->answered()->needsReview);
+
+        $this->page($this->lucia)->callAction(SharedAddressActions::UNMARK)->assertHasNoActionErrors();
+
+        $this->assertSame([$this->lucia->member_number], array_column($this->answered()->data['members'], 'member_number'));
+    }
+
+    public function test_the_record_of_an_account_is_handed_over_from_that_account(): void
+    {
+        $this->marta->forceDelete();
+        $account = UserModel::factory()->create();
+        $this->lucia->update(['user_id' => $account->id]);
+        $this->assertTrue($this->answered()->needsReview);
+
+        $this->assertSame([$this->lucia->member_number], array_column($this->answered(PersonalDataSubject::forAccount($account->id))->data['members'], 'member_number'));
+    }
+
+    public function test_nothing_is_left_of_who_had_several_records_once_each_is_emptied(): void
+    {
+        $child = $this->memberWith(['first_name' => 'Nora', 'email' => self::EMAIL]);
+        $before = array_diff_key($this->stored($child)->getAttributes(), ['email_is_shared' => true]);
+
+        foreach ([$this->marta, $this->lucia] as $record) {
+            $record->update(['last_name' => 'Quiroga', 'phone' => '677889900', 'status' => 'inactive']);
+            $this->page($record)->callAction(EmptyRecordAction::NAME, data: ['confirmation' => true])->assertHasNoActionErrors();
+        }
+
+        $rows = (string) json_encode([DB::table('memberships_members')->where('id', '!=', $child->id)->get(), DB::table('memberships_memberships')->get(), DB::table('memberships_fees')->get()], JSON_UNESCAPED_UNICODE);
+        foreach (['Marta', 'Lucía', 'Quiroga', '677889900', self::EMAIL] as $theirs) {
+            $this->assertStringNotContainsString($theirs, $rows);
+        }
+        // Somebody else's stays as it was, and is still nobody's to take
+        $this->assertSame($before, array_diff_key($this->stored($child)->getAttributes(), ['email_is_shared' => true]));
+        $this->assertTrue($this->answered()->needsReview);
+    }
+
+    /** What is kept under the address with no account is not found from an account that never proved it */
+    public function test_the_rest_of_the_address_is_dealt_with_apart_from_the_account_of_the_record(): void
+    {
+        $this->marta->forceDelete();
+        $account = UserModel::factory()->create();
+        $this->lucia->update(['user_id' => $account->id, 'status' => 'inactive', 'left_on' => '2001-01-01']);
+        EmailLogModel::query()->create(['id' => (string) Str::uuid(), 'recipient' => self::EMAIL, 'subject' => 'Tu inscripción', 'mailer' => 'smtp', 'status' => 'sent']);
+        $this->assertDatabaseHas('email_logs', ['recipient' => self::EMAIL]);
+        $address = $this->requests()->targetOfAddress($this->actor(), self::EMAIL);
+        $ofAccount = $this->requests()->targetOfAccount($this->actor(), $account->id);
+
+        $rest = $this->eraseAsThePanel($address);
+        $this->assertTrue($rest->somethingWent);
+        $this->assertDatabaseMissing('email_logs', ['recipient' => self::EMAIL]);
+        $this->assertContains('memberships.member', $this->toReview($rest));
+        $this->assertSame('Lucía', $this->stored($this->lucia)->first_name, 'Nobody touches it from the address');
+
+        $this->assertNotContains('memberships.member', $this->toReview($this->eraseAsThePanel($ofAccount)));
+        $this->assertSame([null, null], [$this->stored($this->lucia)->email, $this->stored($this->lucia)->user_id]);
+        $this->assertStringNotContainsString('Lucía', $this->stored($this->lucia)->first_name);
+    }
+
+    /** Emptied, a record loses its account, and nothing says any more which one it was */
+    public function test_one_of_several_linked_to_an_account_is_emptied_after_opening_that_account(): void
+    {
+        $account = UserModel::factory()->create();
+        $this->lucia->update(['user_id' => $account->id, 'status' => 'inactive']);
+
+        $this->assertSame([$this->lucia->member_number], array_column($this->answered(PersonalDataSubject::forAccount($account->id))->data['members'], 'member_number'));
+        $this->eraseAsThePanel($this->requests()->targetOfAccount($this->actor(), $account->id));
+        // Its period is not over, so the record stays, with the address by which the note finds it
+        $this->assertSame([self::EMAIL, null], [$this->stored($this->lucia)->email, $this->stored($this->lucia)->user_id]);
+
+        $this->page($this->lucia)->callAction(EmptyRecordAction::NAME, data: ['confirmation' => true])->assertHasNoActionErrors();
+        $this->assertNull($this->stored($this->lucia)->email);
+    }
+
+    /** Why the notes say with no active or pending membership, and the guide to cancel it first */
+    #[DataProvider('unfinishedMemberships')]
+    public function test_a_record_with_an_unfinished_membership_is_only_emptied_once_it_is_cancelled(string $status, string $start): void
+    {
+        $period = $this->periodOf($this->lucia, today()->modify($start)->toDateString(), today()->addYear()->toDateString(), $status);
+        $this->lucia->update(['status' => 'inactive']);
+
+        $this->page($this->lucia)->callAction(EmptyRecordAction::NAME, data: ['confirmation' => true]);
+        $this->assertSame(self::EMAIL, $this->stored($this->lucia)->email);
+        $memberships = Livewire::test(MembershipsRelationManager::class, ['ownerRecord' => $this->stored($this->lucia), 'pageClass' => EditMember::class])->instance();
+        $this->assertInstanceOf(MembershipsRelationManager::class, $memberships);
+        $this->assertTrue($memberships->isReadOnly());
+
+        $period->newQueryWithoutScopes()->whereKey($period->id)->update(['status' => 'cancelled']);
+        $this->page($this->lucia)->callAction(EmptyRecordAction::NAME, data: ['confirmation' => true])->assertHasNoActionErrors();
+        $this->assertNull($this->stored($this->lucia)->email);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function unfinishedMemberships(): iterable
+    {
+        yield 'in force' => ['active', '-1 month'];
+        yield 'a renewal that has not begun' => ['pending', '+1 month'];
+    }
+
+    private function requests(): PersonalDataRequestsInterface
+    {
+        return app(PersonalDataRequestsInterface::class);
+    }
+
+    private function actor(): string
+    {
+        return (string) auth()->id();
+    }
+
+    private function eraseAsThePanel(PersonalDataTargetDTO $target): PersonalDataErasedDTO
+    {
+        return $this->requests()->erase($this->actor(), $target, $this->requests()->previewErasure($this->actor(), $target)->acceptance());
+    }
+
+    /** @return list<string> */
+    private function toReview(PersonalDataErasedDTO $erased): array
+    {
+        return array_values(array_map(
+            static fn (PersonalDataSourceErasureDTO $source): string => $source->key,
+            array_filter($erased->kept, static fn (PersonalDataSourceErasureDTO $source): bool => $source->erasure->needsReview),
+        ));
+    }
+
+    private function answered(?PersonalDataSubject $subject = null): PersonalDataExportDTO
+    {
+        return app(MemberPersonalDataSource::class)->exportFor($subject ?? PersonalDataSubject::forEmail(self::EMAIL));
     }
 }
