@@ -61,7 +61,8 @@ final class LeavingDayFields
 
     /**
      * The day a field of the form has, `Y-m-d`; null when it is empty or a forged request sent something else,
-     * which Filament cannot read here either: its own validation says so.
+     * which Filament cannot read here either, or reads as a day of no year (`-0001-11-30` for `0000-00-00`,
+     * memberships#169): its own validation says so.
      */
     public static function typedDay(Get $get, string $field): ?string
     {
@@ -71,6 +72,6 @@ final class LeavingDayFields
             return null;
         }
 
-        return is_string($typed) && $typed !== '' ? substr($typed, 0, 10) : null;
+        return is_string($typed) && preg_match('/^\d{4}-\d{2}-\d{2}(?!\d)/', $typed, $day) === 1 ? $day[0] : null;
     }
 }

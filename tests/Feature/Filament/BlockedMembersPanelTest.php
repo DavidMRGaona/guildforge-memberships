@@ -270,7 +270,7 @@ final class BlockedMembersPanelTest extends ModuleTestCase
         [$stays] = $this->oneStaysAndOneLeft();
         $this->actingAsPanelAdmin();
 
-        foreach (['abc', '31/12/2025', ['2025-03-01']] as $value) {
+        foreach (['abc', '31/12/2025', ['2025-03-01'], '0000-00-00'] as $value) {
             Livewire::test(EditMember::class, ['record' => $stays->getRouteKey()])
                 ->fillForm(['status' => 'inactive'])
                 ->set('data.left_on', $value)
