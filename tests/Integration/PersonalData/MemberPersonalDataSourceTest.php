@@ -449,7 +449,7 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
     /** @return iterable<string, array{list<array<string, mixed>>, bool, non-empty-string}> */
     public static function recordsOfNobodyKnowsWhom(): iterable
     {
-        yield 'one marked' => [[['email_is_shared' => true]], false, 'Hay una ficha de socio con este email, y tiene marcada'];
+        yield 'one marked' => [[['email_is_shared' => true]], false, 'Hay una ficha de socio con este email, con la casilla'];
         yield 'one of an account that never proved the address' => [[[]], true, 'Hay una ficha de socio con este email, pero es de una cuenta'];
         yield 'both at once: the account is the way out' => [[['email_is_shared' => true]], true, 'Hay una ficha de socio con este email, pero es de una cuenta'];
         yield 'several, one of who left' => [[[], ['first_name' => 'Nadie', 'status' => 'inactive', 'left_on' => '2010-01-01']], false, 'Hay 2 fichas de socio con este email.'];
@@ -462,7 +462,7 @@ final class MemberPersonalDataSourceTest extends PersonalDataSourceTestCase
         $panel = [
             'marked' => ['memberships::memberships.fields.email_is_shared', 'memberships::memberships.empty_record.label', 'filament.data_requests.title'],
             'of_account' => ['filament.users.actions.personalData'],
-            'several' => ['memberships::memberships.empty_record.label'],
+            'several' => ['memberships::memberships.empty_record.label', 'filament.users.actions.personalData'],
         ];
 
         foreach ($panel as $case => $labels) {
