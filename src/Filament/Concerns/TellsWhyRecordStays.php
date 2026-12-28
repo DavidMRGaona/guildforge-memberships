@@ -128,14 +128,18 @@ trait TellsWhyRecordStays
     /** With «select all» the browser only knows those that are not chosen; ticked by hand, it may say any id */
     private function rememberSeveral(ListMembers $list): void
     {
-        [$deleted, $others] = $list->getSelectedTableRecords()
-            ->whereInstanceOf(MemberModel::class)
-            ->partition(static fn (MemberModel $member): bool => $member->trashed());
+        $deleted = [];
+        $others = [];
 
-        $this->restoringSeveral = array_values($deleted->map(static fn (MemberModel $member): string => $member->id)->all());
-        $others = $others->map(static fn (MemberModel $member): string => $member->id)->all();
+        foreach ($list->getSelectedTableRecords() as $member) {
+            if ($member instanceof MemberModel) {
+                $member->trashed() ? $deleted[] = $member->id : $others[] = $member->id;
+            }
+        }
+
         $ticked = $list->isTrackingDeselectedTableRecords ? [] : array_filter($list->selectedTableRecords, is_string(...));
-        $this->alsoChosen = array_values(array_unique([...$others, ...array_diff($ticked, $this->restoringSeveral)]));
+        $this->restoringSeveral = $deleted;
+        $this->alsoChosen = array_values(array_unique([...$others, ...array_diff($ticked, $deleted)]));
     }
 
     private function forgetSeveral(): void
