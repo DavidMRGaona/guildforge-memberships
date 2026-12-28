@@ -14,6 +14,7 @@ use Carbon\CarbonImmutable;
 use Closure;
 use DateTimeImmutable;
 use Filament\Actions\Testing\TestAction;
+use Filament\Forms\Components\DatePicker;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Collection;
@@ -26,6 +27,7 @@ use Modules\Memberships\Domain\Enums\LeavingDayCorrectionOutcome;
 use Modules\Memberships\Filament\Actions\CorrectLeavingDayAction;
 use Modules\Memberships\Filament\Resources\FeeStructureResource;
 use Modules\Memberships\Filament\Resources\MemberResource;
+use Modules\Memberships\Filament\Resources\MemberResource\Pages\CreateMember;
 use Modules\Memberships\Filament\Resources\MemberResource\Pages\EditMember;
 use Modules\Memberships\Filament\Resources\MemberResource\Pages\ListMembers;
 use Modules\Memberships\Infrastructure\Persistence\Eloquent\Models\MemberModel;
@@ -258,6 +260,20 @@ final class CorrectLeavingDayTest extends ModuleTestCase
         $this->assertSame(['2025-03-01', null], $this->days($inPage));
     }
 
+    /** Open, it would cover the box that the day may bring */
+    public function test_the_calendar_closes_once_a_day_is_chosen(): void
+    {
+        $this->actingAsPanelAdmin();
+        $closes = static fn (DatePicker $day): bool => $day->shouldCloseOnDateSelection();
+
+        Livewire::test(EditMember::class, ['record' => $this->undated()->getRouteKey()])
+            ->mountAction(self::ACTION)
+            ->assertFormFieldExists('left_on', $closes);
+        Livewire::test(CreateMember::class)
+            ->fillForm(['status' => 'inactive'])
+            ->assertFormFieldExists('left_on', $closes);
+    }
+
     /** Only a forged request sends one: the calendar writes the day itself */
     #[DataProvider('notDays')]
     public function test_what_is_not_a_day_is_an_error_of_the_field(mixed $value): void
@@ -280,6 +296,8 @@ final class CorrectLeavingDayTest extends ModuleTestCase
         yield 'a word' => ['abc'];
         yield 'another order' => ['31/12/2025'];
         yield 'a list' => [['2025-03-01']];
+        // Filament reads it as a day of the year before the first one
+        yield 'a day of noughts' => ['0000-00-00'];
     }
 
     /** Deleting works on the copy it read before, as several do at once */
